@@ -10,6 +10,9 @@ GitHub Release; the live site shows its version in the footer.
   Bitbucket Pipelines, Jenkins), since Jenkins runs pipelines but doesn't host code.
 - The browser tab, bookmarks and iPhone home screen now show the new box logo (PNG and ICO icons
   alongside the SVG, which Safari ignores).
+- New dark share image (og.png) for links posted on Reddit, Slack, Discord and others.
+- Install counter: every fetch of the one-line command is counted with the tool choices only (no IPs,
+  names or code), and /stats shows the totals per stack. Preview builds count into a separate dataset.
 
 ## 0.1.0 (2026-12-18)
 

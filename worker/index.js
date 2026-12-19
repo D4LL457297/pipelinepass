@@ -1,9 +1,16 @@
-// Cloudflare Worker: serves the static site, plus GET /i -> the one-paste installer for a stack.
-// Usage shown on pipelinepass.com: curl -fsSL "https://pipelinepass.com/i?ci=github&lang=python" | bash
+// Cloudflare Worker: serves the static site, plus
+//   GET /i      -> the one-paste installer for a stack
+//                  (curl -fsSL "https://pipelinepass.com/i?ci=github&lang=python" | bash)
+//   GET /stats  -> how many installers were fetched, per stack (totals only)
+//
+// Install counting: each GET /i writes one data point to Workers Analytics Engine with the tool
+// choices only (CI, language, registry, deploy, environments, add-ons). No IP address, app name,
+// host name, branch or anything from the user's code is stored.
 import K from '../lib/gen.mjs';
 
 const TEXT = ['ci', 'lang', 'registry', 'deploy', 'envs', 'app', 'port', 'branch', 'namespace', 'start', 'host'];
 const BOOL = ['scan', 'lint', 'postgres', 'redis', 'ingress', 'hpa'];
+const DATASET = 'pipelinepass_installs';
 
 export function config(q) {
   const cfg = {};
@@ -12,14 +19,86 @@ export function config(q) {
   return cfg;
 }
 
+// The data point for one install: tool choices only, from the normalised config.
+export function datapoint(cfg) {
+  const n = K.normalize(cfg);
+  const addons = BOOL.filter(k => n[k]).join(',') || 'none';
+  return { indexes: [n.ci], blobs: [n.ci, n.lang, n.registry, n.deploy, n.envs, addons], doubles: [1] };
+}
+
+function count(env, cfg) {
+  try { if (env.INSTALLS) env.INSTALLS.writeDataPoint(datapoint(cfg)); } catch (e) { /* counting must never break an install */ }
+}
+
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+
+async function sql(env, query) {
+  const r = await fetch('https://api.cloudflare.com/client/v4/accounts/' + env.CF_ACCOUNT_ID + '/analytics_engine/sql', {
+    method: 'POST', headers: { authorization: 'Bearer ' + env.CF_STATS_TOKEN }, body: query
+  });
+  if (!r.ok) throw new Error('Analytics Engine answered ' + r.status + ': ' + (await r.text()).slice(0, 300));
+  return (await r.json()).data || [];
+}
+
+function table(title, cols, rows) {
+  const head = cols.map(c => '<th>' + esc(c[1]) + '</th>').join('');
+  const body = rows.length ? rows.map(r => '<tr>' + cols.map(c => '<td>' + esc(r[c[0]]) + '</td>').join('') + '</tr>').join('')
+    : '<tr><td colspan="' + cols.length + '">No installs yet.</td></tr>';
+  return '<h2>' + esc(title) + '</h2><table><tr>' + head + '</tr>' + body + '</table>';
+}
+
+function page(inner) {
+  return new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">' +
+    '<title>PipelinePass installs</title><link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml"><style>' +
+    'body{margin:0;padding:24px;background:#0d1116;color:#e6edf3;font:15px/1.5 Inter,system-ui,sans-serif}main{max-width:900px;margin:auto}' +
+    'h1{font-size:24px}h2{font-size:16px;margin:28px 0 8px;color:#22c55e}table{width:100%;border-collapse:collapse;background:#121820;border:1px solid #263342}' +
+    'th,td{padding:7px 10px;border-bottom:1px solid #263342;text-align:left}th{color:#8b98a8;font-weight:600}td:last-child,th:last-child{text-align:right}' +
+    '.big{font-size:40px;font-weight:700;color:#22c55e}.note{color:#8b98a8}a{color:#22c55e}</style><main>' + inner + '</main>', {
+    headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300' }
+  });
+}
+
+async function stats(env, q) {
+  if (!env.CF_ACCOUNT_ID || !env.CF_STATS_TOKEN) {
+    return page('<h1>Install stats are not switched on yet</h1><p class="note">Installs are being counted. To show them here, add the secrets <code>CF_ACCOUNT_ID</code> and <code>CF_STATS_TOKEN</code> (an API token with Account Analytics: Read) to the Worker.</p>');
+  }
+  const days = Math.min(Math.max(parseInt(q.get('days'), 10) || 30, 1), 90);
+  const where = "FROM " + (env.INSTALLS_DATASET || DATASET) + " WHERE timestamp > NOW() - INTERVAL '" + days + "' DAY";
+  try {
+    const [total, byStack, byCi, byLang, byDeploy, byAddon, byDay] = await Promise.all([
+      sql(env, 'SELECT SUM(_sample_interval) AS n ' + where),
+      sql(env, 'SELECT blob1 AS ci, blob2 AS lang, blob4 AS deploy, SUM(_sample_interval) AS n ' + where + ' GROUP BY ci, lang, deploy ORDER BY n DESC LIMIT 25'),
+      sql(env, 'SELECT blob1 AS v, SUM(_sample_interval) AS n ' + where + ' GROUP BY v ORDER BY n DESC'),
+      sql(env, 'SELECT blob2 AS v, SUM(_sample_interval) AS n ' + where + ' GROUP BY v ORDER BY n DESC'),
+      sql(env, 'SELECT blob4 AS v, SUM(_sample_interval) AS n ' + where + ' GROUP BY v ORDER BY n DESC'),
+      sql(env, 'SELECT blob6 AS v, SUM(_sample_interval) AS n ' + where + ' GROUP BY v ORDER BY n DESC LIMIT 15'),
+      sql(env, 'SELECT toDate(timestamp) AS d, SUM(_sample_interval) AS n ' + where + ' GROUP BY d ORDER BY d DESC')
+    ]);
+    const n = total[0] && total[0].n ? total[0].n : 0;
+    const two = [['v', ''], ['n', 'Installs']];
+    return page('<h1>Installs, last ' + days + ' days</h1><div class="big">' + esc(n) + '</div>' +
+      '<p class="note">One install = one fetch of the one-line command. Tool choices only; no IPs, names or code. ' +
+      '<a href="?days=7">7 days</a> · <a href="?days=30">30 days</a> · <a href="?days=90">90 days</a></p>' +
+      table('Top stacks', [['ci', 'CI'], ['lang', 'Language'], ['deploy', 'Deploy'], ['n', 'Installs']], byStack) +
+      table('CI', [['v', 'CI'], two[1]], byCi) + table('Language', [['v', 'Language'], two[1]], byLang) +
+      table('Deploy', [['v', 'Deploy'], two[1]], byDeploy) + table('Add-ons', [['v', 'Add-ons'], two[1]], byAddon) +
+      table('Per day', [['d', 'Day'], two[1]], byDay));
+  } catch (e) {
+    return page('<h1>Could not load install stats</h1><p class="note">' + esc(e.message) + '</p>');
+  }
+}
+
 export default {
   async fetch(request, env) {
     const url = new URL(request.url);
     if (url.pathname === '/i' && (request.method === 'GET' || request.method === 'HEAD')) {
-      return new Response(K.install(K.generate(config(url.searchParams))), {
-        headers: { 'content-type': 'text/x-shellscript; charset=utf-8', 'cache-control': 'public, max-age=300', 'x-content-type-options': 'nosniff' }
+      const cfg = config(url.searchParams);
+      if (request.method === 'GET') count(env, cfg);
+      return new Response(K.install(K.generate(cfg)), {
+        headers: { 'content-type': 'text/x-shellscript; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }
       });
     }
+    if (url.pathname === '/stats' && request.method === 'GET') return stats(env, url.searchParams);
     return env.ASSETS.fetch(request);
   }
 };

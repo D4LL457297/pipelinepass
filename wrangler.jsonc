@@ -8,6 +8,13 @@
     "directory": ".",
     "binding": "ASSETS"
   },
-  // Needed by `wrangler preview`, which Cloudflare runs for every push to a branch other than main.
-  "previews": {}
+  // Install counter for GET /i (tool choices only, see worker/index.js). Read on /stats.
+  "analytics_engine_datasets": [{ "binding": "INSTALLS", "dataset": "pipelinepass_installs" }],
+  "vars": { "INSTALLS_DATASET": "pipelinepass_installs" },
+  // Settings for `wrangler preview`, which Cloudflare runs for every push to a branch other than main.
+  // Previews don't inherit bindings, so dev installs go to their own dataset and never mix with real ones.
+  "previews": {
+    "analytics_engine_datasets": [{ "binding": "INSTALLS", "dataset": "pipelinepass_installs_preview" }],
+    "vars": { "INSTALLS_DATASET": "pipelinepass_installs_preview" }
+  }
 }
