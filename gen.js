@@ -1132,7 +1132,17 @@ fi
 
   // One paste: writes every file, then offers to run the setup helper.
   function install(g) {
-    const lines = ['#!/usr/bin/env bash', '# PipelinePass setup for ' + g.config.app + ' - run from your repository root', 'set -euo pipefail', ''];
+    const names = Object.keys(g.files);
+    const lines = ['#!/usr/bin/env bash', '# PipelinePass setup for ' + g.config.app + ' - run from your repository root', 'set -euo pipefail', '',
+      '# Files this would replace are saved first, unless git can already restore them (tracked and unchanged).',
+      'PP_BAK=".pipelinepass-backup/$(date +%Y%m%d-%H%M%S)"',
+      'for f in ' + names.map(n => "'" + n + "'").join(' ') + '; do',
+      '  [ -e "$f" ] || continue',
+      '  if command -v git >/dev/null 2>&1 && git ls-files --error-unmatch -- "$f" >/dev/null 2>&1 && git diff --quiet HEAD -- "$f" 2>/dev/null; then continue; fi',
+      '  mkdir -p "$PP_BAK/$(dirname "$f")" && cp -p "$f" "$PP_BAK/$f"',
+      'done',
+      '[ -d "$PP_BAK" ] && echo "PipelinePass: your existing versions of files it replaces are saved in $PP_BAK"',
+      ''];
     Object.entries(g.files).forEach(([p, body]) => {
       if (p.includes('/')) lines.push("mkdir -p '" + p.slice(0, p.lastIndexOf('/')) + "'");
       lines.push("cat > '" + p + "' <<'KG_EOF'", body.replace(/\n$/, ''), 'KG_EOF', '');
