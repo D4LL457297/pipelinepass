@@ -25,7 +25,7 @@ footer{background:var(--panel);border-top:1px solid var(--line);padding:20px 0;f
 
 const logo = '<svg width="32" height="34" viewBox="0 0 32 34" aria-hidden="true"><defs><linearGradient id="pp-l" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b3170e"/><stop offset="1" stop-color="#7a0e08"/></linearGradient><linearGradient id="pp-r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5f4f"/><stop offset="1" stop-color="#e8251a"/></linearGradient><linearGradient id="pp-t" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#ff7d70"/><stop offset="1" stop-color="#ffb0a7"/></linearGradient><radialGradient id="pp-s"><stop offset="0" stop-color="#000" stop-opacity=".35"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs><ellipse cx="16" cy="31" rx="13" ry="2.6" fill="url(#pp-s)"/><polygon points="16,2 29,9 16,16 3,9" fill="url(#pp-t)"/><polygon points="3,9 16,16 16,30 3,23" fill="url(#pp-l)"/><polygon points="16,16 29,9 29,23 16,30" fill="url(#pp-r)"/><path d="M16,16 16,30" stroke="#5c0a06" stroke-opacity=".35" stroke-width=".8"/><g transform="matrix(1.3,0.7,0,1,3,9)"><path d="M2.6 11.2 V2.8 H5.2 a2.4 2.4 0 0 1 0 4.8 H2.6" fill="none" stroke="#fff" stroke-width="1.9" stroke-linejoin="round"/></g><path d="M18.4,20.4 21.3,23.5 26.6,15" fill="none" stroke="#0b0d0e" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
-function page({ title, desc, url, body }) {
+function page({ title, desc, url, body, foot }) {
   return `<!DOCTYPE html>
 <html lang="en">
 <head>
@@ -52,7 +52,7 @@ function page({ title, desc, url, body }) {
 <main><div class="wrap">
 ${body}
 </div></main>
-<footer><div class="wrap">PipelinePass is in beta. Hit an error that isn't here? <a href="https://github.com/D4LL457297/pipelinepass/issues">Open an issue on GitHub</a>.</div></footer>
+<footer><div class="wrap">${foot || 'PipelinePass is in beta. Hit an error that isn\'t here? <a href="https://github.com/D4LL457297/pipelinepass/issues">Open an issue on GitHub</a>.'}</div></footer>
 </body>
 </html>
 `;
@@ -100,6 +100,7 @@ fs.writeFileSync(path.join(ROOT, 'security.html'), page({
   title: 'Security: what PipelinePass touches – PipelinePass',
   desc: 'What the PipelinePass website, the one-line install command and the setup helper do on your computer, your CI and your cluster, and what they never do.',
   url: `${SITE}/security`,
+  foot: 'PipelinePass is in beta. Questions about this page? <a href="https://github.com/D4LL457297/pipelinepass/issues">Open an issue on GitHub</a>.',
   body: `<h1 style="font-family:'Inter Tight',Inter,sans-serif;font-weight:700;font-size:clamp(30px,4vw,44px);line-height:1.1">What PipelinePass touches, and what it never does</h1>
 <p>You shouldn't run <code>curl … | bash</code> from a site you don't know without reading what it does. This page says it plainly, and everything here can be checked in the <a href="${REPO}">source on GitHub</a>.</p>
 
