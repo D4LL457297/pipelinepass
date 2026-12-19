@@ -4,7 +4,7 @@ Versions follow `MAJOR.MINOR.PATCH`. While PipelinePass is in beta the major ver
 new features bump the middle number, fixes bump the last one. Every release is a git tag and a
 GitHub Release; the live site shows its version in the footer.
 
-## Unreleased
+## 0.4.0 (2026-12-19)
 
 - View the script: next to the one-line command, see exactly what it runs, the files it writes, a
   download-read-run version of the command, and the script's SHA-256 to compare with `shasum`.
