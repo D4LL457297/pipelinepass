@@ -88,8 +88,28 @@ async function stats(env, q) {
   }
 }
 
+// GET /verified -> the latest completed run of verify.yml on main, for the "verified on real runners" badge.
+// Asked of GitHub at most every 10 minutes per Cloudflare location, so visitors' browsers never contact GitHub.
+const RUNS = 'https://api.github.com/repos/D4LL457297/pipelinepass/actions/workflows/verify.yml/runs?branch=main&status=completed&per_page=1';
+async function verified(ctx) {
+  const key = new Request('https://pipelinepass.com/verified-cache'), cache = typeof caches !== 'undefined' ? caches.default : null;
+  const hit = cache && await cache.match(key);
+  if (hit) return hit;
+  let body = { ok: false };
+  try {
+    const r = await fetch(RUNS, { headers: { 'user-agent': 'pipelinepass.com', accept: 'application/vnd.github+json' } });
+    const run = r.ok && ((await r.json()).workflow_runs || [])[0];
+    if (run) body = { ok: true, conclusion: run.conclusion, url: run.html_url, at: run.updated_at, sha: String(run.head_sha || '').slice(0, 7) };
+  } catch (e) { /* the badge falls back to a plain link */ }
+  const res = new Response(JSON.stringify(body), {
+    headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=' + (body.ok ? 600 : 60) }
+  });
+  if (cache && ctx) ctx.waitUntil(cache.put(key, res.clone()));
+  return res;
+}
+
 export default {
-  async fetch(request, env) {
+  async fetch(request, env, ctx) {
     const url = new URL(request.url);
     if (url.pathname === '/i' && (request.method === 'GET' || request.method === 'HEAD')) {
       const cfg = config(url.searchParams);
@@ -99,6 +119,7 @@ export default {
       });
     }
     if (url.pathname === '/stats' && request.method === 'GET') return stats(env, url.searchParams);
+    if (url.pathname === '/verified' && request.method === 'GET') return verified(ctx);
     return env.ASSETS.fetch(request);
   }
 };

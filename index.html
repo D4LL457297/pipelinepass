@@ -20,8 +20,7 @@
 <link rel="icon" href="/favicon-32.png?v=2" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2">
 <meta name="description" content="Generate CI pipelines, Dockerfiles, Helm charts and local environments that pass on the first push, with a preflight checklist of everything to set up first. Runs entirely in your browser.">
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap">
+<link rel="stylesheet" href="/assets/fonts/fonts.css">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#16191c);--panel:light-dark(#d5dbe0,#22282d);--line:light-dark(#b9c1c8,#343b41);--ink:light-dark(#0b0d0e,#eef1f3);--mute:light-dark(#4a5258,#a3acb3);--red:#e8251a;--code:#0f1214;--codeink:#e3e7ea;--card:light-dark(#ffffff,#1b1f23)}
 *{box-sizing:border-box;min-width:0}
@@ -320,6 +319,10 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 .needs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .needs code{font-size:12.5px;padding:2px 8px;border:1px solid var(--line);border-radius:20px;background:var(--panel)}
 .copied{font-size:13px;color:#1f9d55;font-weight:600}.copied:empty{display:none}
+.vb{display:flex;gap:10px;align-items:flex-start;margin-top:10px;padding:9px 11px;border:1px solid var(--line);border-radius:8px;text-decoration:none;color:var(--ink);font-size:13.5px;font-weight:600;line-height:1.35}
+.vb b{color:#22c55e;font-size:15px}.vb small{display:block;font-weight:400;color:var(--mute);font-size:12.5px;margin-top:2px}
+.vb.fail b{color:#f0b429}
+.vb:hover span{text-decoration:underline}
 #sv{width:min(920px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;padding:0;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px}
 #sv::backdrop{background:rgba(5,7,9,.7)}
 .sv-top{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
@@ -418,6 +421,7 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
         <div class="one"><code id="r-one"></code><button type="button" id="r-copy">Copy</button></div>
         <div class="copied" id="r-copied"></div>
         <div class="alt"><button type="button" id="r-view">View the script</button><button type="button" id="r-zip" hidden>Download the files (.zip)</button><button type="button" id="r-files">See the files</button></div>
+        <a class="vb" id="vb" href="https://github.com/D4LL457297/pipelinepass/actions/workflows/verify.yml?query=branch%3Amain"><b>✓</b><span>Every stack is verified on real runners<small id="vb-s">Tests, image build, Trivy and a Helm deploy to a real cluster, on every change</small></span></a>
         <div class="fld2"><label>App name<input id="e-app" data-k="app" maxlength="40" placeholder="my-app"></label><label id="e-hostw">Your domain<input id="e-host" data-k="host" maxlength="100" inputmode="url" placeholder="app.example.com"></label></div>
       </div></div>
       <div class="st"><i>2</i><h4>Answer a few questions</h4><div>
@@ -674,7 +678,7 @@ footer{background:var(--panel);border-top:1px solid var(--line);padding:22px 0;f
       <li>Team libraries: save and share your own proven stacks</li></ul></div>
   </div>
 </div></section>
-<footer><div class="wrap"><a href="https://github.com/D4LL457297/pipelinepass/releases">v0.3.0</a> · PipelinePass is in beta. The page runs in your browser and your code never leaves your computer; the one-line command sends only your tool choices to fetch your files. Generated files are yours to use and change. Hit a failure we missed? <a href="https://github.com/D4LL457297/pipelinepass/issues">Open an issue on GitHub</a>.<br>PipelinePass is not affiliated with or endorsed by GitLab, GitHub, Atlassian (Bitbucket), the Jenkins project, Docker, the Kubernetes project, the OpenJS Foundation (Node.js), the Python Software Foundation or the Go project. Their names and logos are trademarks of their respective owners and are shown, unmodified, only to say which tools a pipeline works with.</div></footer>
+<footer><div class="wrap"><a href="https://github.com/D4LL457297/pipelinepass/releases">v0.3.0</a> · <a href="/security">Security</a> · PipelinePass is in beta. The page runs in your browser and your code never leaves your computer; the one-line command sends only your tool choices to fetch your files. Generated files are yours to use and change. Hit a failure we missed? <a href="https://github.com/D4LL457297/pipelinepass/issues">Open an issue on GitHub</a>.<br>PipelinePass is not affiliated with or endorsed by GitLab, GitHub, Atlassian (Bitbucket), the Jenkins project, Docker, the Kubernetes project, the OpenJS Foundation (Node.js), the Python Software Foundation or the Go project. Their names and logos are trademarks of their respective owners and are shown, unmodified, only to say which tools a pipeline works with.</div></footer>
 
 <script src="/assets/vendor/jszip-3.10.1.min.js"></script>
 <script>window.PP_LOGOS = { gitlab: 'assets/logos/gitlab.png', github: 'assets/logos/github.png', bitbucket: 'assets/logos/bitbucket.png', docker: 'assets/logos/docker.png', kubernetes: 'assets/logos/kubernetes.png', node: 'assets/logos/node.png', python: 'assets/logos/python.png', go: 'assets/logos/go.png', brand: 'favicon.svg' };</script>
@@ -1552,6 +1556,15 @@ let factory = null;
   }
   const svCopy = async (text, what) => { try { await navigator.clipboard.writeText(text); svSay(what + ' copied.'); } catch (x) { svSay('Copy was blocked here: select the text and copy it.'); } };
   $('r-view').addEventListener('click', openScript);
+
+  // Badge: the latest verify.yml run on main, read through /verified (the Worker asks GitHub, not the browser).
+  const ago = t => { const m = Math.max(1, Math.round((Date.now() - Date.parse(t)) / 60000)); return m < 60 ? m + (m === 1 ? ' minute' : ' minutes') : m < 2880 ? Math.round(m / 60) + ' hours' : Math.round(m / 1440) + ' days'; };
+  fetch('/verified').then(r => r.ok ? r.json() : null).then(v => {
+    if (!v || !v.ok || !v.url) return;
+    $('vb').href = v.url;
+    if (v.conclusion === 'success') $('vb-s').textContent = 'Latest check passed ' + ago(v.at) + ' ago (' + v.sha + '): tests, image build, Trivy and a Helm deploy to a real cluster';
+    else { $('vb').classList.add('fail'); $('vb').querySelector('b').textContent = '!'; $('vb-s').textContent = 'The latest check (' + v.sha + ', ' + ago(v.at) + ' ago) did not pass. See what failed'; }
+  }).catch(() => {});
   $('sv-x').addEventListener('click', () => $('sv').close());
   $('sv').addEventListener('click', e => { if (e.target === $('sv')) $('sv').close(); });
   $('sv-cc').addEventListener('click', () => svCopy(readFirst(), 'Commands'));

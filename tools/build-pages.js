@@ -19,7 +19,7 @@ h2{font:700 22px/1.2 "Inter Tight",Inter,sans-serif;margin:28px 0 8px}
 pre{background:var(--code);color:var(--codeink);padding:10px 12px;overflow-x:auto;font:14px/1.5 "JetBrains Mono",ui-monospace,monospace}
 .ok{margin-top:24px;padding:14px 16px;border:1px solid var(--line);border-left:4px solid var(--red);background:var(--panel)}
 .cta{display:inline-block;margin-top:14px;padding:12px 18px;background:var(--red);color:#fff;font-weight:600;text-decoration:none}
-ul.list{padding-left:20px}ul.list li{margin:6px 0}ul.list a{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:15px}
+ul.list{padding-left:20px}ul.list li{margin:6px 0}ul.plain li{margin:8px 0}code{font:15px "JetBrains Mono",ui-monospace,monospace;background:var(--panel);padding:1px 5px;border-radius:4px}ul.list a{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:15px}
 footer{background:var(--panel);border-top:1px solid var(--line);padding:20px 0;font-size:14px;color:var(--mute)}
 @media(max-width:560px){header nav a:not(:first-child){display:none}}`;
 
@@ -44,11 +44,11 @@ function page({ title, desc, url, body }) {
 <link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml">
 <link rel="icon" href="/favicon-32.png?v=2" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@700&family=Inter:wght@400;600&family=JetBrains+Mono:wght@400;600&display=swap">
+<link rel="stylesheet" href="/assets/fonts/fonts.css">
 <style>${css}</style>
 </head>
 <body>
-<header><div class="wrap"><a class="logo" href="/">${logo}<span>Pipeline<b style="color:var(--red)">Pass</b></span></a><nav><a href="/#generator">Generator</a><a href="/errors/">All errors</a></nav></div></header>
+<header><div class="wrap"><a class="logo" href="/">${logo}<span>Pipeline<b style="color:var(--red)">Pass</b></span></a><nav><a href="/#generator">Generator</a><a href="/errors/">All errors</a><a href="/security">Security</a></nav></div></header>
 <main><div class="wrap">
 ${body}
 </div></main>
@@ -93,11 +93,71 @@ fs.writeFileSync(path.join(ROOT, 'errors', 'index.html'), page({
 ${Object.entries(groups).map(([w, list]) => `<h2>${esc(w)}</h2><ul class="list">${list.map(e => `<li><a href="/errors/${e.slug}">${esc(e.title)}</a></li>`).join('')}</ul>`).join('\n')}`
 }));
 
-const urls = [`${SITE}/`, `${SITE}/errors/`].concat(ERRORS.map(e => `${SITE}/errors/${e.slug}`));
+// /security: what the site, the one-line command and the setup helper touch. Keep it in step with
+// gen.js install(), tools/up.tpl.sh and worker/index.js: every sentence here is a promise.
+const REPO = 'https://github.com/D4LL457297/pipelinepass';
+fs.writeFileSync(path.join(ROOT, 'security.html'), page({
+  title: 'Security: what PipelinePass touches – PipelinePass',
+  desc: 'What the PipelinePass website, the one-line install command and the setup helper do on your computer, your CI and your cluster, and what they never do.',
+  url: `${SITE}/security`,
+  body: `<h1 style="font-family:'Inter Tight',Inter,sans-serif;font-weight:700;font-size:clamp(30px,4vw,44px);line-height:1.1">What PipelinePass touches, and what it never does</h1>
+<p>You shouldn't run <code>curl … | bash</code> from a site you don't know without reading what it does. This page says it plainly, and everything here can be checked in the <a href="${REPO}">source on GitHub</a>.</p>
+
+<h2>The website</h2>
+<ul class="list plain">
+<li>The generator, the error lookup and folder detection all run in your browser. Nothing you type, paste or open is uploaded.</li>
+<li>Dropping a project folder reads only the file names at its top level, <code>package.json</code> and <code>.git/config</code> (for your git remote).</li>
+<li>No cookies set by PipelinePass, no analytics, no trackers. Scripts and fonts are all served from pipelinepass.com, so your browser contacts no one else.</li>
+<li>Your choices are remembered in your browser's local storage, on your device only.</li>
+</ul>
+
+<h2>The one-line command</h2>
+<p><code>curl -fsSL "https://pipelinepass.com/i?…" | bash</code> downloads a script made from the choices in the link. The link is all the server gets, and it records only those tool choices (CI, language, registry, deploy target, environments, add-ons) to count installs. No IP address, app name, domain, branch or code is stored.</p>
+<p>The script:</p>
+<ul class="list plain">
+<li>writes the pipeline files into the folder you run it in, and nothing outside it</li>
+<li>first copies any of those files you already have, and git can't restore, to <code>.pipelinepass-backup/</code></li>
+<li>asks before it runs the setup helper (below). Answer no and nothing else happens.</li>
+<li>doesn't use sudo and doesn't install anything</li>
+</ul>
+<p><strong>Read it before you run it:</strong> on the <a href="/#easy">Quick start</a>, <em>View the script</em> shows the exact script, a download-read-run version of the command, and its SHA-256 so you can check that what you downloaded is what you read.</p>
+
+<h2>The setup helper, <code>pipelinepass-up.sh</code></h2>
+<p>It does the one-time setup your first pipeline needs, using the logins you already have on your computer (<code>gh</code>, <code>glab</code>, <code>kubectl</code> and so on). Run <code>./pipelinepass-up.sh --dry-run</code> first to see every change without making any. It is plain bash in your folder: read it before you run it.</p>
+<p>Depending on the stack you picked, it may:</p>
+<ul class="list plain">
+<li><strong>Your project:</strong> create <code>package-lock.json</code> if a Node.js project has none, add <code>gunicorn</code> to <code>requirements.txt</code>, and for Jenkins set the registry and image lines in the <code>Jenkinsfile</code>.</li>
+<li><strong>Your cluster</strong>, after you confirm which one: create your namespaces, a deploy account <code>pipelinepass-deployer</code> that is admin only inside those namespaces (plus a cluster role that can only read and create namespaces), and a pull secret <code>regcred</code>. With HTTPS on, it installs Traefik and cert-manager from their official Helm charts and a Let's Encrypt issuer with the email you give. With autoscaling on, it installs metrics-server if it's missing.</li>
+<li><strong>Your CI:</strong> save the registry login and the deploy account's kubeconfig as CI secrets or variables. On GitHub it makes you the required reviewer for production (with staging on). On GitLab it switches the project's container registry on and creates a read-only deploy token. On Bitbucket it enables Pipelines. On Jenkins it adds two credentials and a Multibranch Pipeline job.</li>
+<li><strong>Git:</strong> commit its own files and push, only after you say yes.</li>
+</ul>
+<p>It never:</p>
+<ul class="list plain">
+<li>contacts pipelinepass.com. It talks only to your CI platform, your registry and your cluster, plus the npm registry when it creates a missing <code>package-lock.json</code> and, for the add-ons you picked, the Traefik and cert-manager chart repositories and metrics-server's release on GitHub. For Jenkins it downloads the Jenkins CLI from your own Jenkins.</li>
+<li>gives CI your own cluster login. CI gets only the limited deploy account.</li>
+<li>shows a secret on screen or passes it as a command argument. Secrets are typed hidden and handed over through stdin or files in a private temporary folder that is deleted when it exits.</li>
+<li>uses sudo or installs anything on your computer.</li>
+</ul>
+
+<h2>Good to know</h2>
+<ul class="list plain">
+<li>Traefik, cert-manager and metrics-server are installed at their latest releases, not pinned versions.</li>
+<li>The deploy account's token doesn't expire. To replace it, delete the secret <code>pipelinepass-deployer-token</code> in your app's namespace and run the helper again.</li>
+<li>Backups only cover files git can't restore. Files that are committed and unchanged come back with <code>git checkout</code>.</li>
+</ul>
+
+<h2>Checked on every change</h2>
+<p>Every change to <code>dev</code> and <code>main</code> runs <a href="${REPO}/actions/workflows/verify.yml">verify.yml</a> on GitHub's runners: all ${require('../gen.js').combos().length.toLocaleString('en-US')} stacks are checked, and for each language the generated tests, Dockerfile, Trivy scan and Helm chart run for real, the chart on a throwaway Kubernetes cluster. A separate check makes sure the script shown on the page is byte for byte the one the command downloads.</p>
+
+<h2>Found a security problem?</h2>
+<p>Please report it privately through <a href="${REPO}/security/advisories/new">GitHub's vulnerability reporting</a> rather than in a public issue. For anything else, <a href="${REPO}/issues">open an issue</a>.</p>`
+}));
+
+const urls = [`${SITE}/`, `${SITE}/security`, `${SITE}/errors/`].concat(ERRORS.map(e => `${SITE}/errors/${e.slug}`));
 fs.writeFileSync(path.join(ROOT, 'sitemap.xml'), `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${urls.map(u => `  <url><loc>${u}</loc></url>`).join('\n')}
 </urlset>
 `);
 fs.writeFileSync(path.join(ROOT, 'robots.txt'), `User-agent: *\nAllow: /\nSitemap: ${SITE}/sitemap.xml\n`);
-console.log('wrote', ERRORS.length, 'error pages, errors/index.html, sitemap.xml');
+console.log('wrote', ERRORS.length, 'error pages, errors/index.html, security.html, sitemap.xml');

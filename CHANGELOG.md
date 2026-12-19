@@ -4,6 +4,18 @@ Versions follow `MAJOR.MINOR.PATCH`. While PipelinePass is in beta the major ver
 new features bump the middle number, fixes bump the last one. Every release is a git tag and a
 GitHub Release; the live site shows its version in the footer.
 
+## Unreleased
+
+- View the script: next to the one-line command, see exactly what it runs, the files it writes, a
+  download-read-run version of the command, and the script's SHA-256 to compare with `shasum`.
+  A new check proves the page's script is byte for byte what the command downloads.
+- The installer no longer overwrites files silently: any file it replaces that git can't restore is
+  copied to `.pipelinepass-backup/` first.
+- Security page (/security): what the site, the command and the setup helper touch, and what they never do.
+- "Verified on real runners" badge under the command, showing the latest check on main and linking to the run.
+- No third-party requests: fonts and the zip library are served from pipelinepass.com.
+- The Quick start zip button now shows on first load.
+
 ## 0.3.0 (2026-12-19)
 
 - Fix an error reads whole logs: paste a full CI job log or `kubectl describe` output, or open a .log file,
