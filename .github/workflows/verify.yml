@@ -28,6 +28,8 @@ jobs:
         run: cd tools/tpl && go build -o "$RUNNER_TEMP/tpl" .
       - name: Error matcher finds the right fix in real-shaped logs
         run: node tools/test-errors.js
+      - name: The script shown on the page is the script /i serves
+        run: node tools/test-install-url.mjs
       - name: Validate every stack (YAML, shell syntax, rendered chart)
         run: |
           cd tools

@@ -320,6 +320,27 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 .needs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .needs code{font-size:12.5px;padding:2px 8px;border:1px solid var(--line);border-radius:20px;background:var(--panel)}
 .copied{font-size:13px;color:#1f9d55;font-weight:600}.copied:empty{display:none}
+#sv{width:min(920px,calc(100vw - 24px));max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;padding:0;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px}
+#sv::backdrop{background:rgba(5,7,9,.7)}
+.sv-top{position:sticky;top:0;z-index:1;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;background:var(--panel);border-bottom:1px solid var(--line)}
+.sv-top h3{font-size:19px}
+.sv-top button{border:0;background:none;color:var(--ink);font-size:18px;min-width:44px;min-height:44px}
+.sv-body{padding:14px 16px 18px}
+.sv-body p,.sv-body li{font-size:15px}
+.sv-body ul{margin:6px 0 10px;padding-left:20px}
+.sv-body h4{font:700 16px "Inter Tight",sans-serif;margin:16px 0 6px}
+.sv-body a{color:var(--ink)}
+.cmd3{display:flex;background:var(--code);color:var(--codeink);border-radius:8px;overflow:hidden}
+.cmd3 pre{flex:1;margin:0;padding:10px 12px;font:12.5px/1.6 "JetBrains Mono",monospace;white-space:pre-wrap;overflow-wrap:anywhere}
+.cmd3 button,.sv-code .h button{border:0;background:var(--red);color:#fff;font:700 14px Inter,sans-serif;padding:0 16px;min-height:40px}
+.sv-sha{color:var(--mute);font-size:14px}
+.sv-sha code{color:var(--ink);font:12.5px "JetBrains Mono",monospace;overflow-wrap:anywhere}
+#sv-sha{display:block;margin:4px 0}
+.sv-code{margin-top:12px;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.sv-code .h{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;padding:6px 6px 6px 12px;background:var(--panel);font:13px "JetBrains Mono",monospace}
+.sv-code .h span:last-child{display:flex;gap:6px}
+.sv-code .h span:first-child{flex:1 1 180px}
+.sv-code pre{margin:0;max-height:55vh;overflow:auto;padding:10px 12px;background:var(--code);color:var(--codeink);font:12.5px/1.5 "JetBrains Mono",monospace}
 @media(max-width:900px){.easy .wrap{grid-template-columns:minmax(0,1fr)}.ready{position:static}}
 @media(max-width:560px){.tiles{grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.tile{min-height:76px;padding:8px 2px;font-size:12.5px}.tile small{display:none}.tile .ic{height:28px;font-size:24px}.tile .ic img{height:28px}.drop{display:none}.fld2{grid-template-columns:1fr}}
 @media(prefers-reduced-motion:reduce){.tile{transition:none}}
@@ -396,7 +417,7 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
       <div class="st"><i>1</i><h4>Paste this in your project folder</h4><div>
         <div class="one"><code id="r-one"></code><button type="button" id="r-copy">Copy</button></div>
         <div class="copied" id="r-copied"></div>
-        <div class="alt"><button type="button" id="r-zip" hidden>Download the files (.zip)</button><button type="button" id="r-files">See the files</button></div>
+        <div class="alt"><button type="button" id="r-view">View the script</button><button type="button" id="r-zip" hidden>Download the files (.zip)</button><button type="button" id="r-files">See the files</button></div>
         <div class="fld2"><label>App name<input id="e-app" data-k="app" maxlength="40" placeholder="my-app"></label><label id="e-hostw">Your domain<input id="e-host" data-k="host" maxlength="100" inputmode="url" placeholder="app.example.com"></label></div>
       </div></div>
       <div class="st"><i>2</i><h4>Answer a few questions</h4><div>
@@ -410,6 +431,23 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
     </div>
   </aside>
 </div></section>
+<dialog id="sv" aria-labelledby="sv-h">
+  <div class="sv-top"><h3 id="sv-h">Exactly what the command runs</h3><button type="button" id="sv-x" aria-label="Close">✕</button></div>
+  <div class="sv-body">
+    <p>pipelinepass.com builds this script from the choices in your link, with the same open-source generator that runs on this page (<a href="https://github.com/D4LL457297/pipelinepass/blob/main/gen.js">gen.js on GitHub</a>). It:</p>
+    <ul>
+      <li id="sv-files"></li>
+      <li>first saves any of those files you already have, and git can't restore, to <code>.pipelinepass-backup/</code></li>
+      <li>then asks before it runs <code>pipelinepass-up.sh</code>, the setup helper. Say no, and run <code>./pipelinepass-up.sh --dry-run</code> to see what it would change.</li>
+    </ul>
+    <p>More on what it touches and what it never does: <a href="/security">Security</a>.</p>
+    <h4>Read it before you run it</h4>
+    <div class="cmd3"><pre id="sv-cmds"></pre><button type="button" id="sv-cc">Copy</button></div>
+    <p class="sv-sha">SHA-256 of the script below:<code id="sv-sha"></code><br>If <code>shasum -a 256 pipelinepass-install.sh</code> prints the same, the server sent exactly this script.</p>
+    <div class="sv-code"><div class="h"><span id="sv-name"></span><span><button type="button" id="sv-copy">Copy</button><button type="button" id="sv-dl">Download</button></span></div><pre id="sv-src"></pre></div>
+    <div class="copied" id="sv-msg" role="status"></div>
+  </div>
+</dialog>
 <section class="gen" id="generator"><div class="wrap">
   <div class="cz-intro"><h2>Customize</h2><p>Same result as Quick start: change any detail on the left, read the files on the right, then use the command below.</p>
     <div class="one"><code id="c-one"></code><button type="button" id="c-copy">Copy</button></div><div class="copied" id="c-copied"></div></div>
@@ -638,7 +676,7 @@ footer{background:var(--panel);border-top:1px solid var(--line);padding:22px 0;f
 </div></section>
 <footer><div class="wrap"><a href="https://github.com/D4LL457297/pipelinepass/releases">v0.3.0</a> · PipelinePass is in beta. The page runs in your browser and your code never leaves your computer; the one-line command sends only your tool choices to fetch your files. Generated files are yours to use and change. Hit a failure we missed? <a href="https://github.com/D4LL457297/pipelinepass/issues">Open an issue on GitHub</a>.<br>PipelinePass is not affiliated with or endorsed by GitLab, GitHub, Atlassian (Bitbucket), the Jenkins project, Docker, the Kubernetes project, the OpenJS Foundation (Node.js), the Python Software Foundation or the Go project. Their names and logos are trademarks of their respective owners and are shown, unmodified, only to say which tools a pipeline works with.</div></footer>
 
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="/assets/vendor/jszip-3.10.1.min.js"></script>
 <script>window.PP_LOGOS = { gitlab: 'assets/logos/gitlab.png', github: 'assets/logos/github.png', bitbucket: 'assets/logos/bitbucket.png', docker: 'assets/logos/docker.png', kubernetes: 'assets/logos/kubernetes.png', node: 'assets/logos/node.png', python: 'assets/logos/python.png', go: 'assets/logos/go.png', brand: 'favicon.svg' };</script>
 <script src="gen.js"></script>
 <script src="errors.js"></script>
@@ -1494,6 +1532,37 @@ let factory = null;
   $('r-zip').addEventListener('click', () => $('b-zip').click());
   $('r-files').addEventListener('click', () => { setMode('pro'); ui.view = 'files'; window.ppRender(); $('generator').scrollIntoView({ behavior: 'smooth' }); });
 
+  // View the script: the exact text the one-line command downloads, with a read-first variant and its SHA-256.
+  const svSay = t => { $('sv-msg').textContent = t; setTimeout(() => { $('sv-msg').textContent = ''; }, 4000); };
+  const readFirst = () => oneLiner().replace(/ \| bash$/, ' -o pipelinepass-install.sh') + '\nless pipelinepass-install.sh\nbash pipelinepass-install.sh';
+  async function sha256(t) {
+    if (!window.crypto || !crypto.subtle) return 'not available in this browser';
+    const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
+    return [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+  }
+  async function openScript() {
+    const t = script(), names = Object.keys(G.files);
+    $('sv-files').innerHTML = 'writes ' + names.length + ' files into the folder you run it in: ' + names.map(n => '<code>' + esc(n) + '</code>').join(', ');
+    $('sv-cmds').textContent = readFirst();
+    $('sv-name').textContent = 'pipelinepass-install.sh · ' + (t.split('\n').length - 1) + ' lines';
+    $('sv-src').textContent = t;
+    $('sv-sha').textContent = '…';
+    if (!$('sv').open) $('sv').showModal();
+    $('sv-sha').textContent = await sha256(t);
+  }
+  const svCopy = async (text, what) => { try { await navigator.clipboard.writeText(text); svSay(what + ' copied.'); } catch (x) { svSay('Copy was blocked here: select the text and copy it.'); } };
+  $('r-view').addEventListener('click', openScript);
+  $('sv-x').addEventListener('click', () => $('sv').close());
+  $('sv').addEventListener('click', e => { if (e.target === $('sv')) $('sv').close(); });
+  $('sv-cc').addEventListener('click', () => svCopy(readFirst(), 'Commands'));
+  $('sv-copy').addEventListener('click', () => svCopy(script(), 'Script'));
+  $('sv-dl').addEventListener('click', () => {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([script()], { type: 'text/x-shellscript' }));
+    a.download = 'pipelinepass-install.sh'; document.body.appendChild(a); a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+  });
+
   // Folder detection: reads only top-level names, package.json/requirements.txt and .git/config, in the browser.
   async function detect(dir) {
     const names = new Set(), found = [];
@@ -1575,8 +1644,8 @@ let factory = null;
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && top.classList.contains('open')) { set(false); btn.focus(); } });
   window.matchMedia('(min-width: 1024px)').addEventListener('change', e => { if (e.matches) set(false); });
 })();
-syncForm(); render();
 if (window.JSZip) { dl = {save: async ({filename, data}) => { const a = document.createElement('a'); a.href = URL.createObjectURL(data); a.download = filename; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }}; $('b-zip').hidden = false; }
+syncForm(); render();
 }
 </script>
 </body>

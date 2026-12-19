@@ -37,9 +37,13 @@ s = src.replace("""window.claude?.hot?.snapshot?.(() => ({S, ui}));
 const start = d => { if (d && d.S) { S = Object.assign({}, D, d.S); ui = Object.assign(ui, d.ui || {}); } syncForm(); render(); };
 window.claude?.hot?.ready ? window.claude.hot.ready(start) : start(window.claude?.hot?.data ?? {});
 window.claude?.use?.('downloads').then(x => { dl = x; $('b-zip').hidden = !x; }).catch(() => {});""",
-"""syncForm(); render();
-if (window.JSZip) { dl = {save: async ({filename, data}) => { const a = document.createElement('a'); a.href = URL.createObjectURL(data); a.download = filename; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }}; $('b-zip').hidden = false; }""")
+"""if (window.JSZip) { dl = {save: async ({filename, data}) => { const a = document.createElement('a'); a.href = URL.createObjectURL(data); a.download = filename; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }}; $('b-zip').hidden = false; }
+syncForm(); render();""")
 assert s != src
+# Live site: JSZip from pipelinepass.com itself, not a third-party CDN
+cdn = '<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>'
+assert cdn in s
+s = s.replace(cdn, '<script src="/assets/vendor/jszip-3.10.1.min.js"></script>')
 s = s.replace('<script>/*GEN*/</script>', '<script src="gen.js"></script>').replace('<script>/*ERR*/</script>', '<script src="errors.js"></script>')
 s = s.replace('<link rel="preconnect"', '<link rel="canonical" href="https://pipelinepass.com/">\n<meta property="og:type" content="website">\n<meta property="og:url" content="https://pipelinepass.com/">\n<meta property="og:title" content="PipelinePass: pipelines that pass on the first push">\n<meta property="og:description" content="Generate GitLab CI, GitHub Actions, Jenkins or Bitbucket pipelines with a Dockerfile, Helm chart and a preflight checklist. The classic first-run failures are already handled. Free, runs in your browser.">\n<meta property="og:image" content="https://pipelinepass.com/og.png?v=2">\n<meta property="og:image:width" content="1200">\n<meta property="og:image:height" content="630">\n<meta name="twitter:card" content="summary_large_image">\n<meta name="twitter:image" content="https://pipelinepass.com/og.png?v=2">\n<link rel="icon" href="/favicon.ico?v=2" sizes="48x48">\n<link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml">\n<link rel="icon" href="/favicon-32.png?v=2" type="image/png" sizes="32x32">\n<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2">\n<meta name="description" content="Generate CI pipelines, Dockerfiles, Helm charts and local environments that pass on the first push, with a preflight checklist of everything to set up first. Runs entirely in your browser.">\n<link rel="preconnect"')
 s = '\n'.join(l for l in s.split('\n') if not l.startswith('<meta name="claude:search"'))

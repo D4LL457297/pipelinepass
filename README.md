@@ -16,6 +16,8 @@ Everything runs in the browser. Nothing is uploaded.
 | `worker/index.js`, `lib/gen.mjs`, `wrangler.jsonc` | Cloudflare Worker behind the one-line install: `curl -fsSL "https://pipelinepass.com/i?ci=github&lang=python" \| bash`. `lib/gen.mjs` is built from `gen.js` |
 | `.assetsignore` | Source and tooling files that are not served |
 | `errors.js` | The error library and log matcher behind "Fix an error" (paste a whole log: it finds the failing lines and the fix) |
+| `tools/test-install-url.mjs` | Checks that the script "View the script" shows (and hashes) is byte for byte what `/i` serves |
+| `assets/vendor/` | JSZip for the zip download, served from pipelinepass.com instead of a CDN |
 | `tools/test-errors.js`, `tools/logs/` | Sample CI logs and the check that each one matches the right fix, or none |
 | `errors/`, `sitemap.xml` | One page per error, built by `node tools/build-pages.js` (rerun after editing `errors.js`) |
 | `tools/validate.js` | Checks every stack the generator can produce: YAML parses, shell lines parse, Helm templates render |
@@ -46,6 +48,7 @@ cd tools && npm install
 (cd tpl && go build -o /tmp/tpl .)
 TPL=/tmp/tpl node validate.js
 node test-errors.js
+node test-install-url.mjs
 ```
 
 On every push, `verify.yml` also lints the generated GitHub workflows (actionlint) and Dockerfiles (hadolint), then for each language runs the generated test commands, builds the generated Dockerfile, checks the image runs as a numeric non-root user, checks the container answers on its port, runs the Trivy gate, and deploys the generated Helm chart (with Ingress and autoscaling) to a throwaway kind cluster and calls the app through its Service.
