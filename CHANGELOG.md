@@ -4,7 +4,7 @@ Versions follow `MAJOR.MINOR.PATCH`. While PipelinePass is in beta the major ver
 new features bump the middle number, fixes bump the last one. Every release is a git tag and a
 GitHub Release; the live site shows its version in the footer.
 
-## Unreleased
+## 0.3.0 (2026-12-19)
 
 - Fix an error reads whole logs: paste a full CI job log or `kubectl describe` output, or open a .log file,
   and it shows the exact lines that failed next to the fix. Unrelated fixes no longer show up for long logs.
