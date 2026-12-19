@@ -4,6 +4,14 @@ Versions follow `MAJOR.MINOR.PATCH`. While PipelinePass is in beta the major ver
 new features bump the middle number, fixes bump the last one. Every release is a git tag and a
 GitHub Release; the live site shows its version in the footer.
 
+## Unreleased
+
+- Fix an error reads whole logs: paste a full CI job log or `kubectl describe` output, or open a .log file,
+  and it shows the exact lines that failed next to the fix. Unrelated fixes no longer show up for long logs.
+- A failure that isn't in the library yet gets no wrong answers: the page points at the lines that look
+  like the cause instead. Logs are still read only in the browser.
+- The pytest "exit code 5" match no longer fires on exit codes 50 to 59.
+
 ## 0.2.0 (2026-12-19)
 
 - Quick start: the first picker now reads "Your pipeline runs on" (GitHub Actions, GitLab CI/CD,

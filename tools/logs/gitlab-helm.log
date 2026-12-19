@@ -1,0 +1,15 @@
+Running with gitlab-runner 17.5.0 (abc123)
+  on blue-3.saas-linux-small-amd64.runners-manager.gitlab.com/default xyz
+Preparing the "docker+machine" executor
+Using Docker executor with image alpine/helm:3.16 ...
+Pulling docker image alpine/helm:3.16 ...
+Getting source from Git repository
+Fetching changes with git depth set to 20...
+Checking out 1a2b3c4d as detached HEAD (ref is main)...
+Executing "step_script" stage of the job script
+$ kubectl config use-context acme/agent:prod
+Switched to context "acme/agent:prod".
+$ helm upgrade --install web ./chart --namespace prod --set image.tag=$CI_COMMIT_SHA --wait --timeout 5m
+Error: UPGRADE FAILED: another operation (install/upgrade/rollback) is in progress
+Cleaning up project directory and file based variables
+ERROR: Job failed: exit code 1

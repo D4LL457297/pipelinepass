@@ -1,0 +1,7 @@
+2026-12-19T10:01:08.0000000Z ##[group]Run go test ./...
+2026-12-19T10:01:12.0000000Z ok  	example.com/app	0.012s
+2026-12-19T10:01:13.0000000Z ##[group]Run docker build -t ghcr.io/acme/app:sha .
+2026-12-19T10:01:14.0000000Z #8 [build 4/6] RUN go mod download
+2026-12-19T10:01:15.0000000Z #8 ERROR: process "/bin/sh -c go mod download" did not complete successfully: exit code: 1
+2026-12-19T10:01:15.0000000Z go: github.com/acme/private@v1.2.0: reading github.com/acme/private/go.mod at revision v1.2.0: git ls-remote -q origin: exit status 128: fatal: could not read Username for 'https://github.com': terminal prompts disabled
+2026-12-19T10:01:16.0000000Z ##[error]Process completed with exit code 1.

@@ -482,7 +482,16 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 .fix .lead{color:var(--mute);margin:12px 0 16px}
 .fix textarea{width:100%;min-height:150px;padding:12px;font:14px/1.5 "JetBrains Mono",monospace;color:var(--codeink);background:var(--code);border:1px solid var(--code);border-radius:0;resize:vertical}
 .fix textarea::placeholder{color:#7d8a93}
+.fix textarea.drop{outline:2px dashed var(--red);outline-offset:2px}
+.errhead{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:6px}
+.fileb{font-size:14px;font-weight:600;text-decoration:underline;cursor:pointer;min-height:24px}
+.fileb input{position:absolute;width:1px;height:1px;opacity:0}
+.fileb:focus-within{outline:2px solid var(--red);outline-offset:2px}
+.res .sum{font-size:14px;color:var(--mute)}
+.res .hit{margin:8px 0 4px;padding:8px 10px;background:var(--code);color:var(--codeink);font:13px/1.5 "JetBrains Mono",monospace;border-left:3px solid var(--red);white-space:pre-wrap;overflow-wrap:anywhere}
+.res .hit span{color:#7d8a93;margin-right:10px;user-select:none}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
+.chips[hidden]{display:none}
 .chips button{border:1px solid var(--line);background:var(--card);padding:6px 10px;font-size:13px;min-height:36px;text-align:left}
 .res{display:grid;gap:12px}
 .res .empty{color:var(--mute);padding:18px;border:1px dashed var(--line);background:var(--card)}
@@ -524,9 +533,9 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 <section class="fix" id="fix"><div class="wrap">
   <div>
     <h2>Fix an error</h2>
-    <p class="lead">Paste the error from your pipeline or <code>kubectl describe</code>. You get the cause and the exact fix. It runs in your browser too: nothing you paste is uploaded.</p>
-    <label for="errin" class="note" style="display:block;margin-bottom:6px">Error message or log</label>
-    <textarea id="errin" spellcheck="false" placeholder="Error: UPGRADE FAILED: another operation (install/upgrade/rollback) is in progress"></textarea>
+    <p class="lead">Paste the whole job log, the output of <code>kubectl describe</code>, or just the error line. You get the line that failed, why, and the exact fix. It runs in your browser: nothing you paste or open is uploaded.</p>
+    <div class="errhead"><label for="errin" class="note">Log or error message</label><label class="fileb"><input type="file" id="errfile" accept=".log,.txt,text/plain">Open a log file</label></div>
+    <textarea id="errin" spellcheck="false" placeholder="Paste a CI job log here, or drop a .log file.&#10;&#10;Error: UPGRADE FAILED: another operation (install/upgrade/rollback) is in progress"></textarea>
     <div class="chips" id="chips" aria-label="Common errors"></div>
   </div>
   <div class="res" id="res" aria-live="polite"></div>
@@ -749,14 +758,43 @@ const errCard = e => '<article class="err"><div class="w">' + esc(e.where) + '</
   e.fix.map(l => l.startsWith('$ ') ? '<pre>' + esc(l.slice(2)) + '</pre>' : '<p>' + esc(l) + '</p>').join('') +
   '<div class="meta">' + (e.handled ? '<span class="ok">✓ PipelinePass-generated files already avoid this</span>' : '') +
   '<a href="https://pipelinepass.com/errors/' + e.slug + '">Link to this fix</a></div></article>';
+const hitLines = ls => ls.length ? '<h4>Found in your log</h4>' + ls.map(l => '<div class="hit"><span>line ' + l.n + '</span>' + esc(l.text) + '</div>').join('') : '';
+const ISSUES = 'https://github.com/D4LL457297/pipelinepass/issues';
 function showErrors(list, typed) {
-  $('res').innerHTML = list.length ? list.map(errCard).join('') :
-    '<div class="empty">' + (typed ? 'No match yet. Try the first error line only, or <a href="https://github.com/D4LL457297/pipelinepass/issues">tell us about it</a> and we\'ll add it.' : 'Paste an error on the left, or pick a common one.') + '</div>';
+  $('res').innerHTML = list.length ? list.map(m => m.e ? errCard(m.e).replace('</h3>', '</h3>' + hitLines(m.lines)) : errCard(m)).join('') :
+    '<div class="empty">' + (typed ? 'No match yet. Try the first error line only, or <a href="' + ISSUES + '">tell us about it</a> and we\'ll add it.' : 'Paste a log or an error on the left, or pick a common one.') + '</div>';
+}
+function showScan(r) {
+  if (r.matches.length) {
+    const n = r.matches.length, withLines = r.matches.some(m => m.lines.length);
+    showErrors(r.matches, true);
+    if (withLines) $('res').insertAdjacentHTML('afterbegin', '<div class="sum">' + (n === 1 ? 'Found 1 known error' : 'Found ' + n + ' known errors, most likely first') + ' in ' + r.lines + (r.lines === 1 ? ' line' : ' lines') + '.</div>');
+  } else if (r.suspects.length) {
+    $('res').innerHTML = '<div class="empty"><b>This failure isn\'t in the library yet.</b> These lines look like where it went wrong:' +
+      r.suspects.map(l => '<div class="hit" style="margin-top:8px"><span>line ' + l.n + '</span>' + esc(l.text) + '</div>').join('') +
+      '<p style="margin:12px 0 0">The last one is usually the cause. <a href="' + ISSUES + '">Tell us about it</a> (leave out anything private) and we\'ll add the fix.</p></div>';
+  } else showErrors([], r.lines > 0);
 }
 $('chips').innerHTML = X.ERRORS.slice(0, 10).map((e, i) => '<button type="button" data-i="' + i + '">' + esc(e.title.length > 48 ? e.title.slice(0, 46) + '…' : e.title) + '</button>').join('');
 $('chips').addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b) { $('errin').value = ''; showErrors([X.ERRORS[+b.dataset.i]], true); } });
 let errT;
-$('errin').addEventListener('input', () => { clearTimeout(errT); errT = setTimeout(() => { const v = $('errin').value; showErrors(X.lookup(v), !!v.trim()); }, 150); });
+const runScan = () => { const v = $('errin').value; $('chips').hidden = !!v.trim(); showScan(X.scan(v)); };
+$('errin').addEventListener('input', () => { clearTimeout(errT); errT = setTimeout(runScan, 150); });
+// A log file is read here in the browser, never sent. Very long logs keep their last 20,000 lines, where the failure is.
+function readLog(f) {
+  if (!f) return;
+  f.text().then(t => {
+    const ls = t.split(/\r?\n/);
+    $('errin').value = ls.length > 20000 ? ls.slice(-20000).join('\n') : t;
+    runScan();
+    $('res').scrollIntoView({ block: 'nearest', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  });
+}
+$('errfile').addEventListener('change', e => { readLog(e.target.files[0]); e.target.value = ''; });
+const ein = $('errin');
+['dragenter', 'dragover'].forEach(t => ein.addEventListener(t, e => { e.preventDefault(); ein.classList.add('drop'); }));
+['dragleave', 'drop'].forEach(t => ein.addEventListener(t, () => ein.classList.remove('drop')));
+ein.addEventListener('drop', e => { const f = e.dataTransfer.files[0]; if (f) { e.preventDefault(); readLog(f); } });
 showErrors([], false);
 
 // Header animation: a 3D factory line for the user's pipeline. Packages (each a different stack) come down

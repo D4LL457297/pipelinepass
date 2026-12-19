@@ -1,0 +1,19 @@
+2026-12-19T10:01:02.1234567Z ##[group]Run actions/checkout@v4
+2026-12-19T10:01:02.1234567Z with:
+2026-12-19T10:01:02.1234567Z   repository: acme/web
+2026-12-19T10:01:03.0000000Z ##[endgroup]
+2026-12-19T10:01:04.0000000Z ##[group]Run actions/setup-node@v4
+2026-12-19T10:01:05.0000000Z Found in cache @ /opt/hostedtoolcache/node/20.11.0/x64
+2026-12-19T10:01:05.0000000Z ##[endgroup]
+2026-12-19T10:01:06.0000000Z ##[group]Run docker/login-action@v3
+2026-12-19T10:01:06.5000000Z Logging into ghcr.io...
+2026-12-19T10:01:07.0000000Z Login Succeeded!
+2026-12-19T10:01:07.0000000Z ##[endgroup]
+2026-12-19T10:01:08.0000000Z ##[group]Run npm ci
+2026-12-19T10:01:09.0000000Z npm ERR! code EUSAGE
+2026-12-19T10:01:09.0000000Z npm ERR! 
+2026-12-19T10:01:09.0000000Z npm ERR! The `npm ci` command can only install with an existing package-lock.json or
+2026-12-19T10:01:09.0000000Z npm ERR! npm-shrinkwrap.json with lockfileVersion >= 1. Run an install with npm@5 or
+2026-12-19T10:01:09.0000000Z npm ERR! later to generate a package-lock.json file, then try again.
+2026-12-19T10:01:09.0000000Z npm ERR! A complete log of this run can be found in: /home/runner/.npm/_logs/debug-0.log
+2026-12-19T10:01:09.5000000Z ##[error]Process completed with exit code 1.

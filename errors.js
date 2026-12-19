@@ -76,7 +76,7 @@
     {
       slug: 'pytest-exit-code-5',
       title: 'pytest: no tests ran (exit code 5)',
-      match: ['no tests ran', 'exit code 5', 'collected 0 items'],
+      match: ['no tests ran', 'exit code 5\\b', 'collected 0 items'],
       where: 'Any CI running Python',
       cause: 'pytest exits with code 5 when it collects no tests. CI treats any non-zero code as a failure, so a new repository with no tests yet goes red.',
       fix: ['Treat "no tests" as success until you have tests:',
@@ -281,21 +281,66 @@
 
   function norm(s) { return String(s || '').toLowerCase(); }
 
-  // Rank entries for a pasted log or a few words. Regex hits count most; plain word overlap breaks ties.
-  function lookup(text) {
-    const t = norm(text);
-    if (!t.trim()) return [];
-    const words = t.split(/[^a-z0-9]+/).filter(w => w.length > 2);
-    return E.map(e => {
-      let score = 0;
-      for (const m of e.match) { try { if (new RegExp(m, 'i').test(t)) score += 10; } catch (x) {} }
-      const hay = norm(e.title + ' ' + e.where + ' ' + e.cause);
-      for (const w of new Set(words)) if (hay.includes(w)) score += 1;
-      return { e, score };
-    }).filter(x => x.score >= 2).sort((a, b) => b.score - a.score).slice(0, 5).map(x => x.e);
+  // One log line as people read it: no colour codes, no runner timestamp, no "##[error]" style prefix.
+  function clean(line) {
+    return String(line)
+      .replace(/\x1b\[[0-9;?]*[a-zA-Z]/g, '')
+      .replace(/^\s*\d{4}-\d\d-\d\dT[\d:.]+Z?\s+/, '')
+      .replace(/^##\[(error|warning|group|endgroup|debug|command)\]/, '')
+      .replace(/\s+$/, '');
   }
 
-  const api = { ERRORS: E, lookup };
+  // For showing a line: column padding (kubectl, docker) squeezed to one space, and capped in length.
+  const tidy = l => l.trim().replace(/\s{2,}/g, ' ').slice(0, 300);
+
+  const RX = E.map(e => e.match.map(m => { try { return new RegExp(m, 'i'); } catch (x) { return null; } }).filter(Boolean));
+
+  // Lines that look like the failure in a log no entry knows, last ones first (the real error is usually at the end).
+  const BAD = /\b(error|err!|fatal|failed|failure|denied|forbidden|panic|exception|traceback|cannot|could not|couldn't|not found|no such|refused|timed? ?out|unauthorized|exit (code|status):? ?[1-9])/i;
+  const NOISE = /^(\s*$|##\[|::|\$ |\+ )|cleaning up|^running with|^preparing|^getting source|^executing "|complete log of this run|debug-\d+\.log/i;
+
+  // Scan a pasted log. Every entry whose patterns hit a line is a match, with the lines that hit (1-based).
+  // Entries are ranked by how many of their patterns hit, then by how late in the log (the failure comes last).
+  // A short query with no pattern hit (someone typing "helm in progress") falls back to word overlap.
+  function scan(text) {
+    const raw = String(text || '');
+    if (!raw.trim()) return { matches: [], suspects: [], lines: 0 };
+    const lines = raw.split(/\r?\n/).map(clean);
+    const out = [];
+    E.forEach((e, i) => {
+      let pats = 0; const hit = new Map();
+      for (const r of RX[i]) {
+        let any = false;
+        lines.forEach((l, n) => { if (l && r.test(l)) { any = true; if (!hit.has(n)) hit.set(n, l); } });
+        if (any) pats++;
+      }
+      if (pats) {
+        const at = [...hit.keys()].sort((a, b) => a - b);
+        out.push({ e, pats, last: at[at.length - 1], lines: at.slice(-3).map(n => ({ n: n + 1, text: tidy(hit.get(n)) })) });
+      }
+    });
+    out.sort((a, b) => b.pats - a.pats || b.last - a.last);
+    let matches = out.map(({ e, lines }) => ({ e, lines }));
+    const short = lines.filter(l => l.trim()).length <= 2 && raw.length < 300;
+    if (!matches.length && short) {
+      const words = [...new Set(norm(raw).split(/[^a-z0-9]+/).filter(w => w.length > 2))];
+      matches = E.map(e => {
+        const hay = norm(e.title + ' ' + e.where + ' ' + e.cause);
+        return { e, score: words.filter(w => hay.includes(w)).length };
+      }).filter(x => x.score >= 2).sort((a, b) => b.score - a.score).slice(0, 5).map(x => ({ e: x.e, lines: [] }));
+    }
+    const suspects = matches.length || short ? [] : lines
+      .map((l, n) => ({ n: n + 1, text: tidy(l) }))
+      .filter(x => BAD.test(x.text) && !NOISE.test(x.text))
+      .filter((x, i, a) => a.findIndex(y => y.text === x.text) === i)
+      .slice(-5);
+    return { matches: matches.slice(0, 5), suspects, lines: lines.length };
+  }
+
+  // The entries alone, best first (kept for older callers).
+  function lookup(text) { return scan(text).matches.map(m => m.e); }
+
+  const api = { ERRORS: E, lookup, scan, clean };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PipelinePassErrors = api;
 })(this);
