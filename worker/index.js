@@ -60,7 +60,7 @@ function page(inner) {
 
 async function stats(env, q) {
   if (!env.CF_ACCOUNT_ID || !env.CF_STATS_TOKEN) {
-    return page('<h1>Install stats are not switched on yet</h1><p class="note">Installs are being counted. To show them here, add the secrets <code>CF_ACCOUNT_ID</code> and <code>CF_STATS_TOKEN</code> (an API token with Account Analytics: Read) to the Worker.</p>');
+    return page('<h1>Install stats are not switched on yet</h1><p class="note">Installs are being counted. To show them here, add the secret <code>CF_STATS_TOKEN</code> (a Cloudflare API token with Account Analytics: Read) to the Worker.</p>');
   }
   const days = Math.min(Math.max(parseInt(q.get('days'), 10) || 30, 1), 90);
   const where = "FROM " + (env.INSTALLS_DATASET || DATASET) + " WHERE timestamp > NOW() - INTERVAL '" + days + "' DAY";
