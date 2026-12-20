@@ -7,8 +7,8 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 W="$(mktemp -d)"; trap 'rm -rf "$W"' EXIT
 fail() { echo "FAIL: $*"; exit 1; }
 pass() { echo "PASS: $*"; }
-gen() {  # gen DEPLOY DIR: writes the generated deploy files for the node sample into DIR
-  mkdir -p "$2" && (cd "$2" && node -e "const K=require('$ROOT/gen.js'),fs=require('fs');const g=K.generate({ci:'gitlab',lang:'node',app:'kg-sample',deploy:'$1'});for(const [p,b] of Object.entries(g.files)) if(/^(deploy|ecs)\//.test(p)){fs.mkdirSync(p.replace(/\/[^/]*$/,''),{recursive:true});fs.writeFileSync(p,b)}")
+gen() {  # gen DEPLOY DIR [CI]: writes the generated deploy files for the node sample into DIR
+  mkdir -p "$2" && (cd "$2" && node -e "const K=require('$ROOT/gen.js'),fs=require('fs');const g=K.generate({ci:'${3:-gitlab}',lang:'node',app:'kg-sample',deploy:'$1'});for(const [p,b] of Object.entries(g.files)) if(/^(deploy|ecs)\//.test(p)){fs.mkdirSync(p.replace(/\/[^/]*$/,''),{recursive:true});fs.writeFileSync(p,b)}")
 }
 mkdir -p "$W/bin"
 export PATH="$W/bin:$PATH" LOG="$W/calls.log"
@@ -86,3 +86,12 @@ grep -q 'run deploy kg-sample --image=europe-west1-docker.pkg.dev/acme-prod/kg-s
 CFG="$(sed -n 's/.*CLOUDSDK_CONFIG=\([^ ]*\).*/\1/p' "$LOG" | head -n 1)"
 case "$CFG" in */gcloud) [ ! -e "$CFG" ] || fail "cloudrun: the gcloud config with the key was left behind" ;; *) fail "cloudrun: gcloud didn't use a throwaway config" ;; esac
 pass "cloudrun-deploy.sh: decodes the key into a throwaway gcloud config, deploys with the right port, cleans up"
+
+# GitHub logs in with OIDC (google-github-actions/auth) before the script: it must not want a key.
+gen cloudrun "$W/cloudrun-gh" github
+cd "$W/cloudrun-gh"
+unset GCP_SA_KEY_B64
+: > "$LOG"; sh deploy/cloudrun-deploy.sh kg-sample europe-west1-docker.pkg.dev/acme-prod/kg-sample/kg-sample:abc1234 >/dev/null || fail "cloudrun (GitHub): asked for a key"
+grep -q 'activate-service-account' "$LOG" && fail "cloudrun (GitHub): logged in with a key instead of the OIDC login"
+grep -q 'run deploy kg-sample --image=europe-west1-docker.pkg.dev/acme-prod/kg-sample/kg-sample:abc1234 --project=acme-prod --region=europe-west1 --port=3000' "$LOG" || fail "cloudrun (GitHub): wrong deploy command"
+pass "cloudrun-deploy.sh on GitHub: uses the OIDC login from the workflow, no key"

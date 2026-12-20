@@ -4,6 +4,20 @@ Versions follow `MAJOR.MINOR.PATCH`. While PipelinePass is in beta the major ver
 new features bump the middle number, fixes bump the last one. Every release is a git tag and a
 GitHub Release; the live site shows its version in the footer.
 
+## Unreleased
+
+- GitHub Actions now logs in to AWS (ECS) and Google Cloud (Cloud Run) with OIDC instead of stored keys.
+  Each job gets a short-lived token from GitHub that AWS or Google Cloud trades for credentials that expire
+  within the hour. No key is saved in GitHub, and the token never goes through PipelinePass.
+- The cloud trusts only your repository: on AWS its deploy branch and its staging and production
+  environments, matched exactly; on Google Cloud the repository on its deploy branch. Only the jobs that
+  log in can ask for a token; the test job, which runs on pull requests, can't.
+- `pipelinepass-up.sh` sets this up (GitHub's identity provider and a deploy role on AWS, a workload identity
+  pool and provider on Google Cloud), limits the staging and production environments to the deploy branch,
+  and removes the keys and secrets an earlier key-based setup created.
+- GitLab, Jenkins and Bitbucket keep using keys for now.
+- The security page explains how the keyless login works and what it trusts.
+
 ## 0.6.0 (2026-12-20)
 
 - More deploy targets: AWS ECS (Fargate), Google Cloud Run, Fly.io, Render, and your own VM over SSH

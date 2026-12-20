@@ -33,6 +33,8 @@ jobs:
         run: node tools/test-install-url.mjs
       - name: ECS, Render and Cloud Run deploy scripts against stand-in CLIs
         run: tests/deploy-scripts.sh
+      - name: Setup helper's OIDC trust for GitHub to AWS and Google Cloud, against stand-in CLIs
+        run: tests/oidc-setup.sh
       - name: Validate every stack (YAML, shell syntax, rendered chart)
         run: |
           cd tools

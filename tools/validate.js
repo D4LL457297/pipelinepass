@@ -136,6 +136,16 @@ for (const combo of KG.combos()) {
       for (const [k, j] of Object.entries(y.jobs)) for (const st of j.steps) if (st.run && st.run.includes('deploy/')) {
         for (const m of st.run.matchAll(/"\$([A-Z_]+)"/g)) if (!(st.env && m[1] in st.env)) bad(cfg, 'gh ' + k + ' reads $' + m[1] + ' without env');
       }
+      if (deploy === 'ecs' || deploy === 'cloudrun') {  // OIDC: no stored cloud keys, tokens only where a job logs in
+        if (/AWS_ACCESS_KEY_ID|AWS_SECRET_ACCESS_KEY|GCP_SA_KEY_B64|secrets\./.test(ciFile)) bad(cfg, 'oidc workflow still reads a stored secret');
+        if (/create-access-key|service-accounts keys create|ghsecret [A-Z]/.test(f['pipelinepass-up.sh'])) bad(cfg, 'oidc setup helper still creates a key');
+        if (y.permissions['id-token']) bad(cfg, 'id-token: write for the whole workflow');
+        for (const [k, j] of Object.entries(y.jobs)) {
+          const logsIn = j.steps.some(st => /configure-aws-credentials|google-github-actions\/auth/.test(st.uses || ''));
+          if (logsIn !== !!(j.permissions && j.permissions['id-token'] === 'write')) bad(cfg, 'gh ' + k + ': id-token permission and cloud login disagree');
+          if (k === 'test' && logsIn) bad(cfg, 'the test job (runs on pull requests) logs in to the cloud');
+        }
+      }
     }
   }
   const comp = yaml.load(f['docker-compose.yml']);

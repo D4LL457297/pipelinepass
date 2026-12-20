@@ -25,6 +25,7 @@ Everything runs in the browser. Nothing is uploaded.
 | `tools/validate.js` | Checks every stack the generator can produce: YAML parses, shell lines parse, Helm templates render |
 | `tools/emit.js` | Writes generated files for the real-runner checks |
 | `tests/deploy-scripts.sh` | Runs the generated ECS, Cloud Run and Render deploy scripts against stand-in `aws`, `gcloud` and `curl` commands |
+| `tests/oidc-setup.sh` | Runs the setup helper for GitHub + ECS and GitHub + Cloud Run against stand-in `aws`, `gcloud` and `gh`: the OIDC trust accepts only the repository, no key is created, old keys are removed |
 | `tests/e2e-ssh.sh` | Deploys a generated stack to a stand-in VM over SSH (Docker Compose), rolls back a crashing image, and refuses a wrong host key |
 | `examples/` | Tiny sample apps (Node, Python, Go, Java) the checks build and run |
 | `.github/workflows/verify.yml` | Runs all of the above on every push |
@@ -55,7 +56,7 @@ node test-errors.js
 node test-install-url.mjs
 ```
 
-On every push, `verify.yml` also lints the generated GitHub workflows (actionlint) and Dockerfiles (hadolint), then for each language runs the generated test commands, builds the generated Dockerfile, checks the image runs as a numeric non-root user, checks the container answers on its port, runs the Trivy gate, and deploys the generated Helm chart (with Ingress and autoscaling) to a throwaway kind cluster and calls the app through its Service. It also runs `tests/deploy-scripts.sh` and `tests/e2e-ssh.sh` for the non-Kubernetes targets.
+On every push, `verify.yml` also lints the generated GitHub workflows (actionlint) and Dockerfiles (hadolint), then for each language runs the generated test commands, builds the generated Dockerfile, checks the image runs as a numeric non-root user, checks the container answers on its port, runs the Trivy gate, and deploys the generated Helm chart (with Ingress and autoscaling) to a throwaway kind cluster and calls the app through its Service. It also runs `tests/deploy-scripts.sh`, `tests/oidc-setup.sh` and `tests/e2e-ssh.sh` for the non-Kubernetes targets.
 
 ## Deploy
 

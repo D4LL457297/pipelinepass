@@ -5,6 +5,7 @@
   const V = { trivy: '0.57.1', helm: 'v3.16.2', helmImage: 'alpine/helm:3.16.2', docker: '27',
     awsCli: 'amazon/aws-cli:2.44.5', gcloud: 'gcr.io/google.com/cloudsdktool/google-cloud-cli:596.0.1-slim',
     flyctl: '0.5.38', flySha: { x86_64: '14803c114f6fa127b84040e674bb59c59a0b02a6c4b028de522a6a7530ed3940', arm64: '4cc1a32741acc4cb566857b9d7edb2c852040fd969a3d12119b67bdde9de74c4' },
+    awsCreds: 'aws-actions/configure-aws-credentials@v6', gcpAuth: 'google-github-actions/auth@v3',
     caddy: 'caddy:2.11.9-alpine', curl: 'curlimages/curl:8.24.0', alpine: 'alpine:3.25' };
   const TRIVY_FLAGS = '--exit-code 1 --severity CRITICAL --ignore-unfixed --no-progress ' +
     '--db-repository public.ecr.aws/aquasecurity/trivy-db --java-db-repository public.ecr.aws/aquasecurity/trivy-java-db';
@@ -210,7 +211,9 @@
     testCmds(c).forEach(x => o.push('      - run: ' + x));
     o.push('', '  build:', '    needs: test',
       "    if: github.event_name == 'push' && github.ref == 'refs/heads/" + c.branch + "'",
-      '    runs-on: ubuntu-latest', '    outputs:',
+      '    runs-on: ubuntu-latest');
+    if (oidc(c)) ghOidcPerms().forEach(x => o.push(x));
+    o.push('    outputs:',
       '      repo: ${{ steps.meta.outputs.repo }}', '      tag: ${{ steps.meta.outputs.tag }}',
       '    steps:', '      - uses: actions/checkout@v5',
       '      - name: Compute image name', '        id: meta', '        run: |');
@@ -219,8 +222,11 @@
     else if (plat) o.push('          echo "repo=' + platformRepo(c, true) + '" >> "$GITHUB_OUTPUT"');
     else o.push('          echo "repo=${{ vars.REGISTRY_IMAGE }}" >> "$GITHUB_OUTPUT"');
     o.push('          echo "tag=${GITHUB_SHA::7}" >> "$GITHUB_OUTPUT"');
-    o.push('      - name: Log in to ' + (plat || 'registry'));
+    if (!oidc(c)) o.push('      - name: Log in to ' + (plat || 'registry'));
     if (b) o.push('        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io -u "${{ github.actor }}" --password-stdin');
+    else if (oidc(c)) {
+      ghOidcLogin(c, true).forEach(x => o.push(x));
+    }
     else if (plat) {
       o.push('        env:');
       ghEnv(c.registry === 'ecr' ? ['AWS_ACCESS_KEY_ID', 'AWS_SECRET_ACCESS_KEY'] : [c.registry === 'gar' ? 'GCP_SA_KEY_B64' : 'FLY_API_TOKEN'], c.registry === 'ecr' ? ['AWS_REGION'] : []).forEach(x => o.push(x));
@@ -244,8 +250,11 @@
         if (c.ingress) o.push('      url: https://' + t.host);
         if (!helmOn(c)) {
           const n = needs(c, t);
-          o.push('    steps:', '      - uses: actions/checkout@v5', '      - name: Deploy to ' + t.env + ' on ' + DEPLOYS[c.deploy].head, '        env:');
-          ghEnv(n.s, n.v).forEach(x => o.push(x));
+          if (oidc(c)) ghOidcPerms().forEach(x => o.push(x));
+          o.push('    steps:', '      - uses: actions/checkout@v5');
+          if (oidc(c)) ghOidcLogin(c, false).forEach(x => o.push(x));
+          o.push('      - name: Deploy to ' + t.env + ' on ' + DEPLOYS[c.deploy].head, '        env:');
+          ghEnv(n.s, n.v.filter(x => !OIDC_ONLY.includes(x))).forEach(x => o.push(x));
           if (c.deploy === 'ssh') o.push(b ? '          PULL_REGISTRY: ghcr.io' : '          PULL_REGISTRY: ${{ vars.REGISTRY }}',
             b ? '          PULL_USER: ${{ github.actor }}' : '          PULL_USER: ${{ secrets.REGISTRY_USER }}',
             b ? '          PULL_PASSWORD: ${{ secrets.GITHUB_TOKEN }}' : '          PULL_PASSWORD: ${{ secrets.REGISTRY_PASSWORD }}');
@@ -263,6 +272,27 @@
       });
     }
     return o.join('\n') + '\n';
+  }
+
+  // OIDC: only the jobs that log in may ask GitHub for a token (id-token: write); everything else keeps the defaults.
+  const OIDC_ONLY = ['AWS_ROLE_ARN', 'GCP_WIF_PROVIDER', 'GCP_SERVICE_ACCOUNT'];
+  const ghOidcPerms = () => ['    permissions:', '      contents: read', '      id-token: write  # GitHub\'s short-lived OIDC token, traded for cloud credentials that expire within the hour'];
+  function ghOidcLogin(c, build) {
+    if (c.deploy === 'ecs') {
+      const o = ['      - name: Log in to AWS with OIDC (no stored keys)', '        uses: ' + V.awsCreds, '        with:',
+        '          role-to-assume: ${{ vars.AWS_ROLE_ARN }}', '          aws-region: ${{ vars.AWS_REGION }}'];
+      if (build) o.push('      - name: Log in to Amazon ECR', '        run: aws ecr get-login-password | docker login "${{ vars.ECR_REGISTRY }}" -u AWS --password-stdin');
+      return o;
+    }
+    const o = ['      - name: Log in to Google Cloud with OIDC (no stored keys)'];
+    if (build) o.push('        id: gcp');
+    o.push('        uses: ' + V.gcpAuth, '        with:',
+      '          workload_identity_provider: ${{ vars.GCP_WIF_PROVIDER }}', '          service_account: ${{ vars.GCP_SERVICE_ACCOUNT }}');
+    // The build only needs a registry token: no credentials file that `docker build .` could pick up.
+    if (build) o.push('          token_format: access_token', '          create_credentials_file: false',
+      '      - name: Log in to Artifact Registry', '        env:', '          TOKEN: ${{ steps.gcp.outputs.access_token }}',
+      '        run: printf \'%s\' "$TOKEN" | docker login "https://${{ vars.GCP_REGION }}-docker.pkg.dev" -u oauth2accesstoken --password-stdin');
+    return o;
   }
 
   const ghEnv = (sec, vars) => sec.map(x => '          ' + x + ': ${{ secrets.' + x + ' }}').concat(vars.map(x => '          ' + x + ': ${{ vars.' + x + ' }}'));
@@ -438,6 +468,7 @@
   function dockerignore(c) {
     const common = ['.git', '.env', '*.log', 'chart/', 'docker-compose.yml', 'PREFLIGHT.md', '.cache', '.go', '.m2'];
     if (c.deploy !== 'helm' && c.deploy !== 'none') common.push('deploy/', '.flyctl/', 'ecs/', 'fly.toml');
+    if (oidc(c) && c.deploy === 'cloudrun') common.push('gha-creds-*.json');
     const extra = {
       node: ['node_modules', 'coverage', '.npm'],
       python: ['__pycache__', '*.pyc', '.venv', 'venv', '.pytest_cache', '.ruff_cache'],
@@ -561,6 +592,13 @@
         '#!/bin/sh',
         '# Deploys an image to a Cloud Run service. gcloud waits until the new revision is ready; if it never',
         '# starts, the previous revision keeps serving and this script fails.',
+      ].concat(oidc(c) ? [
+        '#   sh deploy/cloudrun-deploy.sh <service> <image:tag>    needs GCP_PROJECT and GCP_REGION, and a gcloud login:',
+        '#   in GitHub Actions the google-github-actions/auth step before it (OIDC, no stored key).',
+        'set -eu',
+        'NAME="$1" IMAGE="$2"',
+        ': "${GCP_PROJECT:?Set the GCP_PROJECT variable}" "${GCP_REGION:?Set the GCP_REGION variable}"'
+      ] : [
         '#   sh deploy/cloudrun-deploy.sh <service> <image:tag>    needs GCP_SA_KEY_B64, GCP_PROJECT and GCP_REGION',
         'set -eu',
         'NAME="$1" IMAGE="$2"',
@@ -569,9 +607,10 @@
         '# A throwaway gcloud config: the key never lands in the runner\'s own gcloud settings.',
         'export CLOUDSDK_CONFIG="$D/gcloud"',
         'printf \'%s\' "$GCP_SA_KEY_B64" | base64 -d > "$D/key.json"',
-        'gcloud auth activate-service-account --key-file="$D/key.json" --quiet',
+        'gcloud auth activate-service-account --key-file="$D/key.json" --quiet'
+      ], [
         'gcloud run deploy "$NAME" --image="$IMAGE" --project="$GCP_PROJECT" --region="$GCP_REGION" \\',
-        '  --port=' + c.port + ' --memory=' + (java(c) ? '1Gi' : '512Mi') + ' --allow-unauthenticated --quiet', ''].join('\n');
+        '  --port=' + c.port + ' --memory=' + (java(c) ? '1Gi' : '512Mi') + ' --allow-unauthenticated --quiet', '']).join('\n');
     }
     if (c.deploy === 'fly') {
       files['fly.toml'] = [
@@ -726,8 +765,16 @@
     render: { s: ['RENDER_API_KEY'], v: [], e: ['RENDER_SERVICE_ID'] },
     ssh: { s: ['SSH_KEY_B64'], v: ['SSH_KNOWN_HOSTS_B64'], e: ['SSH_TARGET'] }
   };
+  // GitHub Actions logs in to AWS and Google Cloud with OIDC: GitHub's short-lived token is traded for
+  // credentials that expire within the hour. Nothing long-lived is stored, and PipelinePass is never involved.
+  const oidc = c => c.ci === 'github' && (c.deploy === 'ecs' || c.deploy === 'cloudrun');
+  const NEEDS_OIDC = {
+    ecs: { s: [], v: ['AWS_ROLE_ARN', 'AWS_REGION', 'ECR_REGISTRY'], e: [] },
+    cloudrun: { s: [], v: ['GCP_WIF_PROVIDER', 'GCP_SERVICE_ACCOUNT', 'GCP_PROJECT', 'GCP_REGION'], e: [] }
+  };
+  const gcpPool = 'pipelinepass', gcpProvider = c => ('gh-' + c.app).slice(0, 32).replace(/-+$/, '');
   function needs(c, only) {  // only: just this environment's variables
-    const n = NEEDS[c.deploy] || { s: [], v: [], e: [] };
+    const n = (oidc(c) ? NEEDS_OIDC : NEEDS)[c.deploy] || { s: [], v: [], e: [] };
     return { s: n.s, v: n.v.concat(...(only ? [only] : targets(c)).map(t => n.e.map(x => t.v + x))) };
   }
   // The pushed image's repository, in the CI's variable syntax (sh: $X, gh: ${{ vars.X }}).
@@ -867,7 +914,8 @@
     const n = needs(c), JID = { ecs: 'aws-deploy (Username with password: access key ID / secret)', cloudrun: 'gcp-deploy-key (Secret text)', fly: 'fly-api-token (Secret text)', render: 'render-api-key (Secret text)', ssh: 'ssh-deploy-key (Secret text) and registry-creds' }[c.deploy];
     const where = {
       gitlab: ['Add CI/CD variables: ' + n.s.concat(n.v).join(', '), 'Settings → CI/CD → Variables. Mark ' + n.s.join(' and ') + ' as Masked.'],
-      github: ['Add secrets ' + n.s.join(', ') + (n.v.length ? ' and variables ' + n.v.join(', ') : ''), 'Settings → Secrets and variables → Actions: secrets on the Secrets tab, the rest on the Variables tab.'],
+      github: n.s.length ? ['Add secrets ' + n.s.join(', ') + (n.v.length ? ' and variables ' + n.v.join(', ') : ''), 'Settings → Secrets and variables → Actions: secrets on the Secrets tab, the rest on the Variables tab.']
+        : ['Add variables ' + n.v.join(', '), 'Settings → Secrets and variables → Actions → Variables tab. No secrets: none of these values is a password.'],
       bitbucket: ['Add repository variables ' + n.s.concat(n.v).join(', '), 'Repository settings → Pipelines → Repository variables. Mark ' + n.s.join(' and ') + ' as Secured.'],
       jenkins: ['Add credential ' + JID + (n.v.length ? ', fill in ' + n.v.filter(x => !/^(ECR_REGISTRY)$/.test(x)).join(', ') + ' in the Jenkinsfile' : ''), 'Manage Jenkins → Credentials. The values marked "change me" at the top of the Jenkinsfile are filled in by pipelinepass-up.sh.']
     }[c.ci];
@@ -875,12 +923,15 @@
       add('AWS', 'ECR repository ' + c.app, 'The pipeline pushes to <account>.dkr.ecr.<region>.amazonaws.com/' + c.app + '. ECR_REGISTRY is that address without the repository name.',
         'aws ecr create-repository --repository-name ' + c.app + ' --image-scanning-configuration scanOnPush=true');
       add('AWS', 'ECS cluster ' + c.app + ' with a Fargate service for ' + both, 'Each service sits behind its own Application Load Balancer in your default VPC, with the deployment circuit breaker (automatic rollback) on. It also needs the task execution role ' + c.app + '-ecs-execution and the log group /ecs/' + c.app + ', or tasks fail with ResourceInitializationError. pipelinepass-up.sh creates all of it; services start at 0 tasks and the first deploy starts 2.');
-      add('AWS', 'Deploy user pipelinepass-' + c.app + ' with an access key', 'An IAM user that can only push to the ' + c.app + ' repository, register task definitions, pass the execution role and update the ' + both + ' services. Its key goes in AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY; AWS_REGION is the region of all of the above.');
+      if (oidc(c)) add('AWS', 'Deploy role pipelinepass-' + c.app + '-deploy, trusted by GitHub OIDC', 'GitHub Actions logs in with a short-lived token instead of a stored key. The role trusts only the identity provider token.actions.githubusercontent.com, and only tokens for your repository: pushes to ' + c.branch + ' (the build) and the ' + T.map(t => t.env).join(' and ') + ' environment' + (T.length > 1 ? 's' : '') + ' (the deploys). It can only push to the ' + c.app + ' repository, register task definitions, pass the execution role and update the ' + both + ' services. Its ARN goes in AWS_ROLE_ARN; AWS_REGION is the region of all of the above. If you rename the repository, run pipelinepass-up.sh again.');
+      else add('AWS', 'Deploy user pipelinepass-' + c.app + ' with an access key', 'An IAM user that can only push to the ' + c.app + ' repository, register task definitions, pass the execution role and update the ' + both + ' services. Its key goes in AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY; AWS_REGION is the region of all of the above.');
     }
     if (c.deploy === 'cloudrun') {
       add('Google Cloud', 'Cloud Run and Artifact Registry are on, with a Docker repository ' + c.app, 'Images go to <region>-docker.pkg.dev/<project>/' + c.app + '/' + c.app + '. GCP_PROJECT is the project ID, GCP_REGION the region (for example us-central1).',
         'gcloud services enable run.googleapis.com artifactregistry.googleapis.com\ngcloud artifacts repositories create ' + c.app + ' --repository-format=docker --location=<region>');
-      add('Google Cloud', 'Service account ' + gcpSa(c) + ' with a key', 'Roles: Cloud Run Admin (deploys and allows public access), Artifact Registry Writer on the ' + c.app + ' repository, and Service Account User on the runtime service account. Its JSON key, base64 on one line, goes in GCP_SA_KEY_B64. Organizations that block key creation need Workload Identity Federation instead.');
+      if (oidc(c)) add('Google Cloud', 'Service account ' + gcpSa(c) + ', usable only from your repository (Workload Identity Federation)', 'GitHub Actions logs in with a short-lived token instead of a stored key. The provider ' + gcpProvider(c) + ' in the workload identity pool ' + gcpPool + ' accepts only tokens from your repository on pushes to ' + c.branch + ', and only that repository may act as the service account. Roles: Cloud Run Admin, Artifact Registry Writer on the ' + c.app + ' repository, and Service Account User on the runtime service account. The provider\'s full name goes in GCP_WIF_PROVIDER and the account\'s email in GCP_SERVICE_ACCOUNT. If you rename the repository, run pipelinepass-up.sh again.',
+        'gcloud services enable iamcredentials.googleapis.com sts.googleapis.com');
+      else add('Google Cloud', 'Service account ' + gcpSa(c) + ' with a key', 'Roles: Cloud Run Admin (deploys and allows public access), Artifact Registry Writer on the ' + c.app + ' repository, and Service Account User on the runtime service account. Its JSON key, base64 on one line, goes in GCP_SA_KEY_B64. Organizations that block key creation need Workload Identity Federation instead.');
       add('Google Cloud', 'Public access is allowed in your organization', 'The deploy uses --allow-unauthenticated. If the organization policy "Domain restricted sharing" is on, that fails: allow allUsers for this project, or remove the flag and put the service behind your own auth.');
     }
     if (c.deploy === 'fly') {
@@ -937,7 +988,8 @@
         ['Log group created up front', 'awslogs fails tasks with "ResourceInitializationError" when /ecs/' + c.app + ' is missing; the setup helper creates it.']],
       cloudrun: [['Old revision keeps serving', 'gcloud run deploy waits for the new revision; if it never starts, traffic stays on the previous one and the pipeline fails.'],
         ['Port passed to Cloud Run', '--port=' + c.port + ' matches your container, avoiding "failed to start and listen on the port defined by the PORT environment variable".'],
-        ['Key never left on the runner', 'gcloud runs with a throwaway config folder that is deleted after the deploy.']],
+        oidc(c) ? ['Login file kept out of the image', 'The build asks Google only for a registry token, so no credentials file lands next to your code for `docker build .` to copy.']
+          : ['Key never left on the runner', 'gcloud runs with a throwaway config folder that is deleted after the deploy.']],
       fly: [['Deploys the image that passed the scan', 'flyctl deploy --image ships exactly the tested, scanned image; nothing is rebuilt on Fly\'s builders.'],
         ['flyctl pinned and checksummed', 'flyctl ' + V.flyctl + ' is downloaded from its GitHub release and checked against its SHA-256 before it runs.'],
         ['internal_port matches your app', 'fly.toml uses port ' + c.port + ', avoiding "instance refused connection. is your app listening on 0.0.0.0:' + c.port + '?".']],
@@ -950,6 +1002,7 @@
     }[c.deploy];
     if (P) P.forEach(x => h.push(x));
     if (c.deploy === 'ssh' && c.ingress) h.push(['HTTPS by Caddy', 'Caddy gets and renews the Let\'s Encrypt certificate for ' + c.host + ' and redirects HTTP to HTTPS.']);
+    if (oidc(c)) h.push(['No stored cloud keys', 'GitHub Actions logs in with OIDC: each job gets a token that expires within the hour, accepted only for your repository. There is no key in your secrets to leak or rotate, and the token goes straight from GitHub to ' + (c.deploy === 'ecs' ? 'AWS' : 'Google Cloud') + '.']);
     if (c.deploy !== 'helm' && c.deploy !== 'none') h.push(['One deploy at a time', 'Deploys to the same environment are serialised, so two pushes can\'t race each other.']);
     if (c.deploy === 'helm') h.push(['helm --atomic --wait', 'A deploy that never becomes ready rolls back automatically instead of leaving a broken release.'],
       ['One deploy at a time', 'Overlapping deploys cause Helm\'s "another operation is in progress" lock-up; the pipeline serialises them.'],
@@ -1375,8 +1428,6 @@ else
     URLS+=("$n: http://$(aws elbv2 describe-load-balancers --load-balancer-arns "$LBARN" --query 'LoadBalancers[0].DNSName' --output text)")
   done
 fi
-DU=pipelinepass-@APP@
-aws iam get-user --user-name "$DU" >/dev/null 2>&1 || run aws iam create-user --user-name "$DU" >/dev/null
 printf '%s' '{"Version":"2012-10-17","Statement":[
   {"Effect":"Allow","Action":"ecr:GetAuthorizationToken","Resource":"*"},
   {"Effect":"Allow","Action":["ecr:BatchCheckLayerAvailability","ecr:BatchGetImage","ecr:GetDownloadUrlForLayer","ecr:InitiateLayerUpload","ecr:UploadLayerPart","ecr:CompleteLayerUpload","ecr:PutImage","ecr:DescribeImages"],"Resource":"arn:aws:ecr:REGION:ACCOUNT:repository/@APP@"},
@@ -1384,6 +1435,41 @@ printf '%s' '{"Version":"2012-10-17","Statement":[
   {"Effect":"Allow","Action":["ecs:UpdateService","ecs:DescribeServices"],"Resource":"arn:aws:ecs:REGION:ACCOUNT:service/@APP@/*"},
   {"Effect":"Allow","Action":"iam:PassRole","Resource":"arn:aws:iam::ACCOUNT:role/@APP@-ecs-execution"}
 ]}' | sed -e "s/REGION/$AWS_REGION/g" -e "s/ACCOUNT/$ACCOUNT/g" > "$TMP/policy.json"
+#@if oidc
+# GitHub Actions logs in with OIDC: a short-lived token from GitHub, traded for credentials that expire
+# within the hour. No access key exists, so none can leak, and nothing goes through PipelinePass.
+OIDC_ARN="arn:aws:iam::$ACCOUNT:oidc-provider/token.actions.githubusercontent.com"
+if aws iam get-open-id-connect-provider --open-id-connect-provider-arn "$OIDC_ARN" >/dev/null 2>&1; then
+  run aws iam add-client-id-to-open-id-connect-provider --open-id-connect-provider-arn "$OIDC_ARN" --client-id sts.amazonaws.com
+  ok "GitHub's identity provider (token.actions.githubusercontent.com) is already in this account"
+else
+  # Older AWS CLIs still ask for a thumbprint; AWS ignores it for GitHub and checks the certificate itself.
+  run aws iam create-open-id-connect-provider --url https://token.actions.githubusercontent.com --client-id-list sts.amazonaws.com >/dev/null 2>&1 \
+    || run aws iam create-open-id-connect-provider --url https://token.actions.githubusercontent.com --client-id-list sts.amazonaws.com --thumbprint-list 6938fd4d98bab03faadb97b34396831e3780aea1 >/dev/null
+  ok "Added GitHub's identity provider (token.actions.githubusercontent.com)"
+fi
+# Only tokens for this repository: the build (pushes to @BRANCH@) and the deploy jobs (their environments).
+SUBS="\"repo:$REPO:ref:refs/heads/@BRANCH@\""
+for e in @GHENVS@; do SUBS="$SUBS,\"repo:$REPO:environment:$e\""; done
+printf '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Federated":"%s"},"Action":"sts:AssumeRoleWithWebIdentity","Condition":{"StringEquals":{"token.actions.githubusercontent.com:aud":"sts.amazonaws.com","token.actions.githubusercontent.com:sub":[%s]}}}]}\n' "$OIDC_ARN" "$SUBS" > "$TMP/gh-trust.json"
+DR=pipelinepass-@APP@-deploy
+if aws iam get-role --role-name "$DR" >/dev/null 2>&1; then run aws iam update-assume-role-policy --role-name "$DR" --policy-document "file://$TMP/gh-trust.json"
+else run aws iam create-role --role-name "$DR" --assume-role-policy-document "file://$TMP/gh-trust.json" --description "PipelinePass: GitHub Actions deploys of @APP@" >/dev/null; fi
+run aws iam put-role-policy --role-name "$DR" --policy-name pipelinepass-deploy --policy-document "file://$TMP/policy.json"
+ok "Deploy role $DR: only GitHub Actions runs of $REPO can use it, and it can only push @APP@ images and update its services"
+PV_AWS_ROLE_ARN="arn:aws:iam::$ACCOUNT:role/$DR"
+# Setups from before OIDC had an IAM user with an access key: remove it, so nothing long-lived is left.
+DU=pipelinepass-@APP@
+if [ "$DRY" = 0 ] && aws iam get-user --user-name "$DU" >/dev/null 2>&1; then
+  for k in $(aws iam list-access-keys --user-name "$DU" --query 'AccessKeyMetadata[].AccessKeyId' --output text); do aws iam delete-access-key --user-name "$DU" --access-key-id "$k"; done
+  aws iam delete-user-policy --user-name "$DU" --policy-name pipelinepass-deploy 2>/dev/null || true
+  if aws iam delete-user --user-name "$DU" 2>/dev/null; then ok "Removed the old deploy user $DU and its access keys (not needed with OIDC)"
+  else ok "Removed the access keys of the old deploy user $DU"; todo "Delete the IAM user $DU when you no longer need it (it has no keys left)."; fi
+fi
+#@end
+#@if !oidc
+DU=pipelinepass-@APP@
+aws iam get-user --user-name "$DU" >/dev/null 2>&1 || run aws iam create-user --user-name "$DU" >/dev/null
 run aws iam put-user-policy --user-name "$DU" --policy-name pipelinepass-deploy --policy-document "file://$TMP/policy.json"
 if [ "$DRY" = 1 ]; then PV_AWS_ACCESS_KEY_ID=x; PV_AWS_SECRET_ACCESS_KEY=x
 else
@@ -1393,6 +1479,7 @@ else
   read -r PV_AWS_ACCESS_KEY_ID PV_AWS_SECRET_ACCESS_KEY < "$TMP/awskey"
 fi
 ok "Deploy user $DU can push @APP@ images and update its services, nothing else"
+#@end
 PV_AWS_REGION="$AWS_REGION"; PV_ECR_REGISTRY="$ECR"
 PP_REGISTRY="$ECR"; PP_REGISTRY_IMAGE="$ECR/@APP@"
 #@end
@@ -1418,6 +1505,35 @@ NUM="$(gcloud projects describe "$PP_GCP_PROJECT" --format='value(projectNumber)
 run gcloud iam service-accounts add-iam-policy-binding "$NUM-compute@developer.gserviceaccount.com" --member "serviceAccount:$SA" --role roles/iam.serviceAccountUser "$\{GC[@]}" >/dev/null \
   || todo "Let $SA act as the Cloud Run runtime account: grant it Service Account User on $NUM-compute@developer.gserviceaccount.com (or the account your service runs as)."
 ok "Service account @GCPSA@ can deploy @APP@ to Cloud Run"
+#@if oidc
+# GitHub Actions logs in with OIDC (Workload Identity Federation): a short-lived token from GitHub, traded
+# for credentials that expire within the hour. No key exists, so none can leak, and nothing goes through PipelinePass.
+run gcloud services enable iamcredentials.googleapis.com sts.googleapis.com "$\{GC[@]}" >/dev/null
+POOL=@GCPPOOL@ PROV=@GCPPROV@
+gcloud iam workload-identity-pools describe "$POOL" --location global "$\{GC[@]}" >/dev/null 2>&1 \
+  || run gcloud iam workload-identity-pools create "$POOL" --location global --display-name "PipelinePass (GitHub Actions)" "$\{GC[@]}" >/dev/null
+# Only tokens from this repository, on pushes to @BRANCH@.
+COND="assertion.repository == '$REPO' && assertion.ref == 'refs/heads/@BRANCH@'"
+MAP="google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.ref=assertion.ref"
+if gcloud iam workload-identity-pools providers describe "$PROV" --workload-identity-pool "$POOL" --location global "$\{GC[@]}" >/dev/null 2>&1; then
+  run gcloud iam workload-identity-pools providers update-oidc "$PROV" --workload-identity-pool "$POOL" --location global --attribute-mapping "$MAP" --attribute-condition "$COND" "$\{GC[@]}" >/dev/null
+else
+  run gcloud iam workload-identity-pools providers create-oidc "$PROV" --workload-identity-pool "$POOL" --location global \
+    --issuer-uri https://token.actions.githubusercontent.com --attribute-mapping "$MAP" --attribute-condition "$COND" \
+    --display-name "$(printf 'GitHub %s' "$REPO" | cut -c1-32)" "$\{GC[@]}" >/dev/null
+fi
+run gcloud iam service-accounts add-iam-policy-binding "$SA" --role roles/iam.workloadIdentityUser \
+  --member "principalSet://iam.googleapis.com/projects/$NUM/locations/global/workloadIdentityPools/$POOL/attribute.repository/$REPO" "$\{GC[@]}" >/dev/null
+ok "Only GitHub Actions runs of $REPO on @BRANCH@ can use @GCPSA@"
+PV_GCP_WIF_PROVIDER="projects/$NUM/locations/global/workloadIdentityPools/$POOL/providers/$PROV"; PV_GCP_SERVICE_ACCOUNT="$SA"
+# Setups from before OIDC created a key for the account: remove it, so nothing long-lived is left.
+if [ "$DRY" = 0 ]; then
+  for k in $(gcloud iam service-accounts keys list --iam-account "$SA" --managed-by=user --format='value(name)' "$\{GC[@]}" 2>/dev/null); do
+    gcloud iam service-accounts keys delete "$\{k##*/}" --iam-account "$SA" "$\{GC[@]}" >/dev/null 2>&1 && ok "Removed an old key of @GCPSA@ (not needed with OIDC)"
+  done
+fi
+#@end
+#@if !oidc
 if [ "$DRY" = 1 ]; then PV_GCP_SA_KEY_B64=x
 else
   # A fresh key on every run: the account exists only for this pipeline, so older keys are removed.
@@ -1429,6 +1545,7 @@ else
   PV_GCP_SA_KEY_B64="$(base64 < "$TMP/gcp-key.json" | tr -d '\n')"
   ok "Created a key for @GCPSA@"
 fi
+#@end
 PV_GCP_PROJECT="$PP_GCP_PROJECT"; PV_GCP_REGION="$PP_GCP_REGION"
 PP_REGISTRY="$PP_GCP_REGION-docker.pkg.dev"; PP_REGISTRY_IMAGE="$PP_REGISTRY/$PP_GCP_PROJECT/@APP@/@APP@"
 #@end
@@ -1546,14 +1663,35 @@ ghsecret KUBECONFIG_B64 "$(base64 < "$KCFG" | tr -d '\n')"
 for k in @PSECRETS@; do v="PV_$k"; if [ -n "$\{!v:-}" ]; then ghsecret "$k" "$\{!v}"; fi; done
 for k in @PVARS@; do v="PV_$k"; if [ -n "$\{!v:-}" ]; then ghvar "$k" "$\{!v}"; fi; done
 #@end
+#@if oidc
+for k in @OLDSECRETS@; do
+  if [ "$DRY" = 0 ] && gh secret list --json name -q '.[].name' 2>/dev/null | grep -x "$k" >/dev/null; then gh secret delete "$k" >/dev/null && ok "Removed the old secret $k (not needed with OIDC)"; fi
+done
+REVIEW=""
+#@end
 #@if staging
 if [ "$DRY" = 1 ]; then printf '  · would require your approval on the production environment\n'
 else
   UID_="$(gh api user -q .id)"
   if printf '{"reviewers":[{"type":"User","id":%s}]}' "$UID_" | gh api -X PUT "repos/$REPO/environments/production" --input - >/dev/null 2>&1; then
+#@if oidc
+    REVIEW=",\"reviewers\":[{\"type\":\"User\",\"id\":$UID_}]"
+#@end
     ok "Production waits for your approval after staging"
   else todo "Couldn't add you as a required reviewer of the production environment (private repos need GitHub Pro or Team). Without it, production deploys right after staging."; fi
 fi
+#@end
+#@if oidc
+# The cloud trusts the deploy jobs by environment name, so only @BRANCH@ may deploy to those environments.
+for e in @GHENVS@; do
+  if [ "$DRY" = 1 ]; then printf '  · would let only @BRANCH@ deploy to the %s environment\n' "$e"; continue; fi
+  R=""; [ "$e" = production ] && R="$REVIEW"
+  if printf '{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}%s}' "$R" | gh api -X PUT "repos/$REPO/environments/$e" --input - >/dev/null 2>&1 \
+    && { gh api "repos/$REPO/environments/$e/deployment-branch-policies" -q '.branch_policies[].name' 2>/dev/null | grep -x '@BRANCH@' >/dev/null \
+      || gh api -X POST "repos/$REPO/environments/$e/deployment-branch-policies" -f name='@BRANCH@' -f type=branch >/dev/null 2>&1; }; then
+    ok "Only @BRANCH@ can deploy to the $e environment"
+  else todo "Limit the $e environment to the @BRANCH@ branch: Settings → Environments → $e → Deployment branches (private repositories need GitHub Pro or Team). Until then, a workflow pushed to another branch of your repository could deploy."; fi
+done
 #@end
 #@end
 #@if gitlab
@@ -1775,7 +1913,7 @@ fi
   function upScript(c, names) {
     const helm = c.deploy === 'helm', nss = helm ? targets(c).map(t => t.ns) : [], T = targets(c);
     const f = { helm, staging: deploys(c) && c.envs === 'staging', ingress: c.ingress, hpa: c.hpa, builtin: c.registry === 'builtin', generic: c.registry === 'generic',
-      gunicorn: c.start.indexOf('gunicorn') === 0, platform: deploys(c) && !helm };
+      gunicorn: c.start.indexOf('gunicorn') === 0, platform: deploys(c) && !helm, oidc: oidc(c) };
     f[c.ci] = true; f[c.lang] = true; f[c.deploy] = true;
     const n = needs(c);
     const out = [], stack = [];
@@ -1792,7 +1930,7 @@ fi
       LABEL: [CIS[c.ci].label, LANGS[c.lang].label, deploys(c) ? (helm ? 'Kubernetes' : DEPLOYS[c.deploy].head) + (f.staging ? ', staging then production' : '') : 'image only'].join(' · '),
       JKHELM: helm ? ' and Helm 3' : '', JKHELMCMD: helm ? '; helm version' : '',
       SHIPS: deploys(c) ? ' and deploys' : ' and pushes the image',
-      NAMES: T.map(t => t.name).join(' '), ENVS: T.map(t => t.name + ':' + t.v).join(' '),
+      NAMES: T.map(t => t.name).join(' '), GHENVS: T.map(t => t.env).join(' '), OLDSECRETS: oidc(c) ? NEEDS[c.deploy].s.join(' ') : '', GCPPOOL: gcpPool, GCPPROV: gcpProvider(c), ENVS: T.map(t => t.name + ':' + t.v).join(' '),
       PSECRETS: n.s.join(' '), PVARS: n.v.join(' '), JVARS: n.v.filter(x => x !== 'ECR_REGISTRY').join(' '),
       JSECRET: n.s[0] || '', JCRED: { cloudrun: 'gcp-deploy-key', fly: 'fly-api-token', render: 'render-api-key', ssh: 'ssh-deploy-key' }[c.deploy] || '',
       GCPSA: gcpSa(c),

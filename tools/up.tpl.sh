@@ -395,8 +395,6 @@ else
     URLS+=("$n: http://$(aws elbv2 describe-load-balancers --load-balancer-arns "$LBARN" --query 'LoadBalancers[0].DNSName' --output text)")
   done
 fi
-DU=pipelinepass-@APP@
-aws iam get-user --user-name "$DU" >/dev/null 2>&1 || run aws iam create-user --user-name "$DU" >/dev/null
 printf '%s' '{"Version":"2012-10-17","Statement":[
   {"Effect":"Allow","Action":"ecr:GetAuthorizationToken","Resource":"*"},
   {"Effect":"Allow","Action":["ecr:BatchCheckLayerAvailability","ecr:BatchGetImage","ecr:GetDownloadUrlForLayer","ecr:InitiateLayerUpload","ecr:UploadLayerPart","ecr:CompleteLayerUpload","ecr:PutImage","ecr:DescribeImages"],"Resource":"arn:aws:ecr:REGION:ACCOUNT:repository/@APP@"},
@@ -404,6 +402,41 @@ printf '%s' '{"Version":"2012-10-17","Statement":[
   {"Effect":"Allow","Action":["ecs:UpdateService","ecs:DescribeServices"],"Resource":"arn:aws:ecs:REGION:ACCOUNT:service/@APP@/*"},
   {"Effect":"Allow","Action":"iam:PassRole","Resource":"arn:aws:iam::ACCOUNT:role/@APP@-ecs-execution"}
 ]}' | sed -e "s/REGION/$AWS_REGION/g" -e "s/ACCOUNT/$ACCOUNT/g" > "$TMP/policy.json"
+#@if oidc
+# GitHub Actions logs in with OIDC: a short-lived token from GitHub, traded for credentials that expire
+# within the hour. No access key exists, so none can leak, and nothing goes through PipelinePass.
+OIDC_ARN="arn:aws:iam::$ACCOUNT:oidc-provider/token.actions.githubusercontent.com"
+if aws iam get-open-id-connect-provider --open-id-connect-provider-arn "$OIDC_ARN" >/dev/null 2>&1; then
+  run aws iam add-client-id-to-open-id-connect-provider --open-id-connect-provider-arn "$OIDC_ARN" --client-id sts.amazonaws.com
+  ok "GitHub's identity provider (token.actions.githubusercontent.com) is already in this account"
+else
+  # Older AWS CLIs still ask for a thumbprint; AWS ignores it for GitHub and checks the certificate itself.
+  run aws iam create-open-id-connect-provider --url https://token.actions.githubusercontent.com --client-id-list sts.amazonaws.com >/dev/null 2>&1 \
+    || run aws iam create-open-id-connect-provider --url https://token.actions.githubusercontent.com --client-id-list sts.amazonaws.com --thumbprint-list 6938fd4d98bab03faadb97b34396831e3780aea1 >/dev/null
+  ok "Added GitHub's identity provider (token.actions.githubusercontent.com)"
+fi
+# Only tokens for this repository: the build (pushes to @BRANCH@) and the deploy jobs (their environments).
+SUBS="\"repo:$REPO:ref:refs/heads/@BRANCH@\""
+for e in @GHENVS@; do SUBS="$SUBS,\"repo:$REPO:environment:$e\""; done
+printf '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Federated":"%s"},"Action":"sts:AssumeRoleWithWebIdentity","Condition":{"StringEquals":{"token.actions.githubusercontent.com:aud":"sts.amazonaws.com","token.actions.githubusercontent.com:sub":[%s]}}}]}\n' "$OIDC_ARN" "$SUBS" > "$TMP/gh-trust.json"
+DR=pipelinepass-@APP@-deploy
+if aws iam get-role --role-name "$DR" >/dev/null 2>&1; then run aws iam update-assume-role-policy --role-name "$DR" --policy-document "file://$TMP/gh-trust.json"
+else run aws iam create-role --role-name "$DR" --assume-role-policy-document "file://$TMP/gh-trust.json" --description "PipelinePass: GitHub Actions deploys of @APP@" >/dev/null; fi
+run aws iam put-role-policy --role-name "$DR" --policy-name pipelinepass-deploy --policy-document "file://$TMP/policy.json"
+ok "Deploy role $DR: only GitHub Actions runs of $REPO can use it, and it can only push @APP@ images and update its services"
+PV_AWS_ROLE_ARN="arn:aws:iam::$ACCOUNT:role/$DR"
+# Setups from before OIDC had an IAM user with an access key: remove it, so nothing long-lived is left.
+DU=pipelinepass-@APP@
+if [ "$DRY" = 0 ] && aws iam get-user --user-name "$DU" >/dev/null 2>&1; then
+  for k in $(aws iam list-access-keys --user-name "$DU" --query 'AccessKeyMetadata[].AccessKeyId' --output text); do aws iam delete-access-key --user-name "$DU" --access-key-id "$k"; done
+  aws iam delete-user-policy --user-name "$DU" --policy-name pipelinepass-deploy 2>/dev/null || true
+  if aws iam delete-user --user-name "$DU" 2>/dev/null; then ok "Removed the old deploy user $DU and its access keys (not needed with OIDC)"
+  else ok "Removed the access keys of the old deploy user $DU"; todo "Delete the IAM user $DU when you no longer need it (it has no keys left)."; fi
+fi
+#@end
+#@if !oidc
+DU=pipelinepass-@APP@
+aws iam get-user --user-name "$DU" >/dev/null 2>&1 || run aws iam create-user --user-name "$DU" >/dev/null
 run aws iam put-user-policy --user-name "$DU" --policy-name pipelinepass-deploy --policy-document "file://$TMP/policy.json"
 if [ "$DRY" = 1 ]; then PV_AWS_ACCESS_KEY_ID=x; PV_AWS_SECRET_ACCESS_KEY=x
 else
@@ -413,6 +446,7 @@ else
   read -r PV_AWS_ACCESS_KEY_ID PV_AWS_SECRET_ACCESS_KEY < "$TMP/awskey"
 fi
 ok "Deploy user $DU can push @APP@ images and update its services, nothing else"
+#@end
 PV_AWS_REGION="$AWS_REGION"; PV_ECR_REGISTRY="$ECR"
 PP_REGISTRY="$ECR"; PP_REGISTRY_IMAGE="$ECR/@APP@"
 #@end
@@ -438,6 +472,35 @@ NUM="$(gcloud projects describe "$PP_GCP_PROJECT" --format='value(projectNumber)
 run gcloud iam service-accounts add-iam-policy-binding "$NUM-compute@developer.gserviceaccount.com" --member "serviceAccount:$SA" --role roles/iam.serviceAccountUser "${GC[@]}" >/dev/null \
   || todo "Let $SA act as the Cloud Run runtime account: grant it Service Account User on $NUM-compute@developer.gserviceaccount.com (or the account your service runs as)."
 ok "Service account @GCPSA@ can deploy @APP@ to Cloud Run"
+#@if oidc
+# GitHub Actions logs in with OIDC (Workload Identity Federation): a short-lived token from GitHub, traded
+# for credentials that expire within the hour. No key exists, so none can leak, and nothing goes through PipelinePass.
+run gcloud services enable iamcredentials.googleapis.com sts.googleapis.com "${GC[@]}" >/dev/null
+POOL=@GCPPOOL@ PROV=@GCPPROV@
+gcloud iam workload-identity-pools describe "$POOL" --location global "${GC[@]}" >/dev/null 2>&1 \
+  || run gcloud iam workload-identity-pools create "$POOL" --location global --display-name "PipelinePass (GitHub Actions)" "${GC[@]}" >/dev/null
+# Only tokens from this repository, on pushes to @BRANCH@.
+COND="assertion.repository == '$REPO' && assertion.ref == 'refs/heads/@BRANCH@'"
+MAP="google.subject=assertion.sub,attribute.repository=assertion.repository,attribute.ref=assertion.ref"
+if gcloud iam workload-identity-pools providers describe "$PROV" --workload-identity-pool "$POOL" --location global "${GC[@]}" >/dev/null 2>&1; then
+  run gcloud iam workload-identity-pools providers update-oidc "$PROV" --workload-identity-pool "$POOL" --location global --attribute-mapping "$MAP" --attribute-condition "$COND" "${GC[@]}" >/dev/null
+else
+  run gcloud iam workload-identity-pools providers create-oidc "$PROV" --workload-identity-pool "$POOL" --location global \
+    --issuer-uri https://token.actions.githubusercontent.com --attribute-mapping "$MAP" --attribute-condition "$COND" \
+    --display-name "$(printf 'GitHub %s' "$REPO" | cut -c1-32)" "${GC[@]}" >/dev/null
+fi
+run gcloud iam service-accounts add-iam-policy-binding "$SA" --role roles/iam.workloadIdentityUser \
+  --member "principalSet://iam.googleapis.com/projects/$NUM/locations/global/workloadIdentityPools/$POOL/attribute.repository/$REPO" "${GC[@]}" >/dev/null
+ok "Only GitHub Actions runs of $REPO on @BRANCH@ can use @GCPSA@"
+PV_GCP_WIF_PROVIDER="projects/$NUM/locations/global/workloadIdentityPools/$POOL/providers/$PROV"; PV_GCP_SERVICE_ACCOUNT="$SA"
+# Setups from before OIDC created a key for the account: remove it, so nothing long-lived is left.
+if [ "$DRY" = 0 ]; then
+  for k in $(gcloud iam service-accounts keys list --iam-account "$SA" --managed-by=user --format='value(name)' "${GC[@]}" 2>/dev/null); do
+    gcloud iam service-accounts keys delete "${k##*/}" --iam-account "$SA" "${GC[@]}" >/dev/null 2>&1 && ok "Removed an old key of @GCPSA@ (not needed with OIDC)"
+  done
+fi
+#@end
+#@if !oidc
 if [ "$DRY" = 1 ]; then PV_GCP_SA_KEY_B64=x
 else
   # A fresh key on every run: the account exists only for this pipeline, so older keys are removed.
@@ -449,6 +512,7 @@ else
   PV_GCP_SA_KEY_B64="$(base64 < "$TMP/gcp-key.json" | tr -d '\n')"
   ok "Created a key for @GCPSA@"
 fi
+#@end
 PV_GCP_PROJECT="$PP_GCP_PROJECT"; PV_GCP_REGION="$PP_GCP_REGION"
 PP_REGISTRY="$PP_GCP_REGION-docker.pkg.dev"; PP_REGISTRY_IMAGE="$PP_REGISTRY/$PP_GCP_PROJECT/@APP@/@APP@"
 #@end
@@ -566,14 +630,35 @@ ghsecret KUBECONFIG_B64 "$(base64 < "$KCFG" | tr -d '\n')"
 for k in @PSECRETS@; do v="PV_$k"; if [ -n "${!v:-}" ]; then ghsecret "$k" "${!v}"; fi; done
 for k in @PVARS@; do v="PV_$k"; if [ -n "${!v:-}" ]; then ghvar "$k" "${!v}"; fi; done
 #@end
+#@if oidc
+for k in @OLDSECRETS@; do
+  if [ "$DRY" = 0 ] && gh secret list --json name -q '.[].name' 2>/dev/null | grep -x "$k" >/dev/null; then gh secret delete "$k" >/dev/null && ok "Removed the old secret $k (not needed with OIDC)"; fi
+done
+REVIEW=""
+#@end
 #@if staging
 if [ "$DRY" = 1 ]; then printf '  · would require your approval on the production environment\n'
 else
   UID_="$(gh api user -q .id)"
   if printf '{"reviewers":[{"type":"User","id":%s}]}' "$UID_" | gh api -X PUT "repos/$REPO/environments/production" --input - >/dev/null 2>&1; then
+#@if oidc
+    REVIEW=",\"reviewers\":[{\"type\":\"User\",\"id\":$UID_}]"
+#@end
     ok "Production waits for your approval after staging"
   else todo "Couldn't add you as a required reviewer of the production environment (private repos need GitHub Pro or Team). Without it, production deploys right after staging."; fi
 fi
+#@end
+#@if oidc
+# The cloud trusts the deploy jobs by environment name, so only @BRANCH@ may deploy to those environments.
+for e in @GHENVS@; do
+  if [ "$DRY" = 1 ]; then printf '  · would let only @BRANCH@ deploy to the %s environment\n' "$e"; continue; fi
+  R=""; [ "$e" = production ] && R="$REVIEW"
+  if printf '{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}%s}' "$R" | gh api -X PUT "repos/$REPO/environments/$e" --input - >/dev/null 2>&1 \
+    && { gh api "repos/$REPO/environments/$e/deployment-branch-policies" -q '.branch_policies[].name' 2>/dev/null | grep -x '@BRANCH@' >/dev/null \
+      || gh api -X POST "repos/$REPO/environments/$e/deployment-branch-policies" -f name='@BRANCH@' -f type=branch >/dev/null 2>&1; }; then
+    ok "Only @BRANCH@ can deploy to the $e environment"
+  else todo "Limit the $e environment to the @BRANCH@ branch: Settings → Environments → $e → Deployment branches (private repositories need GitHub Pro or Team). Until then, a workflow pushed to another branch of your repository could deploy."; fi
+done
 #@end
 #@end
 #@if gitlab

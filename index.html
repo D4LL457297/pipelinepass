@@ -651,6 +651,7 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
       <li><b>Kubernetes:</b> the generated Helm chart, with Ingress and autoscaling on, deployed to a real cluster (kind) and answering through its Service, for all four languages on every change</li>
       <li><b>VM over SSH:</b> the generated deploy scripts deploy to a container standing in for the VM on every change: the app answers, a version that crashes is rolled back and fails the pipeline, and an unknown host key is refused</li>
       <li><b>ECS, Cloud Run and Render:</b> the deploy scripts are run on every change against stand-ins for the aws, gcloud and Render APIs: the right calls, the key kept off command lines, and a failed or rolled-back deploy fails the pipeline</li>
+      <li><b>No stored cloud keys on GitHub:</b> GitHub Actions logs in to AWS and Google Cloud with short-lived OIDC tokens. The setup helper runs on every change against stand-ins for aws, gcloud and gh, checking that the trust it creates accepts only your repository, branch and environments, and that no key is created</li>
       <li><b>Setup helper:</b> <code>pipelinepass-up.sh</code> runs against a real cluster on every change: it creates the namespaces, deploy account, pull secrets, Traefik, cert-manager and metrics-server, then staging and production are deployed with only the kubeconfig it uploaded, and both answer</li>
     </ul>
   </div>
@@ -1468,6 +1469,9 @@ let factory = null;
     [/^(Add CI\/CD variables|Add REGISTRY_USER|Add repository variables|Edit REGISTRY)/, 'Saves your registry login as CI secrets'],
     [/^ECR repository/, 'Creates the ECR repository for your images'], [/^ECS cluster/, 'Creates the ECS cluster, load balancer and services'],
     [/^Deploy user pipelinepass-/, 'Creates an AWS user that can only deploy this app'],
+    [/^Deploy role pipelinepass-/, 'Lets only your repo\'s pipeline deploy to AWS, no keys'],
+    [/^Service account .*Workload Identity/, 'Lets only your repo\'s pipeline deploy, no keys'],
+    [/^Add variables /, 'Saves the deploy settings in GitHub (no secrets)'],
     [/^Cloud Run and Artifact Registry/, 'Turns on Cloud Run and creates the image repository'], [/^Service account/, 'Creates a service account that can only deploy'],
     [/^Public access is allowed/, 'Allow public access if your organization blocks it'],
     [/^Fly app/, 'Creates the Fly.io app'], [/^Deploy token saved/, 'Creates a Fly.io token for CI'],
