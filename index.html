@@ -410,7 +410,7 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
     <div class="ready-h"><b>✓ Ready</b><span id="r-label"></span></div>
     <div class="ready-b">
       <div class="st"><i>1</i><h4>Paste this in your project folder</h4><div>
-        <div class="runas" role="group" aria-label="How to run it"><button type="button" data-run="real">Run it<small>writes the files, asks before setup</small></button><button type="button" data-run="dry">Dry run<small>shows every change, makes none</small></button></div>
+        <div class="runas" role="group" aria-label="How to run it"><button type="button" data-run="dry">Dry run first<small>shows every change, makes none</small></button><button type="button" data-run="real">Run it<small>writes the files, asks before setup</small></button></div>
         <div class="one"><code id="r-one"></code><button type="button" id="r-copy">Copy</button></div>
         <div class="copied" id="r-copied"></div>
         <div class="look"><span>Look before you run it:</span><button type="button" id="r-view">📄 Read the script</button><button type="button" id="r-zip" hidden>⬇ Download the files</button><button type="button" id="r-files">See the files</button></div>
@@ -448,7 +448,7 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 </dialog>
 <section class="gen" id="generator"><div class="wrap">
   <div class="cz-intro"><h2>Customize</h2><p>Same result as Quick start: change any detail on the left, read the files on the right, then use the command below.</p>
-    <div class="runas" role="group" aria-label="How to run it"><button type="button" data-run="real">Run it<small>writes the files, asks before setup</small></button><button type="button" data-run="dry">Dry run<small>shows every change, makes none</small></button></div>
+    <div class="runas" role="group" aria-label="How to run it"><button type="button" data-run="dry">Dry run first<small>shows every change, makes none</small></button><button type="button" data-run="real">Run it<small>writes the files, asks before setup</small></button></div>
     <div class="one"><code id="c-one"></code><button type="button" id="c-copy">Copy</button></div><div class="copied" id="c-copied"></div></div>
   <form class="cfg" id="cfg" autocomplete="off"><details id="stackbox" open>
     <summary><h2>Settings</h2><span class="chg" aria-hidden="true"></span><span id="stacksum"></span></summary>
@@ -1483,8 +1483,8 @@ let factory = null;
   ];
   const short = (i, c) => { const m = SHORT.find(x => x[0].test(i.title)); if (!m) return i.title; return typeof m[1] === 'function' ? m[1](c) : m[1]; };
 
-  // Run it, or dry run first: the same script with --dry-run changes nothing and shows every change.
-  let runMode = store.get('kg.run') === 'dry' ? 'dry' : 'real';
+  // Dry run first (the default), or run it: the same script with --dry-run changes nothing and shows every change.
+  let runMode = store.get('kg.run') === 'real' ? 'real' : 'dry';  // dry run first, unless they picked Run it
   const setRun = m => { runMode = m; store.set('kg.run', m); window.ppRender(); };
   document.querySelectorAll('.runas').forEach(g => g.addEventListener('click', e => { const b = e.target.closest('button[data-run]'); if (b) setRun(b.dataset.run); }));
   function oneLiner(mode) {

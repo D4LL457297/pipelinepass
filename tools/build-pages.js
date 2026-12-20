@@ -127,7 +127,7 @@ fs.writeFileSync(path.join(ROOT, 'security.html'), page({
 <li>with <code>| bash -s -- --dry-run</code> on the end, writes nothing at all. It lists each file it would add or replace (with how many lines change, and whether yours would be backed up), then runs the setup helper's dry run: every command it would run against your CI and cloud, with the policies it would create, and none of them run.</li>
 <li>doesn't use sudo and doesn't install anything</li>
 </ul>
-<p><strong>Read it before you run it:</strong> on the <a href="/#easy">Quick start</a>, pick <em>Dry run</em> to get the dry-run command, or <em>Read the script</em> to see the exact script, a download-read-run version of the command, and its SHA-256 so you can check that what you downloaded is what you read.</p>
+<p><strong>Read it before you run it:</strong> on the <a href="/#easy">Quick start</a>, the command starts as a dry run (switch to <em>Run it</em> for the real one), or pick <em>Read the script</em> to see the exact script, a download-read-run version of the command, and its SHA-256 so you can check that what you downloaded is what you read.</p>
 
 <h2>The setup helper, <code>pipelinepass-up.sh</code></h2>
 <p>It does the one-time setup your first pipeline needs, using the logins you already have on your computer (<code>gh</code>, <code>glab</code>, <code>kubectl</code>, <code>aws</code>, <code>gcloud</code>, <code>flyctl</code>, <code>ssh</code> and so on). Run <code>./pipelinepass-up.sh --dry-run</code> first to see every change without making any. It is plain bash in your folder: read it before you run it.</p>

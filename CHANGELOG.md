@@ -11,7 +11,8 @@ GitHub Release; the live site shows its version in the footer.
   failures handled shows six with "Show all".
 - Dry run for the one-line command: `curl ... | bash -s -- --dry-run` writes nothing. It lists the files it
   would add or replace (lines changed, and whether yours is backed up), then shows every command the setup
-  helper would run, with the trust and permission policies it would create. Pick *Dry run* next to the command.
+  helper would run, with the trust and permission policies it would create. The page offers the dry-run command
+  first; switch to *Run it* for the real one.
 - The setup helper's own `--dry-run` no longer prints "✓ Created ..." for steps it only simulated, and ends
   with a dry-run summary instead of "All set".
 - "How this stack is tested" replaces "Verified on real runners": for the stack you pick, it lists each check
