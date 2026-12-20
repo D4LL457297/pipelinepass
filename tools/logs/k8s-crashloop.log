@@ -1,0 +1,8 @@
+NAME                   READY   STATUS             RESTARTS      AGE
+web-6c9d7f9b8d-4xk2p   0/1     CrashLoopBackOff   5 (32s ago)   4m
+Events:
+  Type     Reason     Age                  From     Message
+  ----     ------     ----                 ----     -------
+  Normal   Pulled     2m (x5 over 4m)      kubelet  Container image "ghcr.io/acme/web:9f8e7d6" already present on machine
+  Normal   Started    2m (x5 over 4m)      kubelet  Started container web
+  Warning  BackOff    30s (x17 over 4m)    kubelet  Back-off restarting failed container web in pod web-6c9d7f9b8d-4xk2p_prod

@@ -8,7 +8,10 @@ const expect = {
   'gha-npm.log': { slug: 'npm-ci-requires-package-lock', line: 15 },
   'gitlab-helm.log': { slug: 'helm-another-operation-in-progress', line: 13 },
   'k8s-describe.log': { slug: 'imagepullbackoff', line: 21 },
-  'unknown-go-private-module.log': { slug: null, line: 6 }
+  'go-private-module.log': { slug: 'go-private-module-terminal-prompts-disabled', line: 6 },
+  'k8s-crashloop.log': { slug: 'crashloopbackoff', line: 8 },
+  'gha-docker-no-space.log': { slug: 'no-space-left-on-device', line: 5 },
+  'unknown-rust-unresolved-import.log': { slug: null, line: 10 }
 };
 let bad = 0;
 const fail = m => { console.error('FAIL ' + m); bad++; };

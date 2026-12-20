@@ -4,6 +4,16 @@ Versions follow `MAJOR.MINOR.PATCH`. While PipelinePass is in beta the major ver
 new features bump the middle number, fixes bump the last one. Every release is a git tag and a
 GitHub Release; the live site shows its version in the footer.
 
+## Unreleased
+
+- Error library grows from 25 to 125 errors, each with its own page: GitHub Actions permissions and
+  caching, GitLab runners and artifacts, Jenkins, Git in CI, Docker builds and registries, rate limits,
+  TLS and certificates, Kubernetes, Helm, and Node.js, Python, Go and Java build failures.
+- The error index is grouped by area (GitHub Actions, Docker, Kubernetes, ...) with jump links, and
+  "Related errors" on each page lists others from the same area.
+- Log matching: Docker Hub rate-limit logs no longer show the Trivy fix, and Node.js heap errors no
+  longer show the Kubernetes OOMKilled fix.
+
 ## 0.4.0 (2026-12-19)
 
 - View the script: next to the one-line command, see exactly what it runs, the files it writes, a

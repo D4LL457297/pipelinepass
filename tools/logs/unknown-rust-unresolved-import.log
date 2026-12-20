@@ -1,0 +1,11 @@
+2026-12-20T09:14:02.1000000Z ##[group]Run cargo build --release
+2026-12-20T09:14:03.2000000Z     Updating crates.io index
+2026-12-20T09:14:09.5000000Z    Compiling serde v1.0.215
+2026-12-20T09:14:20.0000000Z    Compiling app v0.1.0 (/home/runner/work/app/app)
+2026-12-20T09:14:21.3000000Z error[E0432]: unresolved import `crate::config::Settings`
+2026-12-20T09:14:21.3000000Z  --> src/main.rs:4:5
+2026-12-20T09:14:21.3000000Z   |
+2026-12-20T09:14:21.3000000Z 4 | use crate::config::Settings;
+2026-12-20T09:14:21.3000000Z   |     ^^^^^^^^^^^^^^^^^^^^^^^ no `Settings` in `config`
+2026-12-20T09:14:21.4000000Z error: could not compile `app` (bin "app") due to 1 previous error
+2026-12-20T09:14:21.5000000Z ##[error]Process completed with exit code 101.

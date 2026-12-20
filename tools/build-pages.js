@@ -62,8 +62,8 @@ const fixHtml = e => e.fix.map(l => l.startsWith('$ ') ? `<pre>${esc(l.slice(2))
 fs.mkdirSync(path.join(ROOT, 'errors'), { recursive: true });
 
 for (const e of ERRORS) {
-  const others = ERRORS.filter(x => x.slug !== e.slug && x.where === e.where).slice(0, 4);
-  const body = `<div class="w">${esc(e.where)}</div>
+  const others = ERRORS.filter(x => x.slug !== e.slug && x.area === e.area).slice(0, 6);
+  const body = `<div class="w">${esc(e.area)} · ${esc(e.where)}</div>
 <h1>${esc(e.title)}</h1>
 <h2>Why it happens</h2>
 <p>${esc(e.cause)}</p>
@@ -83,14 +83,19 @@ ${others.length ? `<h2>Related errors</h2><ul class="list">${others.map(o => `<l
 }
 
 const groups = {};
-for (const e of ERRORS) (groups[e.where] = groups[e.where] || []).push(e);
+// Index sections, in the order people meet them: CI platforms, then build, deploy, languages and the rest.
+const AREAS = ['GitHub Actions', 'GitLab CI', 'Jenkins', 'Bitbucket Pipelines', 'Any CI', 'Git', 'Docker', 'Kubernetes', 'Helm', 'TLS and certificates', 'Trivy', 'Node.js', 'Python', 'Go', 'Java'];
+for (const e of ERRORS) {
+  if (!AREAS.includes(e.area)) throw new Error(e.slug + ': area "' + e.area + '" is not in AREAS');
+  (groups[e.area] = groups[e.area] || []).push(e);
+}
 fs.writeFileSync(path.join(ROOT, 'errors', 'index.html'), page({
   title: 'CI/CD and Kubernetes errors: causes and fixes – PipelinePass',
   desc: 'Common GitLab CI, GitHub Actions, Jenkins, Bitbucket, Docker, Helm and Kubernetes errors, why they happen and exactly how to fix them.',
   url: `${SITE}/errors/`,
   body: `<h1 style="font-family:'Inter Tight',Inter,sans-serif;font-weight:700;font-size:clamp(30px,4vw,44px);line-height:1.1">CI/CD and Kubernetes errors, explained and fixed</h1>
-<p>Each page gives the cause and the exact fix. You can also paste a log into the <a href="/#fix">error lookup</a>.</p>
-${Object.entries(groups).map(([w, list]) => `<h2>${esc(w)}</h2><ul class="list">${list.map(e => `<li><a href="/errors/${e.slug}">${esc(e.title)}</a></li>`).join('')}</ul>`).join('\n')}`
+<p>${ERRORS.length} errors from real pipelines, each with the cause and the exact fix. Jump to: ${AREAS.filter(a => groups[a]).map(a => `<a href="#${a.toLowerCase().replace(/[^a-z0-9]+/g, '-')}">${esc(a)}</a>`).join(' · ')}.</p>\n<p>Or paste a whole log into the <a href="/#fix">error lookup</a> and it finds the failing lines for you.</p>
+${AREAS.filter(a => groups[a]).map(a => [a, groups[a]]).map(([w, list]) => `<h2 id="${w.toLowerCase().replace(/[^a-z0-9]+/g, '-')}">${esc(w)} <small style="color:var(--mute);font-weight:400;font-size:15px">${list.length}</small></h2><ul class="list">${list.map(e => `<li><a href="/errors/${e.slug}">${esc(e.title)}</a></li>`).join('')}</ul>`).join('\n')}`
 }));
 
 // /security: what the site, the one-line command and the setup helper touch. Keep it in step with

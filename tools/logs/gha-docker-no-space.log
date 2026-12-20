@@ -1,0 +1,5 @@
+2026-12-20T10:02:11.0000000Z ##[group]Run docker/build-push-action@v6
+2026-12-20T10:04:40.0000000Z #12 [build 5/7] RUN npm ci
+2026-12-20T10:05:58.0000000Z #12 ERROR: failed to copy: write /var/lib/docker/tmp/GetImageBlob1234: no space left on device
+2026-12-20T10:05:58.0000000Z ERROR: failed to solve: failed to copy: write /var/lib/docker/tmp/GetImageBlob1234: no space left on device
+2026-12-20T10:05:59.0000000Z ##[error]buildx failed with: ERROR: failed to solve: failed to copy: write /var/lib/docker/tmp/GetImageBlob1234: no space left on device
