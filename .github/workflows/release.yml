@@ -9,6 +9,7 @@ on:
 
 permissions:
   contents: write
+  actions: read  # to find the verify.yml run of the release's commit
 
 concurrency:
   group: release
@@ -36,3 +37,7 @@ jobs:
           [ -s notes.md ] || { echo "CHANGELOG.md has no '## $v' section"; exit 1; }
           gh release create "$tag" --target "$GITHUB_SHA" --title "$tag (beta)" --notes-file notes.md
           echo "Released $tag"
+      - name: Attach the release's verification result (read by pipelinepass.com)
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: tools/publish-verification.sh

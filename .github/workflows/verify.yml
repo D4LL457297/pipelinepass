@@ -159,3 +159,19 @@ jobs:
           docker build --pull -t kg-sample:ci examples/node
       - name: Deploy with ssh-deploy.sh, roll back a broken version, refuse an unknown host key
         run: tests/e2e-ssh.sh kg-sample:ci
+
+  # On main, the release's own result replaces the one copied from dev when it was released.
+  publish:
+    name: Attach this result to the release
+    needs: [generator, runtime, setup-helper, ssh-target]
+    if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+      - name: Attach verification.json to the release of this commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RESULT: ${{ contains(needs.*.result, 'failure') && 'failure' || contains(needs.*.result, 'cancelled') && 'cancelled' || 'success' }}
+        run: tools/publish-verification.sh "$RESULT" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"

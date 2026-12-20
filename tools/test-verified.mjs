@@ -12,11 +12,13 @@ const json = b => ({ ok: true, json: async () => b, text: async () => JSON.strin
 const run = (sha, status, conclusion, at, n) => ({ head_sha: sha, status, conclusion, updated_at: at, html_url: 'https://github.com/x/actions/runs/' + n });
 
 // A stand-in GitHub API. tags: tag -> commit; runs: commit -> runs
-function gh({ tags = {}, runs = {}, down = false }) {
+function gh({ tags = {}, runs = {}, down = false, files = {} }) {
   const asked = [];
   const f = async (url, init) => {
     asked.push(url);
     if (down) throw new Error('network');
+    let d = url.match(/\/releases\/download\/(v[\d.]+)\/verification\.json$/);
+    if (d) return files[d[1]] ? json(files[d[1]]) : { ok: false, status: 404 };
     let m = url.match(/\/commits\/(v[\d.]+)$/);
     if (m) return tags[m[1]] ? { ok: true, text: async () => tags[m[1]] + '\n' } : { ok: false, text: async () => '' };
     m = url.match(/runs\?head_sha=([0-9a-f]+)/);
@@ -36,7 +38,7 @@ let f = gh({ tags: { 'v0.7.0': SHA, 'v0.6.0': OLD }, runs: {
   [OLD]: [run(OLD, 'completed', 'success', '2026-12-21T10:00:00Z', 58)] } });
 let v = await get(f, '0.7.0');
 check(v.ok && v.version === '0.7.0' && v.sha === SHA && v.conclusion === 'success' && v.url.endsWith('/64'), 'shows the run of the deployed release\'s own commit, the newest finished one');
-check(f.asked[0].endsWith('/commits/v0.7.0') && !f.asked.some(u => u.includes(OLD) || u.includes('branch=')), 'asks GitHub only about the deployed release, not "the latest run on main"');
+check(f.asked[1].endsWith('/commits/v0.7.0') && !f.asked.some(u => u.includes(OLD) || u.includes('branch=')), 'asks GitHub only about the deployed release, not "the latest run on main"');
 
 // The newest finished run of that commit failed: said as failed.
 f = gh({ tags: { 'v0.7.0': SHA }, runs: { [SHA]: [run(SHA, 'completed', 'failure', '2026-12-20T21:00:00Z', 65), run(SHA, 'completed', 'success', '2026-12-20T20:00:00Z', 63)] } });
@@ -54,5 +56,15 @@ v = await get(gh({ down: true }), '0.7.0');
 check(!v.ok && v.version === '0.7.0', 'GitHub unreachable: unavailable');
 v = await get(gh({ tags: { 'v0.7.0': SHA } }), '0.7.0');
 check(!v.ok && !v.running, 'no run for the release: unavailable');
+
+// The release file comes first: no API call when it's there and well-formed.
+const file = { version: '0.7.0', sha: SHA, conclusion: 'success', url: 'https://github.com/D4LL457297/pipelinepass/actions/runs/64', at: '2026-12-20T20:05:14Z' };
+f = gh({ files: { 'v0.7.0': file } });
+v = await get(f, '0.7.0');
+check(v.ok && v.sha === SHA && v.url === file.url && f.asked.length === 1 && f.asked[0] === 'https://github.com/D4LL457297/pipelinepass/releases/download/v0.7.0/verification.json', 'reads verification.json from the release, without the API');
+v = await get(gh({ files: { 'v0.7.0': Object.assign({}, file, { version: '0.6.0' }) } }), '0.7.0');
+check(!v.ok, 'a release file for another version is not used');
+v = await get(gh({ files: { 'v0.7.0': Object.assign({}, file, { url: 'https://evil.example/x' }) } }), '0.7.0');
+check(!v.ok, 'a release file with a link outside the repository\'s runs is not used');
 
 process.exit(fails ? 1 : 0);

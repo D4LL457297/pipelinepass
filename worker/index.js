@@ -103,11 +103,14 @@ async function stats(env, q) {
   }
 }
 
-// GET /verified -> the verify.yml result for the release this site is (VERSION), for "How this stack is tested":
-// the release tag vX.Y.Z gives the commit, and the newest finished verify.yml run of that commit gives the result.
-// Asked of GitHub at most every 10 minutes per Cloudflare location, so visitors' browsers never contact GitHub.
-// If any of it can't be read, it says so (ok: false) rather than showing an older run.
-const GH = 'https://api.github.com/repos/D4LL457297/pipelinepass';
+// GET /verified -> the verify.yml result for the release this site is (VERSION), for "How this stack is tested".
+// First choice: verification.json attached to the GitHub Release vX.Y.Z by release.yml and verify.yml (a release
+// download, so not subject to the API's low limit for anonymous callers, which Cloudflare's shared addresses hit).
+// Otherwise the API: the tag's commit and its newest finished verify.yml run. Asked at most every 10 minutes per
+// Cloudflare location, so visitors' browsers never contact GitHub. If none of it can be read, it says so
+// (ok: false, with the reason) rather than showing an older run.
+const REPO = 'https://github.com/D4LL457297/pipelinepass', GH = 'https://api.github.com/repos/D4LL457297/pipelinepass';
+const SHA = /^[0-9a-f]{40}$/, RUN = /^https:\/\/github\.com\/D4LL457297\/pipelinepass\/actions\/runs\/\d+$/;
 export async function verified(ctx, fetcher = fetch, version = VERSION) {
   const key = new Request('https://pipelinepass.com/verified-cache/' + version), cache = typeof caches !== 'undefined' ? caches.default : null;
   const hit = cache && await cache.match(key);
@@ -115,17 +118,26 @@ export async function verified(ctx, fetcher = fetch, version = VERSION) {
   const h = { 'user-agent': 'pipelinepass.com', accept: 'application/vnd.github+json' };
   let body = { ok: false, version };
   try {
-    const c = await fetcher(GH + '/commits/v' + version, { headers: Object.assign({}, h, { accept: 'application/vnd.github.sha' }) });
-    const sha = c.ok ? (await c.text()).trim() : '';
-    if (/^[0-9a-f]{40}$/.test(sha)) {
-      body.sha = sha;
-      const r = await fetcher(GH + '/actions/workflows/verify.yml/runs?head_sha=' + sha + '&per_page=20', { headers: h });
-      const runs = r.ok ? ((await r.json()).workflow_runs || []) : [];
-      const done = runs.filter(x => x.status === 'completed').sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))[0];
-      if (done) body = { ok: true, version, sha, conclusion: done.conclusion, url: done.html_url, at: done.updated_at };
-      else if (runs.length) body = { ok: false, version, sha, running: true, url: runs[0].html_url };
+    const a = await fetcher(REPO + '/releases/download/v' + version + '/verification.json', { headers: { 'user-agent': 'pipelinepass.com' }, redirect: 'follow' });
+    const j = a.ok ? await a.json() : null;
+    if (j && j.version === version && SHA.test(j.sha) && RUN.test(j.url) && typeof j.conclusion === 'string' && !isNaN(Date.parse(j.at))) {
+      body = { ok: true, version, sha: j.sha, conclusion: j.conclusion, url: j.url, at: j.at };
+    } else {
+      body.why = 'release file ' + a.status;
+      const c = await fetcher(GH + '/commits/v' + version, { headers: Object.assign({}, h, { accept: 'application/vnd.github.sha' }) });
+      const sha = c.ok ? (await c.text()).trim() : '';
+      if (!SHA.test(sha)) body.why += ', tag ' + c.status;
+      else {
+        body.sha = sha;
+        const r = await fetcher(GH + '/actions/workflows/verify.yml/runs?head_sha=' + sha + '&per_page=20', { headers: h });
+        const runs = r.ok ? ((await r.json()).workflow_runs || []) : [];
+        const done = runs.filter(x => x.status === 'completed').sort((x, y) => Date.parse(y.updated_at) - Date.parse(x.updated_at))[0];
+        if (done) body = { ok: true, version, sha, conclusion: done.conclusion, url: done.html_url, at: done.updated_at };
+        else if (runs.length) body = { ok: false, version, sha, running: true, url: runs[0].html_url };
+        else body.why += ', runs ' + r.status;
+      }
     }
-  } catch (e) { /* reported as unavailable */ }
+  } catch (e) { body.why = (body.why ? body.why + ', ' : '') + 'unreachable'; }
   const res = new Response(JSON.stringify(body), {
     headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=' + (body.ok ? 600 : 60) }
   });
