@@ -4,6 +4,12 @@ Versions follow `MAJOR.MINOR.PATCH`. While PipelinePass is in beta the major ver
 new features bump the middle number, fixes bump the last one. Every release is a git tag and a
 GitHub Release; the live site shows its version in the footer.
 
+## 0.8.1 (2026-12-20)
+
+- The release check under "How this stack is tested" works on the live site: each GitHub Release now carries
+  a `verification.json` with its test result, and the site reads that file instead of GitHub's API, which
+  limits anonymous calls from Cloudflare's shared addresses.
+
 ## 0.8.0 (2026-12-20)
 
 - **Production approval is enforced on GitHub.** With staging then production, the production job first checks
