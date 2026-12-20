@@ -4,7 +4,7 @@ Versions follow `MAJOR.MINOR.PATCH`. While PipelinePass is in beta the major ver
 new features bump the middle number, fixes bump the last one. Every release is a git tag and a
 GitHub Release; the live site shows its version in the footer.
 
-## Unreleased
+## 0.7.0 (2026-12-20)
 
 - Home page: "Generate my pipeline" and "Fix a CI/CD error" buttons right under the headline, and about a
   third less text. "Before and after", "Why" and "How it works" are cut to four short points, and the list of
