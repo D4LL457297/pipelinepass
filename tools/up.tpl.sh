@@ -544,6 +544,10 @@ else PV_FLY_API_TOKEN="$("$FLY" tokens create deploy --app @APP@ --name pipeline
 #@end
 fi
 ok "Fly.io token for CI, valid for a year"
+#@if gitlab
+# GitLab can't mask the token as it is (it has spaces and commas): save it as base64url without padding.
+PV_FLY_API_TOKEN_B64="$(printf '%s' "$PV_FLY_API_TOKEN" | base64 | tr -d '\n=' | tr '/+' '_-')"
+#@end
 PP_REGISTRY=registry.fly.io; PP_REGISTRY_IMAGE=registry.fly.io/@APP@
 #@end
 #@if render
@@ -689,6 +693,10 @@ glvar KUBECONFIG "$(cat "$KCFG")" --type file
 #@end
 #@if platform
 for k in @PSECRETS@; do v="PV_$k"; if [ -n "${!v:-}" ]; then glvar "$k" "${!v}" --masked; fi; done
+#@if fly
+# Setups before FLY_API_TOKEN_B64 saved the token unmasked: remove it.
+if [ "$DRY" = 0 ] && glab variable get FLY_API_TOKEN >/dev/null 2>&1; then glab variable delete FLY_API_TOKEN >/dev/null && ok "Removed the old unmasked FLY_API_TOKEN variable"; fi
+#@end
 for k in @PVARS@; do v="PV_$k"; if [ -n "${!v:-}" ]; then glvar "$k" "${!v}"; fi; done
 #@end
 #@if staging

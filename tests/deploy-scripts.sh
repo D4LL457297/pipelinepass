@@ -95,3 +95,23 @@ unset GCP_SA_KEY_B64
 grep -q 'activate-service-account' "$LOG" && fail "cloudrun (GitHub): logged in with a key instead of the OIDC login"
 grep -q 'run deploy kg-sample --image=europe-west1-docker.pkg.dev/acme-prod/kg-sample/kg-sample:abc1234 --project=acme-prod --region=europe-west1 --port=3000' "$LOG" || fail "cloudrun (GitHub): wrong deploy command"
 pass "cloudrun-deploy.sh on GitHub: uses the OIDC login from the workflow, no key"
+
+# ---------------------------------------------------------------- Fly.io on GitLab
+# A Fly.io token has spaces and commas, which GitLab can't mask, so it's saved as FLY_API_TOKEN_B64.
+mkdir -p "$W/fly" && cd "$W/fly" && node -e "const K=require('$ROOT/gen.js'),fs=require('fs');const g=K.generate({ci:'gitlab',lang:'node',app:'kg-sample',deploy:'fly',envs:'staging'});fs.mkdirSync('deploy');for(const p of ['deploy/fly.sh','pipelinepass-up.sh','.gitlab-ci.yml'])fs.writeFileSync(p,g.files[p])"
+TOKEN='FlyV1 fm2_lJPECAAAAAAACQ0zxBDY+aw/x9Hk==,fm2_lJPEToHwIo1/ZyW+q8~xRmQ=,fo1_ab cd'
+ENC="$(grep -o 'PV_FLY_API_TOKEN_B64="$(.*)"' pipelinepass-up.sh)" || fail "fly: setup helper doesn't encode the token"
+PV_FLY_API_TOKEN="$TOKEN"; eval "$ENC"
+# GitLab masks values of 8+ characters from this set, in every GitLab version
+printf '%s' "$PV_FLY_API_TOKEN_B64" | grep -Eqx '[A-Za-z0-9_-]{8,}' || fail "fly: encoded token GitLab can't mask: $PV_FLY_API_TOKEN_B64"
+mkdir -p .flyctl && printf '#!/bin/sh\nprintf "%%s" "$FLY_API_TOKEN" > "$LOG.fly"\n' > .flyctl/flyctl && chmod +x .flyctl/flyctl
+for len in 0 1 2; do  # every padding length base64 can have
+  T="$TOKEN$(printf '%*s' "$len" '' | tr ' ' x)"; PV_FLY_API_TOKEN="$T"; eval "$ENC"
+  rm -f "$LOG.fly"; env -u FLY_API_TOKEN FLY_API_TOKEN_B64="$PV_FLY_API_TOKEN_B64" sh deploy/fly.sh auth docker
+  [ "$(cat "$LOG.fly")" = "$T" ] || fail "fly.sh: decoded token differs (padding $len)"
+  SCAN="$(grep -o 'TRIVY_PASSWORD=.*; export TRIVY_PASSWORD' .gitlab-ci.yml)"
+  [ "$(FLY_API_TOKEN_B64="$PV_FLY_API_TOKEN_B64" sh -c "$SCAN; printf '%s' \"\$TRIVY_PASSWORD\"")" = "$T" ] || fail "fly scan job: decoded token differs (padding $len)"
+done
+grep -q 'FLY_API_TOKEN_B64 *--masked\|glvar "$k" "${!v}" --masked' pipelinepass-up.sh || fail "fly: token not saved masked"
+grep -q 'glvar "$k"' pipelinepass-up.sh && grep -q 'for k in FLY_API_TOKEN_B64; do' pipelinepass-up.sh || fail "fly: setup helper doesn't save FLY_API_TOKEN_B64"
+pass "Fly.io on GitLab: the token is saved in a form GitLab can mask, and fly.sh and the scan job get it back exactly"

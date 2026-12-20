@@ -17,6 +17,9 @@ GitHub Release; the live site shows its version in the footer.
   and removes the keys and secrets an earlier key-based setup created.
 - GitLab, Jenkins and Bitbucket keep using keys for now.
 - The security page explains how the keyless login works and what it trusts.
+- Fly.io on GitLab: the token is now saved masked, as `FLY_API_TOKEN_B64` (base64url). GitLab can't mask
+  the raw token because it has spaces and commas, so it used to be saved unmasked. `pipelinepass-up.sh` removes
+  the old unmasked `FLY_API_TOKEN` variable.
 
 ## 0.6.0 (2026-12-20)
 

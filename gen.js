@@ -7,6 +7,10 @@
     flyctl: '0.5.38', flySha: { x86_64: '14803c114f6fa127b84040e674bb59c59a0b02a6c4b028de522a6a7530ed3940', arm64: '4cc1a32741acc4cb566857b9d7edb2c852040fd969a3d12119b67bdde9de74c4' },
     awsCreds: 'aws-actions/configure-aws-credentials@v6', gcpAuth: 'google-github-actions/auth@v3',
     caddy: 'caddy:2.11.9-alpine', curl: 'curlimages/curl:8.24.0', alpine: 'alpine:3.25' };
+  // GitLab only masks values made of a few safe characters, and a Fly.io token has spaces and commas
+  // ("FlyV1 fm2_...,fm2_..."). There it is stored as FLY_API_TOKEN_B64: base64url without padding
+  // (A-Z a-z 0-9 - _), which GitLab can always mask. This sh line turns it back into the token.
+  const FLY_DECODE = 't="$(printf \'%s\' "$FLY_API_TOKEN_B64" | tr \'_-\' \'/+\')"; while [ $((${#t} % 4)) -ne 0 ]; do t="$t="; done; printf \'%s\' "$t" | base64 -d';
   const TRIVY_FLAGS = '--exit-code 1 --severity CRITICAL --ignore-unfixed --no-progress ' +
     '--db-repository public.ecr.aws/aquasecurity/trivy-db --java-db-repository public.ecr.aws/aquasecurity/trivy-java-db';
 
@@ -170,9 +174,12 @@
         '  image:', '    name: aquasec/trivy:' + V.trivy, '    entrypoint: [""]',
         '  variables:', '    GIT_STRATEGY: none');
       // ECR: Trivy signs in with the AWS_* variables itself.
-      const tu = { ecr: null, gar: ['_json_key_base64', '$GCP_SA_KEY_B64'], fly: ['x', '$FLY_API_TOKEN'] }[c.registry];
-      if (tu !== null) o.push('    TRIVY_USERNAME: ' + (tu ? tu[0] : user), '    TRIVY_PASSWORD: ' + (tu ? tu[1] : pass));
-      o.push('  script:', '    - trivy image ' + TRIVY_FLAGS + ' "$IMAGE:$TAG"');
+      const tu = { ecr: null, gar: ['_json_key_base64', '$GCP_SA_KEY_B64'], fly: ['x', null] }[c.registry];
+      if (tu !== null) o.push('    TRIVY_USERNAME: ' + (tu ? tu[0] : user));
+      if (tu !== null && !(tu && tu[1] === null)) o.push('    TRIVY_PASSWORD: ' + (tu ? tu[1] : pass));
+      o.push('  script:');
+      if (c.registry === 'fly') o.push('    - TRIVY_PASSWORD="$(' + FLY_DECODE + ')"; export TRIVY_PASSWORD');
+      o.push('    - trivy image ' + TRIVY_FLAGS + ' "$IMAGE:$TAG"');
     }
     T.forEach(t => {
       const one = T.length === 1;
@@ -626,8 +633,13 @@
       files['deploy/fly.sh'] = [
         '#!/bin/sh',
         '# Runs flyctl ' + V.flyctl + ', downloaded once into .flyctl/ and checked against its published SHA-256.',
-        '#   sh deploy/fly.sh <flyctl arguments>    needs FLY_API_TOKEN',
-        'set -eu',
+        '#   sh deploy/fly.sh <flyctl arguments>    needs FLY_API_TOKEN' + (c.ci === 'gitlab' ? ' or FLY_API_TOKEN_B64' : ''),
+        'set -eu'].concat(c.ci === 'gitlab' ? [
+        '# GitLab can\'t mask the token as it is (it has spaces and commas), so it is stored as FLY_API_TOKEN_B64:',
+        '# base64url without padding. Turn it back into the token flyctl reads.',
+        'if [ -z "${FLY_API_TOKEN:-}" ] && [ -n "${FLY_API_TOKEN_B64:-}" ]; then',
+        '  FLY_API_TOKEN="$(' + FLY_DECODE + ')"; export FLY_API_TOKEN',
+        'fi'] : [], [
         'V=' + V.flyctl + ' B=.flyctl',
         'if [ ! -x "$B/flyctl" ]; then',
         '  case "$(uname -m)" in',
@@ -640,7 +652,7 @@
         '  echo "$S  $B/flyctl.tgz" | sha256sum -c - >/dev/null || { echo "flyctl download failed its checksum" >&2; exit 1; }',
         '  tar -xzf "$B/flyctl.tgz" -C "$B" flyctl && rm -f "$B/flyctl.tgz"',
         'fi',
-        'exec "$B/flyctl" "$@"', ''].join('\n');
+        'exec "$B/flyctl" "$@"', '']).join('\n');
     }
     if (c.deploy === 'render') {
       files['deploy/render-deploy.sh'] = [
@@ -774,7 +786,8 @@
   };
   const gcpPool = 'pipelinepass', gcpProvider = c => ('gh-' + c.app).slice(0, 32).replace(/-+$/, '');
   function needs(c, only) {  // only: just this environment's variables
-    const n = (oidc(c) ? NEEDS_OIDC : NEEDS)[c.deploy] || { s: [], v: [], e: [] };
+    let n = (oidc(c) ? NEEDS_OIDC : NEEDS)[c.deploy] || { s: [], v: [], e: [] };
+    if (c.ci === 'gitlab' && c.deploy === 'fly') n = { s: ['FLY_API_TOKEN_B64'], v: [], e: [] };  // see FLY_DECODE
     return { s: n.s, v: n.v.concat(...(only ? [only] : targets(c)).map(t => n.e.map(x => t.v + x))) };
   }
   // The pushed image's repository, in the CI's variable syntax (sh: $X, gh: ${{ vars.X }}).
@@ -937,8 +950,11 @@
     if (c.deploy === 'fly') {
       add('Fly.io', 'Fly app' + (names.length > 1 ? 's ' : ' ') + both, 'App names are global on Fly.io: if one is taken, pick another app name here. fly.toml has the port, HTTPS redirect and machine size; set primary_region to the region nearest your users.',
         names.map(x => 'flyctl apps create ' + x).join('\n'));
-      add('Fly.io', 'Deploy token saved as FLY_API_TOKEN', names.length > 1 ? 'An organization token, because one token deploys both apps (a deploy token covers one app). Keep the "FlyV1 " at its start.' : 'A deploy token limited to ' + c.app + '. Keep the "FlyV1 " at its start.',
-        names.length > 1 ? 'flyctl tokens create org --expiry 8760h' : 'flyctl tokens create deploy --app ' + c.app + ' --expiry 8760h');
+      const tok = names.length > 1 ? 'flyctl tokens create org --expiry 8760h' : 'flyctl tokens create deploy --app ' + c.app + ' --expiry 8760h';
+      const kind = names.length > 1 ? 'An organization token, because one token deploys both apps (a deploy token covers one app).' : 'A deploy token limited to ' + c.app + '.';
+      if (c.ci === 'gitlab') add('Fly.io', 'Deploy token saved as FLY_API_TOKEN_B64 (masked)', kind + ' GitLab can\'t mask the token as it is, because it has spaces and commas, so it is saved encoded (base64url, no padding), which GitLab always masks. deploy/fly.sh and the scan job decode it.',
+        tok + ' > fly-token\nbase64 < fly-token | tr -d \'\\n=\' | tr \'/+\' \'_-\'   # the value for FLY_API_TOKEN_B64\nrm fly-token');
+      else add('Fly.io', 'Deploy token saved as FLY_API_TOKEN', kind + ' Keep the "FlyV1 " at its start.', tok);
     }
     if (c.deploy === 'render') {
       add('Render', 'Render web service' + (names.length > 1 ? 's ' : ' ') + both + ', from an existing image', 'dashboard.render.com → New → Web Service → Existing image. The pipeline sets the image on every deploy; for the first setup use any tag the pipeline pushed (or a public image) and port ' + c.port + '. Each service ID (srv-...) goes in ' + T.map(t => t.v + 'RENDER_SERVICE_ID').join(' and ') + '.');
@@ -1577,6 +1593,10 @@ else PV_FLY_API_TOKEN="$("$FLY" tokens create deploy --app @APP@ --name pipeline
 #@end
 fi
 ok "Fly.io token for CI, valid for a year"
+#@if gitlab
+# GitLab can't mask the token as it is (it has spaces and commas): save it as base64url without padding.
+PV_FLY_API_TOKEN_B64="$(printf '%s' "$PV_FLY_API_TOKEN" | base64 | tr -d '\n=' | tr '/+' '_-')"
+#@end
 PP_REGISTRY=registry.fly.io; PP_REGISTRY_IMAGE=registry.fly.io/@APP@
 #@end
 #@if render
@@ -1722,6 +1742,10 @@ glvar KUBECONFIG "$(cat "$KCFG")" --type file
 #@end
 #@if platform
 for k in @PSECRETS@; do v="PV_$k"; if [ -n "$\{!v:-}" ]; then glvar "$k" "$\{!v}" --masked; fi; done
+#@if fly
+# Setups before FLY_API_TOKEN_B64 saved the token unmasked: remove it.
+if [ "$DRY" = 0 ] && glab variable get FLY_API_TOKEN >/dev/null 2>&1; then glab variable delete FLY_API_TOKEN >/dev/null && ok "Removed the old unmasked FLY_API_TOKEN variable"; fi
+#@end
 for k in @PVARS@; do v="PV_$k"; if [ -n "$\{!v:-}" ]; then glvar "$k" "$\{!v}"; fi; done
 #@end
 #@if staging
