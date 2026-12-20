@@ -17,6 +17,7 @@ trap 'rm -rf "$TMP"' EXIT
 
 if [ -t 1 ]; then B=$'\033[1m'; G=$'\033[32m'; Y=$'\033[33m'; R=$'\033[31m'; N=$'\033[0m'; else B=; G=; Y=; R=; N=; fi
 LEFT=()
+PROD_BLOCKED=0
 step() { PP_SIM=0; printf '\n%s▸ %s%s\n' "$B" "$*" "$N"; }
 # In a dry run, what it would do goes to fd 3 (the terminal), which no >/dev/null in a step can hide,
 # and the "done" line after a simulated step is left out: nothing was done.
@@ -653,15 +654,17 @@ done
 REVIEW=""
 #@end
 #@if staging
+# Production approval: add you as a required reviewer. Whether it worked is checked further down.
+REVIEW_ERR=""
 if [ "$DRY" = 1 ]; then would 'require your approval on the production environment\n'
 else
   UID_="$(gh api user -q .id)"
-  if printf '{"reviewers":[{"type":"User","id":%s}]}' "$UID_" | gh api -X PUT "repos/$REPO/environments/production" --input - >/dev/null 2>&1; then
+  if REVIEW_ERR="$(printf '{"reviewers":[{"type":"User","id":%s}]}' "$UID_" | gh api -X PUT "repos/$REPO/environments/production" --input - 2>&1 >/dev/null)"; then
 #@if oidc
     REVIEW=",\"reviewers\":[{\"type\":\"User\",\"id\":$UID_}]"
 #@end
-    ok "Production waits for your approval after staging"
-  else todo "Couldn't add you as a required reviewer of the production environment (private repos need GitHub Pro or Team). Without it, production deploys right after staging."; fi
+    :
+  fi
 fi
 #@end
 #@if oidc
@@ -675,6 +678,41 @@ for e in @GHENVS@; do
     ok "Only @BRANCH@ can deploy to the $e environment"
   else todo "Limit the $e environment to the @BRANCH@ branch: Settings → Environments → $e → Deployment branches (private repositories need GitHub Pro or Team). Until then, a workflow pushed to another branch of your repository could deploy."; fi
 done
+#@end
+#@if staging
+# You chose approval before production. Read the rule back from GitHub: setup only says so once it is really there.
+# If it isn't, production stays blocked (the workflow's production job checks the same rule and stops) until you
+# add a reviewer, or explicitly agree to deploy production without approval.
+if [ "$DRY" = 1 ]; then would 'check on GitHub that production requires approval, and stop production if it does not\n'
+else
+  n="$(gh api "repos/$REPO/environments/production" --jq '[.protection_rules[]? | select(.type == "required_reviewers")] | length' 2>/dev/null || true)"
+  if [ "${n:-0}" -gt 0 ] 2>/dev/null; then
+    ok "Production waits for your approval after staging (checked on GitHub)"
+    if gh variable list --json name -q '.[].name' 2>/dev/null | grep -x PRODUCTION_WITHOUT_APPROVAL >/dev/null; then
+      gh variable delete PRODUCTION_WITHOUT_APPROVAL >/dev/null && ok "Removed PRODUCTION_WITHOUT_APPROVAL: approval is in place"
+    fi
+  else
+    PROD_BLOCKED=1
+    printf '\n  %s✗ Production approval could not be turned on.%s\n' "$R" "$N"
+    printf '    GitHub did not accept a required reviewer for the production environment.\n'
+    [ -n "$REVIEW_ERR" ] && printf '    GitHub said: %s\n' "$(printf '%s' "$REVIEW_ERR" | tr '\n' ' ' | cut -c1-300)"
+    printf '    Required reviewers need a public repository, or GitHub Pro, Team or Enterprise for a private one.\n'
+    printf '    Staging is set up as normal. Production is blocked: its job stops before deploying until this is fixed.\n\n'
+    a="${PP_PRODUCTION_WITHOUT_APPROVAL:-}"
+    if [ -z "$a" ]; then
+      printf '  To deploy production right after staging %swithout anyone approving%s, type: deploy without approval\n' "$B" "$N" >&2
+      printf '  Anything else keeps production blocked: ' >&2
+      IFS= read -r a <"$TTY" || true
+    fi
+    if [ "$a" = "deploy without approval" ] || [ "$a" = 1 ]; then
+      gh variable set PRODUCTION_WITHOUT_APPROVAL --body true >/dev/null
+      warn "Production will deploy right after staging, without approval, as you chose. Delete the repository variable PRODUCTION_WITHOUT_APPROVAL to block it again."
+    else
+      if gh variable list --json name -q '.[].name' 2>/dev/null | grep -x PRODUCTION_WITHOUT_APPROVAL >/dev/null; then gh variable delete PRODUCTION_WITHOUT_APPROVAL >/dev/null; fi
+      todo "Production is blocked until it requires approval: add yourself under Settings → Environments → production → Required reviewers, then re-run the production job. Or run this again and type \"deploy without approval\" to deploy production without it."
+    fi
+  fi
+fi
 #@end
 #@end
 #@if gitlab
@@ -877,7 +915,7 @@ FILES=(@FILES@)
 if [ "$DRY" = 1 ]; then would 'offer to commit and push the PipelinePass files\n'
 elif ! git rev-parse --git-dir >/dev/null 2>&1; then todo "This folder isn't a git repository yet. Commit the files and push to @BRANCH@."
 elif [ -z "$(git status --porcelain -- "${FILES[@]}" requirements.txt package-lock.json Jenkinsfile 2>/dev/null)" ]; then ok "Files are already committed"
-elif confirm "Commit the PipelinePass files and push now? This starts your first pipeline."; then
+elif confirm "Commit the PipelinePass files and push now? This starts your first pipeline$([ "$PROD_BLOCKED" = 1 ] && printf ' (staging deploys, production stays blocked)')."; then
   git add -- "${FILES[@]}" 2>/dev/null || true
   git add -- requirements.txt package-lock.json 2>/dev/null || true
   git commit -m "Add PipelinePass pipeline" >/dev/null && ok "Committed"

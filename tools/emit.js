@@ -16,6 +16,8 @@ if (what === 'lint') {
       const g = KG.generate({ ci: 'github', lang, registry, deploy, scan });
       fs.writeFileSync(path.join(out, 'gh', `${++i}-${lang}-${registry}-${deploy}-${scan ? 'scan' : 'noscan'}.yml`), g.files['.github/workflows/ci.yml']);
     }
+    const st = KG.generate({ ci: 'github', lang, deploy: 'helm', envs: 'staging', strict: true });
+    fs.writeFileSync(path.join(out, 'gh', `${++i}-${lang}-helm-staging-strict.yml`), st.files['.github/workflows/ci.yml']);
     for (const deploy of ['ecs', 'cloudrun', 'fly', 'render', 'ssh']) for (const envs of ['prod', 'staging']) {
       const g = KG.generate({ ci: 'github', lang, deploy, envs, ingress: true });
       fs.writeFileSync(path.join(out, 'gh', `${++i}-${lang}-${deploy}-${envs}.yml`), g.files['.github/workflows/ci.yml']);
@@ -44,6 +46,19 @@ if (what === 'lint') {
     fs.writeFileSync(path.join(out, p), body);
   }
   fs.writeFileSync(path.join(out, 'test.sh'), 'set -e\n' + cmds.join('\n') + '\n');
+  // The same test step with Require tests on, and as GitHub Actions runs it, for the "no tests found" checks.
+  const sl = KG.generate({ ci: 'gitlab', lang, app: 'kg-sample', strict: true }).files['.gitlab-ci.yml'].split('\n');
+  const strict = [];
+  let on = false;
+  for (const l of sl.slice(sl.indexOf('test:') + 1)) {
+    if (l === '') break;
+    if (l === '  script:') { on = true; continue; }
+    if (on && l.startsWith('    - ')) strict.push(l.slice(6));
+  }
+  fs.writeFileSync(path.join(out, 'test-strict.sh'), 'set -e\n' + strict.join('\n') + '\n');
+  const gl = KG.generate({ ci: 'github', lang, app: 'kg-sample' }).files['.github/workflows/ci.yml'].split('\n');
+  const gcmds = gl.slice(gl.indexOf('  test:'), gl.indexOf('  build:')).filter(l => l.startsWith('      - run: ')).map(l => l.slice(13));
+  fs.writeFileSync(path.join(out, 'test-github.sh'), 'set -e\n' + gcmds.join('\n') + '\n');
   fs.writeFileSync(path.join(out, 'meta.env'), [
     'TEST_IMAGE=' + image, 'PORT=' + g.config.port,
     'TRIVY_VERSION=' + KG.VERSIONS.trivy, 'TRIVY_FLAGS="' + KG.TRIVY_FLAGS + '"', ''].join('\n'));

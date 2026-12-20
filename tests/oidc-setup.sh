@@ -21,7 +21,15 @@ case "\$*" in
   "secret list"*) printf 'AWS_ACCESS_KEY_ID\nAWS_SECRET_ACCESS_KEY\nGCP_SA_KEY_B64\nOTHER_SECRET\n' ;;
   "secret set "*) cat > "$CAP/secret-\$3" ;;
   "variable set "*) printf '%s' "\$5" > "$CAP/var-\$3" ;;
-  *"-X PUT repos/acme/kg-sample/environments/"*) cat > "$CAP/env-\${4##*/}.json" ;;
+  "variable list"*) for f in "$CAP"/var-*; do [ -e "\$f" ] && echo "\${f##*/var-}"; done; exit 0 ;;
+  "variable delete "*) rm -f "$CAP/var-\$3" ;;
+  # PP_TEST_REVIEW=refuse: GitHub rejects required reviewers (a private repository on GitHub Free)
+  *"-X PUT repos/acme/kg-sample/environments/"*)
+    body="\$(cat)"
+    if [ "\${PP_TEST_REVIEW:-ok}" = refuse ] && [[ "\$body" == *reviewers* ]]; then echo "HTTP 422: Failed to create the environment protection rule" >&2; exit 1; fi
+    printf '%s' "\$body" > "$CAP/env-\${4##*/}.json" ;;
+  "api repos/acme/kg-sample/environments/production --jq"*)
+    if grep -q '"reviewers"' "$CAP/env-production.json" 2>/dev/null; then echo 1; else echo 0; fi ;;
 esac
 EOF
 
@@ -62,12 +70,17 @@ esac
 EOF
 chmod +x "$STUB"/*
 
-setup() {  # setup DEPLOY: generates the stack and runs its setup helper
-  rm -rf "$W/repo" "$CAP"; mkdir -p "$W/repo" "$CAP"; : > "$LOG"
+run_setup() {  # run_setup DEPLOY: generates the stack and runs its setup helper (extra settings come from the environment)
+  rm -rf "$W/repo"; [ -n "${KEEP_CAPTURED:-}" ] || rm -rf "$CAP"; mkdir -p "$W/repo" "$CAP"; : > "$LOG"
   cp -R "$ROOT/examples/node/." "$W/repo/"
   (cd "$W/repo" && node -e "const K=require('$ROOT/gen.js'),fs=require('fs');const g=K.generate({ci:'github',lang:'node',app:'kg-sample',deploy:'$1',envs:'staging'});for(const [p,b] of Object.entries(g.files)){fs.mkdirSync(require('path').dirname(p),{recursive:true});fs.writeFileSync(p,b)}")
   (cd "$W/repo" && PATH="$STUB:$PATH" PP_YES=1 PP_AWS_REGION=eu-west-1 PP_GCP_PROJECT=acme-prod PP_GCP_REGION=europe-west1 \
     bash ./pipelinepass-up.sh </dev/null > "$W/out.txt" 2>&1) || fail "$1: pipelinepass-up.sh failed"
+}
+
+setup() {  # setup DEPLOY: generates the stack, runs its setup helper and checks the common OIDC setup
+  run_setup "$1"
+  grep -q 'Production waits for your approval after staging (checked on GitHub)' "$W/out.txt" || fail "$1: production approval not confirmed"
   grep -q '^gh secret set ' "$LOG" && fail "$1: a secret was saved, but OIDC needs none"
   grep -q '^gh secret delete AWS_ACCESS_KEY_ID' "$LOG" || [ "$1" = cloudrun ] || fail "$1: old AWS_ACCESS_KEY_ID secret left in GitHub"
   grep -q '^gh secret delete GCP_SA_KEY_B64' "$LOG" || [ "$1" = ecs ] || fail "$1: old GCP_SA_KEY_B64 secret left in GitHub"
@@ -113,3 +126,28 @@ pass "cloudrun: only GitHub tokens for acme/kg-sample on main can act as the ser
 grep -q 'service-accounts keys create' "$LOG" && fail "cloudrun: a key was created"
 grep -q 'service-accounts keys delete OLDKEY' "$LOG" || fail "cloudrun: the old key was not removed"
 pass "cloudrun: no key created, the old key and GitHub secret removed"
+
+# ---------------------------------------------------------------- Production approval (you chose staging, then production)
+# GitHub refuses the required reviewer (GitHub Free, private repository): setup must say so, keep production
+# blocked, and never treat "yes to everything" (PP_YES=1) as consent to deploy production without approval.
+PP_TEST_REVIEW=refuse run_setup ecs
+grep -q 'Production approval could not be turned on' "$W/out.txt" || fail "approval refused: not reported"
+grep -q 'GitHub said: HTTP 422' "$W/out.txt" || fail "approval refused: GitHub's reason not shown"
+grep -q 'Staging is set up as normal. Production is blocked' "$W/out.txt" || fail "approval refused: staging/production outcome not explained"
+grep -q 'Production waits for your approval' "$W/out.txt" && fail "approval refused: still claims production waits for approval"
+grep -q 'All set' "$W/out.txt" && fail "approval refused: setup declared success"
+grep -q '^  [0-9]*\. Production is blocked until it requires approval' "$W/out.txt" || fail "approval refused: not in the list of what's left"
+[ -e "$CAP/var-PRODUCTION_WITHOUT_APPROVAL" ] && fail "approval refused: production was allowed without approval, without consent"
+pass "approval refused by GitHub: setup stops production, explains why, and staging carries on"
+
+# Only typing the exact phrase (or presetting it) allows production without approval.
+PP_TEST_REVIEW=refuse PP_PRODUCTION_WITHOUT_APPROVAL="deploy without approval" run_setup ecs
+[ "$(cat "$CAP/var-PRODUCTION_WITHOUT_APPROVAL" 2>/dev/null)" = true ] || fail "consent given: PRODUCTION_WITHOUT_APPROVAL not set"
+grep -q 'Production will deploy right after staging, without approval, as you chose' "$W/out.txt" || fail "consent given: not confirmed"
+pass "explicit consent: PRODUCTION_WITHOUT_APPROVAL=true, said out loud"
+
+# Approval works again later: the leftover consent is removed.
+KEEP_CAPTURED=1 PP_TEST_REVIEW=ok run_setup ecs
+grep -q 'Production waits for your approval after staging (checked on GitHub)' "$W/out.txt" || fail "approval ok: not confirmed"
+grep -q '^gh variable delete PRODUCTION_WITHOUT_APPROVAL' "$LOG" || fail "approval ok: the earlier PRODUCTION_WITHOUT_APPROVAL was left on"
+pass "approval in place: confirmed only after reading it back from GitHub, and the earlier opt-out removed"

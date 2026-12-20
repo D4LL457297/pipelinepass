@@ -4,6 +4,23 @@ Versions follow `MAJOR.MINOR.PATCH`. While PipelinePass is in beta the major ver
 new features bump the middle number, fixes bump the last one. Every release is a git tag and a
 GitHub Release; the live site shows its version in the footer.
 
+## Unreleased
+
+- **Production approval is enforced on GitHub.** With staging then production, the production job first checks
+  that the production environment has a required reviewer, and stops with the reason if it doesn't (staging is
+  unaffected). Deploying production without approval takes an explicit `PRODUCTION_WITHOUT_APPROVAL=true`. The
+  setup helper reads the rule back from GitHub before saying approval is on; if GitHub refuses it (a private
+  repository on GitHub Free), it explains why, keeps production blocked, and only allows production without
+  approval when you type `deploy without approval`. "Yes to everything" (`PP_YES=1`) never counts as consent.
+- **"No tests found" is never a green pass.** The test step tells passed, failed and no tests apart in every
+  language: a warning on GitHub (annotation), GitLab (allowed-to-fail exit 77) and Jenkins (UNSTABLE), a logged
+  warning on Bitbucket. New **Require tests** option fails the pipeline instead. Replaces
+  `pytest || [ $? -eq 5 ]` and `npm run test --if-present`; Go and Maven no longer pass silently without tests.
+- The release check under "How this stack is tested" shows the release the site is running, its commit, when it
+  was verified and a link to that run. It no longer shows the latest run on main (which lagged each release), and
+  says so when the result is unavailable or still running.
+- The Java sample app now has a test, so its real test run runs one.
+
 ## 0.7.1 (2026-12-20)
 
 - The top menu (Start, Fix an error, Error library, ...) stays on screen while you scroll, on the home page,

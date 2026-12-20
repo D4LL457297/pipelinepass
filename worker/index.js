@@ -7,10 +7,10 @@
 // Install counting: each GET /i writes one data point to Workers Analytics Engine with the tool
 // choices only (CI, language, registry, deploy, environments, add-ons). No IP address, app name,
 // host name, branch or anything from the user's code is stored.
-import K from '../lib/gen.mjs';
+import K, { VERSION } from '../lib/gen.mjs';
 
 const TEXT = ['ci', 'lang', 'registry', 'deploy', 'envs', 'app', 'port', 'branch', 'namespace', 'start', 'host'];
-const BOOL = ['scan', 'lint', 'postgres', 'redis', 'ingress', 'hpa'];
+const BOOL = ['scan', 'lint', 'strict', 'postgres', 'redis', 'ingress', 'hpa'];
 const DATASET = 'pipelinepass_installs';
 
 export function config(q) {
@@ -103,19 +103,29 @@ async function stats(env, q) {
   }
 }
 
-// GET /verified -> the latest completed run of verify.yml on main, for "How this stack is tested" on the home page.
+// GET /verified -> the verify.yml result for the release this site is (VERSION), for "How this stack is tested":
+// the release tag vX.Y.Z gives the commit, and the newest finished verify.yml run of that commit gives the result.
 // Asked of GitHub at most every 10 minutes per Cloudflare location, so visitors' browsers never contact GitHub.
-const RUNS = 'https://api.github.com/repos/D4LL457297/pipelinepass/actions/workflows/verify.yml/runs?branch=main&status=completed&per_page=1';
-async function verified(ctx) {
-  const key = new Request('https://pipelinepass.com/verified-cache'), cache = typeof caches !== 'undefined' ? caches.default : null;
+// If any of it can't be read, it says so (ok: false) rather than showing an older run.
+const GH = 'https://api.github.com/repos/D4LL457297/pipelinepass';
+export async function verified(ctx, fetcher = fetch, version = VERSION) {
+  const key = new Request('https://pipelinepass.com/verified-cache/' + version), cache = typeof caches !== 'undefined' ? caches.default : null;
   const hit = cache && await cache.match(key);
   if (hit) return hit;
-  let body = { ok: false };
+  const h = { 'user-agent': 'pipelinepass.com', accept: 'application/vnd.github+json' };
+  let body = { ok: false, version };
   try {
-    const r = await fetch(RUNS, { headers: { 'user-agent': 'pipelinepass.com', accept: 'application/vnd.github+json' } });
-    const run = r.ok && ((await r.json()).workflow_runs || [])[0];
-    if (run) body = { ok: true, conclusion: run.conclusion, url: run.html_url, at: run.updated_at, sha: String(run.head_sha || '').slice(0, 7) };
-  } catch (e) { /* the badge falls back to a plain link */ }
+    const c = await fetcher(GH + '/commits/v' + version, { headers: Object.assign({}, h, { accept: 'application/vnd.github.sha' }) });
+    const sha = c.ok ? (await c.text()).trim() : '';
+    if (/^[0-9a-f]{40}$/.test(sha)) {
+      body.sha = sha;
+      const r = await fetcher(GH + '/actions/workflows/verify.yml/runs?head_sha=' + sha + '&per_page=20', { headers: h });
+      const runs = r.ok ? ((await r.json()).workflow_runs || []) : [];
+      const done = runs.filter(x => x.status === 'completed').sort((a, b) => Date.parse(b.updated_at) - Date.parse(a.updated_at))[0];
+      if (done) body = { ok: true, version, sha, conclusion: done.conclusion, url: done.html_url, at: done.updated_at };
+      else if (runs.length) body = { ok: false, version, sha, running: true, url: runs[0].html_url };
+    }
+  } catch (e) { /* reported as unavailable */ }
   const res = new Response(JSON.stringify(body), {
     headers: { 'content-type': 'application/json', 'cache-control': 'public, max-age=' + (body.ok ? 600 : 60) }
   });

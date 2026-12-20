@@ -25,8 +25,11 @@ Everything runs in the browser. Nothing is uploaded.
 | `tools/validate.js` | Checks every stack the generator can produce: YAML parses, shell lines parse, Helm templates render |
 | `tools/emit.js` | Writes generated files for the real-runner checks |
 | `tests/deploy-scripts.sh` | Runs the generated ECS, Cloud Run and Render deploy scripts against stand-in `aws`, `gcloud` and `curl` commands |
-| `tests/oidc-setup.sh` | Runs the setup helper for GitHub + ECS and GitHub + Cloud Run against stand-in `aws`, `gcloud` and `gh`: the OIDC trust accepts only the repository, no key is created, old keys are removed |
+| `tests/oidc-setup.sh` | Runs the setup helper for GitHub + ECS and GitHub + Cloud Run against stand-in `aws`, `gcloud` and `gh`: the OIDC trust accepts only the repository, no key is created, old keys are removed; production approval is only reported once read back from GitHub, and a refusal keeps production blocked |
 | `tests/install-dry-run.sh` | Runs the one-line command's `--dry-run` for a few stacks against stand-in `gh`, `aws` and `gcloud`: the folder stays byte for byte the same and no change reaches GitHub or the cloud |
+| `tests/approval-gate.sh` | Runs the production job's approval check from generated GitHub workflows against a stand-in `gh`: production only goes ahead with a required reviewer, or with `PRODUCTION_WITHOUT_APPROVAL=true` |
+| `tests/no-tests.sh` | Runs each language's generated test step for real on the sample app with its tests removed: a warning by default, a failure with Require tests, a pass with tests, a failure for a failing test |
+| `tools/test-verified.mjs` | Checks that the release check on the page shows the deployed release's own verify run, or says it's unavailable |
 | `tests/e2e-ssh.sh` | Deploys a generated stack to a stand-in VM over SSH (Docker Compose), rolls back a crashing image, and refuses a wrong host key |
 | `examples/` | Tiny sample apps (Node, Python, Go, Java) the checks build and run |
 | `.github/workflows/verify.yml` | Runs all of the above on every push |

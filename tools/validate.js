@@ -15,7 +15,13 @@ function shCheck(c, label, script) {
   if (r.status) bad(c, label + ' shell syntax: ' + r.stderr + '\n' + script);
 }
 
-for (const combo of KG.combos()) {
+// Require tests only changes the test step, so it is checked on every CI × language × lint, with and without deploys,
+// rather than multiplying every stack.
+const strictSamples = [];
+for (const ci of Object.keys(KG.CIS)) for (const lang of Object.keys(KG.LANGS)) for (const lint of [true, false])
+  for (const d of [{ deploy: 'none' }, { deploy: 'helm', envs: 'staging' }, { deploy: 'ssh', envs: 'staging' }])
+    strictSamples.push(Object.assign({ ci, lang, lint, registry: 'generic', scan: true, postgres: false, redis: false, strict: true }, d));
+for (const combo of KG.combos().concat(strictSamples)) {
   const cfg = Object.assign({ app: 'My Cool_App!' }, combo);
   const { ci, deploy, postgres } = cfg;
   n++;
@@ -57,6 +63,19 @@ for (const combo of KG.combos()) {
   if (ci === 'github') {
     const y = yaml.load(f['.github/workflows/ci.yml']);
     for (const [k, j] of Object.entries(y.jobs)) j.steps.forEach(s => s.run && shCheck(cfg, 'gh ' + k, sub(s.run)));
+    // Approval before production: the production job's first step checks the environment's approval rule and stops
+    // without it. Nothing (no checkout, no cloud login) may run before that check.
+    const prod = y.jobs['deploy-production'];
+    if (c.envs === 'staging' && deploy !== 'none') {
+      if (!prod) bad(cfg, 'gh: no deploy-production job');
+      else {
+        if (prod.environment.name !== 'production') bad(cfg, 'gh: production job not in the production environment');
+        if (!prod.steps[0].name.startsWith('Check that production requires approval')) bad(cfg, 'gh: production does not start with the approval check');
+        if (!/required_reviewers/.test(prod.steps[0].run) || !/exit 1\s*$/.test(prod.steps[0].run)) bad(cfg, 'gh: approval check does not fail closed');
+        if (!prod.permissions || prod.permissions.actions !== 'read') bad(cfg, 'gh: production job cannot read its approval rule');
+        if (!/vars\.PRODUCTION_WITHOUT_APPROVAL/.test(JSON.stringify(prod.steps[0].env))) bad(cfg, 'gh: approval check ignores PRODUCTION_WITHOUT_APPROVAL');
+      }
+    } else if (/PRODUCTION_WITHOUT_APPROVAL/.test(f['.github/workflows/ci.yml'])) bad(cfg, 'gh: approval check without staging');
   }
 
   if (ci === 'jenkins') {
@@ -153,6 +172,6 @@ for (const combo of KG.combos()) {
 }
 
 console.log('dir:', T);
-console.log('combinations:', n, 'charts rendered:', chartN, 'other deploy targets:', platformN, 'failures:', fails.length);
+console.log('combinations:', n - strictSamples.length, '+ Require tests:', strictSamples.length, 'charts rendered:', chartN, 'other deploy targets:', platformN, 'failures:', fails.length);
 console.log([...new Set(fails.map(x => x.split(' :: ')[1]))].slice(0, 12).join('\n-----\n'));
 if (fails.length) process.exitCode = 1;

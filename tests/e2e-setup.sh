@@ -21,6 +21,7 @@ case "\$*" in
   "api user -q .login") echo acme-bot ;;
   "api user -q .id") echo 4242 ;;
   "secret set "*) cat > "$W/captured/\$3" ;;
+  "api repos/acme/kg-sample/environments/production --jq"*) grep -q '"reviewers"' "$W/captured/environment.json" && echo 1 || echo 0 ;;
   *environments/production*) cat > "$W/captured/environment.json" ;;
 esac
 STUBEOF
@@ -61,6 +62,7 @@ pass "Traefik, cert-manager + issuer, metrics-server"
 # ---- what it sent to GitHub
 [ -s "$W/captured/KUBECONFIG_B64" ] || fail "KUBECONFIG_B64 was not uploaded"
 grep -q '"id":4242' "$W/captured/environment.json" || fail "production reviewer not set"
+grep -q 'Production waits for your approval after staging (checked on GitHub)' "$W/out-1.txt" || fail "production approval not read back from GitHub"
 grep -q "secret set REGISTRY_PASSWORD" "$LOG" && fail "built-in registry should not upload registry secrets"
 pass "CI secrets and production approval"
 

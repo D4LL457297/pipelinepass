@@ -31,10 +31,16 @@ jobs:
         run: node tools/test-errors.js
       - name: The script shown on the page is the script /i serves
         run: node tools/test-install-url.mjs
+      - name: The release check on the page shows the deployed release's own run (or says it's unavailable)
+        run: node tools/test-verified.mjs
       - name: ECS, Render and Cloud Run deploy scripts against stand-in CLIs
         run: tests/deploy-scripts.sh
-      - name: Setup helper's OIDC trust for GitHub to AWS and Google Cloud, against stand-in CLIs
+      - name: Setup helper's OIDC trust and production approval on GitHub, against stand-in CLIs
         run: tests/oidc-setup.sh
+      - name: Production stops unless it requires approval (or you opted out), against a stand-in gh
+        run: |
+          (cd tools && npm install --no-audit --no-fund)
+          tests/approval-gate.sh
       - name: The one-line command's dry run changes nothing (folder, GitHub, cloud), against stand-in CLIs
         run: tests/install-dry-run.sh
       - name: Validate every stack (YAML, shell syntax, rendered chart)
@@ -75,6 +81,8 @@ jobs:
         run: |
           source out/meta.env
           docker run --rm -v "$PWD/examples/${{ matrix.lang }}:/src" -v "$PWD/out:/kg" -w /src "$TEST_IMAGE" sh -e /kg/test.sh
+      - name: No tests found is a warning (or a failure with Require tests), never a pass
+        run: tests/no-tests.sh ${{ matrix.lang }} out
       - name: Build with the generated Dockerfile
         run: docker build --pull -t kg-sample "examples/${{ matrix.lang }}"
       - name: Image runs as a numeric non-root user

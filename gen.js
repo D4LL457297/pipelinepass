@@ -37,7 +37,9 @@
   const LANGS = {
     node: {
       label: 'Node.js 24', port: 3000, image: 'node:24-alpine', hasStart: true,
-      setup: () => ['npm ci'], lint: ['npm run lint --if-present'], test: ['npm run test --if-present'],
+      setup: () => ['npm ci'], lint: ['npm run lint --if-present'],
+      // No test script (or npm init's placeholder) means no tests: reported as such, never as a pass.
+      test: nt => ['case "$(npm pkg get scripts.test)" in "{}"|*"no test specified"*) ' + nt + ' ;; *) npm test ;; esac'],
       defaultStart: () => 'node server.js',
       gh: ['      - uses: actions/setup-node@v5', '        with:', '          node-version: 24', '          cache: npm'],
       bbCache: 'node',
@@ -47,7 +49,8 @@
     python: {
       label: 'Python 3.12', port: 8000, image: 'python:3.12-slim', hasStart: true,
       setup: c => ['pip install -r requirements.txt', 'pip install pytest' + (c.lint ? ' ruff' : '')],
-      lint: ['ruff check .'], test: ['pytest || [ $? -eq 5 ]'],
+      lint: ['ruff check .'],
+      test: nt => ['pytest || { s=$?; [ "$s" -eq 5 ] || exit "$s"; ' + nt + '; }'],  // pytest exits 5 when it finds no tests
       defaultStart: p => 'gunicorn --bind 0.0.0.0:' + p + ' app:app',
       gh: ['      - uses: actions/setup-python@v6', '        with:', '          python-version: "3.12"', '          cache: pip'],
       bbCache: 'pip',
@@ -56,7 +59,8 @@
     },
     go: {
       label: 'Go 1.26', port: 8080, image: 'golang:1.26', hasStart: false,
-      setup: () => ['go mod download'], lint: ['go vet ./...'], test: ['go test ./...'],
+      setup: () => ['go mod download'], lint: ['go vet ./...'],
+      test: nt => ['if [ -z "$(go list -f "{{if or .TestGoFiles .XTestGoFiles}}x{{end}}" ./...)" ]; then ' + nt + '; else go test ./...; fi'],
       defaultStart: () => '',
       gh: ['      - uses: actions/setup-go@v6', '        with:', '          go-version: "1.26"'],
       bbCache: 'gomod',
@@ -65,7 +69,9 @@
     },
     java: {
       label: 'Java 21 (Maven)', port: 8080, image: 'maven:3.9-eclipse-temurin-21', hasStart: false,
-      setup: () => [], lint: [], test: ['mvn -B verify'],
+      setup: () => [], lint: [],
+      // clean: a Jenkins workspace keeps target/, so old reports could pass for tests that never ran
+      test: nt => ['mvn -B clean verify', 'if [ -z "$(find . -path "*/target/*-reports/TEST-*.xml")" ]; then ' + nt + '; fi'],
       defaultStart: () => '',
       gh: ['      - uses: actions/setup-java@v5', '        with:', '          distribution: temurin', '          java-version: "21"', '          cache: maven'],
       bbCache: 'maven',
@@ -96,7 +102,7 @@
       app, ci, lang, port, branch, registry, start,
       ns: slug(cfg.namespace, app),
       deploy,
-      scan: cfg.scan !== false, lint: cfg.lint !== false,
+      scan: cfg.scan !== false, lint: cfg.lint !== false, strict: !!cfg.strict,
       postgres: !!cfg.postgres, redis: !!cfg.redis,
       envs: deploy !== 'none' && cfg.envs === 'staging' ? 'staging' : 'prod',
       ingress: (deploy === 'helm' || deploy === 'ssh') && !!cfg.ingress,
@@ -105,9 +111,22 @@
     };
   }
 
+  // Tests have four outcomes, and the pipeline keeps them apart: passed, failed, none found, and (with Require
+  // tests) none found = failed. "None found" is a warning where the CI has one: a GitHub annotation, GitLab's
+  // allowed-to-fail exit code (job shows a warning), Jenkins UNSTABLE. Bitbucket has no warning state, so it
+  // prints the warning in the log. Never a plain green pass.
+  const NO_TESTS = 'No tests found, so this run did not test your code. Add tests, or regenerate with Require tests on to fail instead.';
+  const NO_TESTS_STRICT = 'No tests found, and this pipeline requires tests.';
+  const NO_TESTS_EXIT = 77;  // the conventional "skipped" exit code; GitLab and Jenkins turn it into a warning
+  function noTests(c) {
+    if (c.strict) return c.ci === 'github' ? '{ echo "::error title=No tests found::' + NO_TESTS_STRICT + '"; exit 1; }' : '{ echo "' + NO_TESTS_STRICT + '"; exit 1; }';
+    if (c.ci === 'github') return 'echo "::warning title=No tests found::' + NO_TESTS + '"';
+    if (c.ci === 'bitbucket') return 'echo "WARNING - ' + NO_TESTS + '"';
+    return '{ echo "WARNING - ' + NO_TESTS + '"; exit ' + NO_TESTS_EXIT + '; }';
+  }
   function testCmds(c) {
     const L = LANGS[c.lang];
-    return [].concat(L.setup(c), c.lint ? L.lint : [], L.test);
+    return [].concat(L.setup(c), c.lint ? L.lint : [], L.test(noTests(c)));
   }
 
   // One target, or staging (automatic) then production (manual approval).
@@ -156,6 +175,7 @@
     o.push('.on_default_branch:', '  rules:', '    - if: $CI_COMMIT_BRANCH == $CI_DEFAULT_BRANCH');
     const gc = L.glCache;
     o.push('', 'test:', '  stage: test', '  image: ' + L.image);
+    if (!c.strict) o.push('  allow_failure:  # exit ' + NO_TESTS_EXIT + ' = no tests found: the job shows a warning, the pipeline carries on', '    exit_codes: ' + NO_TESTS_EXIT);
     if (gc.vars.length) { o.push('  variables:'); gc.vars.forEach(v => o.push('    ' + v)); }
     o.push('  cache:  # dependencies cached between pipelines, refreshed when ' + gc.key + ' changes',
       '    key:', '      files:', '        - ' + gc.key, '    paths:');
@@ -252,13 +272,20 @@
       T.forEach((t, i) => {
         const job = T.length === 1 ? 'deploy' : 'deploy-' + t.env;
         o.push('', '  ' + job + ':', '    needs: ' + (i === 0 ? 'build' : '[build, deploy-' + T[i - 1].env + ']'), '    runs-on: ubuntu-latest');
-        if (t.manual) o.push('    # Approval: add a required reviewer to the "production" environment (see PREFLIGHT.md)');
+        if (t.manual) o.push('    # Deploys only after a required reviewer of the "production" environment approves (see PREFLIGHT.md).');
         o.push('    environment:', '      name: ' + t.env);
         if (c.ingress) o.push('      url: https://' + t.host);
+        // Production: its own permissions (adds actions: read for the approval check), then the check as the first step.
+        if (t.manual) {
+          o.push('    permissions:', '      contents: read', '      actions: read  # lets the first step read the production environment\'s approval rule');
+          if (b && c.deploy === 'ssh') o.push('      packages: read  # the VM pulls the image from ghcr.io with this job\'s token');
+          if (oidc(c)) o.push('      id-token: write  # GitHub\'s short-lived OIDC token, traded for cloud credentials that expire within the hour');
+        } else if (!helmOn(c) && oidc(c)) ghOidcPerms().forEach(x => o.push(x));
+        o.push('    steps:');
+        if (t.manual) ghApprovalCheck().forEach(x => o.push(x));
         if (!helmOn(c)) {
           const n = needs(c, t);
-          if (oidc(c)) ghOidcPerms().forEach(x => o.push(x));
-          o.push('    steps:', '      - uses: actions/checkout@v5');
+          o.push('      - uses: actions/checkout@v5');
           if (oidc(c)) ghOidcLogin(c, false).forEach(x => o.push(x));
           o.push('      - name: Deploy to ' + t.env + ' on ' + DEPLOYS[c.deploy].head, '        env:');
           ghEnv(n.s, n.v.filter(x => !OIDC_ONLY.includes(x))).forEach(x => o.push(x));
@@ -268,7 +295,7 @@
           o.push('        run: ' + deployCmd(c, t, '"${{ needs.build.outputs.repo }}:${{ needs.build.outputs.tag }}"'));
           return;
         }
-        o.push('    steps:', '      - uses: actions/checkout@v5',
+        o.push('      - uses: actions/checkout@v5',
           '      - uses: azure/setup-helm@v4', '        with:', '          version: ' + V.helm,
           '      - name: Write kubeconfig', '        run: |',
           '          mkdir -p ~/.kube',
@@ -280,6 +307,29 @@
     }
     return o.join('\n') + '\n';
   }
+
+  // Production with staging: GitHub only pauses a job for approval if its environment has a required reviewer, and
+  // that setting can be missing (GitHub Free, private repository) or removed later. So production checks for the
+  // rule itself and stops unless it is there, or someone chose PRODUCTION_WITHOUT_APPROVAL=true on purpose.
+  const ghApprovalCheck = () => [
+    '      - name: Check that production requires approval',
+    '        env:',
+    '          GH_TOKEN: ${{ github.token }}',
+    '          WITHOUT_APPROVAL: ${{ vars.PRODUCTION_WITHOUT_APPROVAL }}',
+    '        run: |',
+    '          if n="$(gh api "repos/$GITHUB_REPOSITORY/environments/production" --jq \'[.protection_rules[]? | select(.type == "required_reviewers")] | length\')"; then',
+    '            if [ "$n" -gt 0 ]; then echo "Production requires approval, and this deploy was approved."; exit 0; fi',
+    '            why="The production environment has no required reviewer, so nobody would be asked before this deploy."',
+    '          else',
+    '            why="Could not read the production environment\'s approval rule, so this deploy stops to be safe."',
+    '          fi',
+    '          if [ "$WITHOUT_APPROVAL" = true ]; then',
+    '            echo "::warning title=Production deployed without approval::$why The repository variable PRODUCTION_WITHOUT_APPROVAL is true, so it deploys anyway."',
+    '            exit 0',
+    '          fi',
+    '          echo "::error title=Production is waiting for an approval rule::$why Staging is unaffected. Add a required reviewer in Settings, Environments, production (GitHub offers this on public repositories and on GitHub Pro, Team and Enterprise), then re-run this job. To deploy production without approval instead, set the repository variable PRODUCTION_WITHOUT_APPROVAL to true."',
+    '          exit 1'
+  ];
 
   // OIDC: only the jobs that log in may ask GitHub for a token (id-token: write); everything else keeps the defaults.
   const OIDC_ONLY = ['AWS_ROLE_ARN', 'GCP_WIF_PROVIDER', 'GCP_SERVICE_ACCOUNT'];
@@ -327,14 +377,20 @@
     const w = Math.max(...env.map(e => e[0].length));
     env.forEach(([k, v]) => o.push('    ' + k.padEnd(w) + " = '" + v + "'" + (c.registry !== 'fly' || k !== 'REGISTRY' && k !== 'IMAGE' ? '  // change me' : '')));
     o.push('    ' + 'TAG'.padEnd(w) + ' = "build-${env.BUILD_NUMBER}"', '  }', '', '  stages {');
+    // Without Require tests, exit 77 (no tests found) marks the build UNSTABLE instead of passing or failing it.
+    const ind = c.strict ? '' : '    ';
     o.push("    stage('Test') {", '      steps {',
       '        // Runs in a throwaway ' + L.image + ' container. Named volumes cache dependencies between builds;',
-      '        // files are chowned back so the workspace stays cleanable.',
-      "        sh '''",
-      '          docker run --rm -v "$WORKSPACE":/src -w /src ' + L.jenkinsVols.map(v => '-v ' + v + ' ').join('') + '-e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" ' + L.image + " sh -ec '",
-      '            trap "chown -R $HOST_UID:$HOST_GID /src" EXIT');
-    testCmds(c).forEach(x => o.push('            ' + x));
-    o.push("          '", "        '''", '      }', '    }', '');
+      '        // files are chowned back so the workspace stays cleanable.');
+    if (!c.strict) o.push('        script {', "          def status = sh(returnStatus: true, script: '''");
+    else o.push("        sh '''");
+    o.push(ind + '          docker run --rm -v "$WORKSPACE":/src -w /src ' + L.jenkinsVols.map(v => '-v ' + v + ' ').join('') + '-e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" ' + L.image + " sh -ec '",
+      ind + '            trap "chown -R $HOST_UID:$HOST_GID /src" EXIT');
+    testCmds(c).forEach(x => o.push(ind + '            ' + x));
+    if (!c.strict) o.push("              '", "          ''')",
+      '          if (status == ' + NO_TESTS_EXIT + ") { unstable('No tests found, so this build did not test your code.') }",
+      '          else if (status != 0) { error("Tests failed (exit code ${status})") }', '        }', '      }', '    }', '');
+    else o.push("          '", "        '''", '      }', '    }', '');
     o.push("    stage('Build') {", br, '      steps {', '        sh \'docker build --pull -t "$IMAGE:$TAG" .\'', '      }', '    }', '');
     if (c.scan) {
       o.push("    stage('Scan') {", br, '      steps {',
@@ -884,7 +940,7 @@
     const approval = () => {
       const how = {
         gitlab: ['Production is a manual job', 'After staging deploys, press Run (▶) on the deploy_production job in the pipeline. Anyone who can run pipelines can press it; GitLab Premium\'s Protected environments restrict who.'],
-        github: ['Add a required reviewer to the "production" environment', 'Settings → Environments → production → Required reviewers. Without it, production deploys straight after staging. GitHub Free offers this on public repositories only.'],
+        github: ['Add a required reviewer to the "production" environment', 'Settings → Environments → production → Required reviewers (the setup helper does this and checks it). GitHub offers it on public repositories and on Pro, Team and Enterprise. Until the rule is there, the production job stops with an error before deploying; staging is unaffected. To deploy production without approval on purpose, set the repository variable PRODUCTION_WITHOUT_APPROVAL to true.'],
         jenkins: ['Production waits for approval in Jenkins', 'After staging, the build pauses at "Deploy this build to production?" for up to 4 hours. Restrict who can approve with the input step\'s submitter option if needed.'],
         bitbucket: ['Production is a manual step', 'Press Deploy on the "Deploy to production" step. Use deployment variables (Repository settings → Deployments) if staging and production use different ' + (helm ? 'clusters.' : 'accounts.')]
       }[c.ci];
@@ -988,8 +1044,12 @@
       ['Supported runtimes only', 'Node 24, Python 3.12, Go 1.26 and Java 21. End-of-life images fail security scans on fixable CVEs.']
     ];
     if (c.lang === 'node') h.push(['Apps with no runtime dependencies build too', '`npm ci --omit=dev` creates no node_modules for them, which breaks the Dockerfile COPY; the folder is created up front.']);
-    if (c.lang === 'node') h.push(['`--if-present` on lint/test', 'A project without a lint or test script doesn\'t fail the pipeline on day one.']);
-    if (c.lang === 'python') h.push(['pytest exit code 5 tolerated', 'pytest exits 5 when it finds no tests, which turns a new repo red.']);
+    if (c.lang === 'node') h.push(['`--if-present` on lint', 'A project without a lint script doesn\'t fail the pipeline on day one.']);
+    h.push(c.strict ? ['Require tests: no tests, no deploy', 'If the test step finds no tests, the pipeline fails, so a green run always means tests ran and passed.']
+      : ['"No tests found" is never a silent pass', { github: 'If the test step finds no tests, the run gets a "No tests found" warning instead of a plain pass, and the deploy still goes ahead. Turn on Require tests to fail instead.',
+        gitlab: 'If the test step finds no tests, the job shows a warning (exit code 77, allowed to fail) instead of passing, and the deploy still goes ahead. Turn on Require tests to fail instead.',
+        jenkins: 'If the test step finds no tests, the build is marked UNSTABLE instead of passing, and the deploy still goes ahead. Turn on Require tests to fail instead.',
+        bitbucket: 'If the test step finds no tests, it prints a warning in the log (Bitbucket has no warning state) and the deploy still goes ahead. Turn on Require tests to fail instead.' }[c.ci]]);
     if (c.lang === 'java') h.push(['JVM sized to the container', 'MaxRAMPercentage=75 plus a 768Mi limit avoids the classic OOMKilled loop.']);
     if (c.lang === 'go') h.push(['Static binary on distroless', 'CGO_ENABLED=0 avoids the "no such file or directory" crash of glibc binaries on minimal images.']);
     if (c.scan) h.push(['Trivy DB pulled from a mirror', 'The default ghcr.io DB download is rate-limited (TOOMANYREQUESTS); the AWS ECR mirror is not.'],
@@ -1026,6 +1086,7 @@
       ['Pinned tool versions', 'Trivy ' + V.trivy + ' and Helm ' + V.helm + ' are pinned, so the pipeline doesn\'t change under you.']);
     h.push(['Dependency caching', 'Packages are cached between runs and keyed on ' + LANGS[c.lang].glCache.key + ', so pipelines stay fast without serving stale dependencies.']);
     if (c.envs === 'staging') h.push(['Build once, promote the same image', 'Production gets the exact image staging ran, by commit tag. Nothing is rebuilt between environments.']);
+    if (c.envs === 'staging' && c.ci === 'github' && deploys(c)) h.push(['Production never skips approval by accident', 'The production job first checks that the environment still has a required reviewer, and stops with the reason if it doesn\'t. Deploying without approval takes an explicit PRODUCTION_WITHOUT_APPROVAL=true.']);
     if (c.envs === 'staging' && c.ci === 'jenkins') h.push(['Approval asked only on ' + c.branch, 'beforeInput makes Jenkins check the branch before pausing, so feature branches never wait for a click.']);
     if (c.hpa) h.push(['No tug-of-war with the autoscaler', 'replicas is left out of the Deployment when autoscaling is on, so each helm upgrade doesn\'t reset the pod count.']);
     if (c.ingress) h.push(['TLS issued automatically', 'cert-manager requests and renews the certificate from the Ingress annotation; no manual certificate handling.']);
@@ -1066,6 +1127,7 @@ trap 'rm -rf "$TMP"' EXIT
 
 if [ -t 1 ]; then B=$'\033[1m'; G=$'\033[32m'; Y=$'\033[33m'; R=$'\033[31m'; N=$'\033[0m'; else B=; G=; Y=; R=; N=; fi
 LEFT=()
+PROD_BLOCKED=0
 step() { PP_SIM=0; printf '\n%s▸ %s%s\n' "$B" "$*" "$N"; }
 # In a dry run, what it would do goes to fd 3 (the terminal), which no >/dev/null in a step can hide,
 # and the "done" line after a simulated step is left out: nothing was done.
@@ -1702,15 +1764,17 @@ done
 REVIEW=""
 #@end
 #@if staging
+# Production approval: add you as a required reviewer. Whether it worked is checked further down.
+REVIEW_ERR=""
 if [ "$DRY" = 1 ]; then would 'require your approval on the production environment\n'
 else
   UID_="$(gh api user -q .id)"
-  if printf '{"reviewers":[{"type":"User","id":%s}]}' "$UID_" | gh api -X PUT "repos/$REPO/environments/production" --input - >/dev/null 2>&1; then
+  if REVIEW_ERR="$(printf '{"reviewers":[{"type":"User","id":%s}]}' "$UID_" | gh api -X PUT "repos/$REPO/environments/production" --input - 2>&1 >/dev/null)"; then
 #@if oidc
     REVIEW=",\"reviewers\":[{\"type\":\"User\",\"id\":$UID_}]"
 #@end
-    ok "Production waits for your approval after staging"
-  else todo "Couldn't add you as a required reviewer of the production environment (private repos need GitHub Pro or Team). Without it, production deploys right after staging."; fi
+    :
+  fi
 fi
 #@end
 #@if oidc
@@ -1724,6 +1788,41 @@ for e in @GHENVS@; do
     ok "Only @BRANCH@ can deploy to the $e environment"
   else todo "Limit the $e environment to the @BRANCH@ branch: Settings → Environments → $e → Deployment branches (private repositories need GitHub Pro or Team). Until then, a workflow pushed to another branch of your repository could deploy."; fi
 done
+#@end
+#@if staging
+# You chose approval before production. Read the rule back from GitHub: setup only says so once it is really there.
+# If it isn't, production stays blocked (the workflow's production job checks the same rule and stops) until you
+# add a reviewer, or explicitly agree to deploy production without approval.
+if [ "$DRY" = 1 ]; then would 'check on GitHub that production requires approval, and stop production if it does not\n'
+else
+  n="$(gh api "repos/$REPO/environments/production" --jq '[.protection_rules[]? | select(.type == "required_reviewers")] | length' 2>/dev/null || true)"
+  if [ "$\{n:-0}" -gt 0 ] 2>/dev/null; then
+    ok "Production waits for your approval after staging (checked on GitHub)"
+    if gh variable list --json name -q '.[].name' 2>/dev/null | grep -x PRODUCTION_WITHOUT_APPROVAL >/dev/null; then
+      gh variable delete PRODUCTION_WITHOUT_APPROVAL >/dev/null && ok "Removed PRODUCTION_WITHOUT_APPROVAL: approval is in place"
+    fi
+  else
+    PROD_BLOCKED=1
+    printf '\n  %s✗ Production approval could not be turned on.%s\n' "$R" "$N"
+    printf '    GitHub did not accept a required reviewer for the production environment.\n'
+    [ -n "$REVIEW_ERR" ] && printf '    GitHub said: %s\n' "$(printf '%s' "$REVIEW_ERR" | tr '\n' ' ' | cut -c1-300)"
+    printf '    Required reviewers need a public repository, or GitHub Pro, Team or Enterprise for a private one.\n'
+    printf '    Staging is set up as normal. Production is blocked: its job stops before deploying until this is fixed.\n\n'
+    a="$\{PP_PRODUCTION_WITHOUT_APPROVAL:-}"
+    if [ -z "$a" ]; then
+      printf '  To deploy production right after staging %swithout anyone approving%s, type: deploy without approval\n' "$B" "$N" >&2
+      printf '  Anything else keeps production blocked: ' >&2
+      IFS= read -r a <"$TTY" || true
+    fi
+    if [ "$a" = "deploy without approval" ] || [ "$a" = 1 ]; then
+      gh variable set PRODUCTION_WITHOUT_APPROVAL --body true >/dev/null
+      warn "Production will deploy right after staging, without approval, as you chose. Delete the repository variable PRODUCTION_WITHOUT_APPROVAL to block it again."
+    else
+      if gh variable list --json name -q '.[].name' 2>/dev/null | grep -x PRODUCTION_WITHOUT_APPROVAL >/dev/null; then gh variable delete PRODUCTION_WITHOUT_APPROVAL >/dev/null; fi
+      todo "Production is blocked until it requires approval: add yourself under Settings → Environments → production → Required reviewers, then re-run the production job. Or run this again and type \"deploy without approval\" to deploy production without it."
+    fi
+  fi
+fi
 #@end
 #@end
 #@if gitlab
@@ -1926,7 +2025,7 @@ FILES=(@FILES@)
 if [ "$DRY" = 1 ]; then would 'offer to commit and push the PipelinePass files\n'
 elif ! git rev-parse --git-dir >/dev/null 2>&1; then todo "This folder isn't a git repository yet. Commit the files and push to @BRANCH@."
 elif [ -z "$(git status --porcelain -- "$\{FILES[@]}" requirements.txt package-lock.json Jenkinsfile 2>/dev/null)" ]; then ok "Files are already committed"
-elif confirm "Commit the PipelinePass files and push now? This starts your first pipeline."; then
+elif confirm "Commit the PipelinePass files and push now? This starts your first pipeline$([ "$PROD_BLOCKED" = 1 ] && printf ' (staging deploys, production stays blocked)')."; then
   git add -- "$\{FILES[@]}" 2>/dev/null || true
   git add -- requirements.txt package-lock.json 2>/dev/null || true
   git commit -m "Add PipelinePass pipeline" >/dev/null && ok "Committed"
@@ -2082,6 +2181,8 @@ fi
     const c = normalize(cfg), L = LANGS[c.lang].label.replace(/ \(.*\)/, ''), v = [];
     const add = (level, title, detail) => v.push({ level, title, detail });
     add('real', L + ' build, image and scan', 'A sample ' + L + ' app runs the generated test commands in the generated CI image, builds with the generated Dockerfile, is checked to run as a non-root user and answer on its port, and passes the same Trivy gate.');
+    add('real', 'Test results tell passed, failed and no tests apart', 'With its tests removed, the sample app\'s generated test step reports No tests found as a warning (as GitHub, GitLab and Jenkins show it), and fails with Require tests on. A failing test still fails it.');
+    if (c.ci === 'github' && c.envs === 'staging' && c.deploy !== 'none') add('standin', 'Production waits for approval', 'Against a stand-in for gh: the production job stops unless its environment has a required reviewer (or PRODUCTION_WITHOUT_APPROVAL is true on purpose), and the setup helper only reports approval once it reads it back from GitHub.');
     const ci = {
       github: ['checked', 'GitHub Actions workflow', 'Linted with actionlint. Its steps run above; the workflow file itself isn\'t run on GitHub on every change.'],
       gitlab: ['checked', 'GitLab CI file', 'YAML parsed and every shell line syntax-checked.' + (c.lang === 'java' ? '' : ' A ' + L.replace(/ [0-9.]+$/, '') + ' pipeline (test, Docker-in-Docker build and push, Trivy) was also run on GitLab.com by hand, not on every change.')],
@@ -2108,7 +2209,7 @@ fi
     if (c.deploy === 'ssh') add('real', 'Deploy over SSH', 'Deployed over real SSH with Docker Compose to a container standing in for the VM: the app answers, a version that crashes is rolled back and fails the pipeline, and an unknown host key is refused.');
     if (c.ci === 'github' && ['none', 'ecs', 'cloudrun'].includes(c.deploy)) add('standin', 'Dry run changes nothing', 'The one-line command\'s dry run runs on every change against stand-ins for gh' + (c.deploy === 'none' ? '' : ' and ' + (c.deploy === 'ecs' ? 'aws' : 'gcloud')) + ': your folder is byte for byte the same afterwards, and no command that changes anything is sent.');
     else add('checked', 'Dry run', 'The dry run is tested on every change for GitHub stacks (image only, ECS and Cloud Run). This stack uses the same code, but its dry run isn\'t run in CI.');
-    add('checked', 'All ' + combos().length.toLocaleString('en-US') + ' stacks', 'Every combination the generator can produce is parsed, syntax-checked and (for Helm) rendered on every change.');
+    add('checked', 'All ' + combos().length.toLocaleString('en-US') + ' stacks', 'Every combination the generator can produce is parsed, syntax-checked and (for Helm) rendered on every change, and Require tests on every CI and language.');
     return v;
   }
 

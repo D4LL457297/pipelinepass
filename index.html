@@ -631,6 +631,8 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 .tlist h3{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:17px}
 .tlist p{margin:6px 0 0;font-size:14.5px;color:var(--mute)}
 .tfoot{margin-top:16px;font-size:14px;color:var(--mute)}.tfoot a{color:var(--ink)}
+.vrun{padding:10px 14px;border:1px solid var(--line);border-radius:8px}.vrun b{color:var(--ink);font-weight:600}.vrun b::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;vertical-align:1px;background:var(--mute)}
+.vrun.ok b::before{background:#3fb950}.vrun.fail b::before{background:#f85149}.vrun.wait b::before{background:#d29922}
 @media(max-width:760px){.tlist{grid-template-columns:minmax(0,1fr)}}
 </style>
 <section class="how" id="tested"><div class="wrap">
@@ -676,7 +678,7 @@ footer{background:var(--panel);border-top:1px solid var(--line);padding:22px 0;f
 <script>
 {
 const K = window.PipelinePass;
-const D = {ci:'gitlab',lang:'node',registry:'builtin',deploy:'helm',envs:'prod',ingress:false,hpa:false,host:'',scan:true,lint:true,postgres:false,redis:false,app:'my-app',port:'',branch:'main',namespace:'',start:''};
+const D = {ci:'gitlab',lang:'node',registry:'builtin',deploy:'helm',envs:'prod',ingress:false,hpa:false,host:'',scan:true,lint:true,strict:false,postgres:false,redis:false,app:'my-app',port:'',branch:'main',namespace:'',start:''};
 const store = {get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let S = Object.assign({}, D, store.get('kg.cfg') || {});
 let ui = {view:'files', file:null, done: store.get('kg.done') || {}};
@@ -691,12 +693,13 @@ const SEGS = [
   {k:'deploy', label:'Deploy target', hint:'Where each push to your branch goes live. Image only: it stops after pushing the image.', opts:[['helm','Kubernetes'],['ecs','AWS ECS (Fargate)'],['cloudrun','Google Cloud Run'],['fly','Fly.io'],['render','Render'],['ssh','VM over SSH'],['none','Image only']]},
   {k:'envs', label:'Environments', hint:'Staging gets every push; production waits for your OK.', opts:[['prod','Production'],['staging','Staging → Prod']], k8s:true}
 ];
-const TGS = [['ingress','HTTPS domain',1],['hpa','Autoscaling',1],['scan','Trivy scan'],['lint','Lint step'],['postgres','Postgres'],['redis','Redis']];
+const TGS = [['ingress','HTTPS domain',1],['hpa','Autoscaling',1],['scan','Trivy scan'],['lint','Lint step'],['strict','Require tests'],['postgres','Postgres'],['redis','Redis']];
 
 $('segs').innerHTML = SEGS.map(g => '<div class="grp" id="g-' + g.k + '" style="margin-bottom:16px"><span>' + g.label + (g.hint ? '<small class="hint">' + esc(g.hint) + '</small>' : '') + '</span><div class="seg" role="group" aria-label="' + g.label + '">' +
   g.opts.map(([v,l]) => '<button type="button" id="s-' + g.k + '-' + v + '" data-k="' + g.k + '" data-v="' + v + '">' + esc(l) + '</button>').join('') +
   '</div>' + (g.k === 'registry' ? '<p class="note" id="regnote"></p>' : '') + (g.k === 'envs' ? '<p class="note" id="envnote"></p>' : '') + '</div>').join('');
 $('tgs').innerHTML = TGS.map(([k,l]) => '<label id="l-' + k + '"><input type="checkbox" id="c-' + k + '" data-k="' + k + '">' + l + '</label>').join('');
+$('l-strict').title = 'Fail the pipeline when the test step finds no tests. Off: no tests found shows as a warning, never a plain pass.';
 
 function syncForm() {
   SEGS.forEach(g => g.opts.forEach(([v]) => $('s-' + g.k + '-' + v).setAttribute('aria-pressed', String(S[g.k] === v))));
@@ -1576,14 +1579,29 @@ let factory = null;
   const svCopy = async (text, what) => { try { await navigator.clipboard.writeText(text); svSay(what + ' copied.'); } catch (x) { svSay('Copy was blocked here: select the text and copy it.'); } };
   $('r-view').addEventListener('click', openScript);
 
-  // Badge: the latest verify.yml run on main, read through /verified (the Worker asks GitHub, not the browser).
+  // Release check: the verify.yml run for the exact release this site is, read through /verified (the Worker asks
+  // GitHub, not the browser). Unknown or still running is said as such: never an older run.
   const ago = t => { const m = Math.max(1, Math.round((Date.now() - Date.parse(t)) / 60000)); return m < 60 ? m + (m === 1 ? ' minute' : ' minutes') : m < 2880 ? Math.round(m / 60) + ' hours' : Math.round(m / 1440) + ' days'; };
-  fetch('/verified').then(r => r.ok ? r.json() : null).then(v => {
-    if (!v || !v.ok || !v.url) return;
+  const RUNS = 'https://github.com/D4LL457297/pipelinepass/actions/workflows/verify.yml';
+  const showRun = v => {
     const r = $('t-run'); r.hidden = false;
-    if (v.conclusion === 'success') r.innerHTML = '✓ The latest run on main passed ' + ago(v.at) + ' ago (' + esc(v.sha) + '). <a href="' + esc(v.url) + '">See the run</a>';
-    else { $('vb').classList.add('fail'); $('vb').querySelector('b').textContent = '!'; r.innerHTML = '! The latest run on main (' + esc(v.sha) + ', ' + ago(v.at) + ' ago) did not pass. <a href="' + esc(v.url) + '">See what failed</a>'; }
-  }).catch(() => {});
+    const rel = 'release v' + esc(v.version || '0.7.1');
+    const sha = v.sha ? ' · Commit <a href="https://github.com/D4LL457297/pipelinepass/commit/' + esc(v.sha) + '"><code>' + esc(v.sha.slice(0, 7)) + '</code></a>' : '';
+    if (v.ok && v.conclusion === 'success') {
+      r.className = 'tfoot vrun ok';
+      r.innerHTML = '<b>Verified ' + rel + '</b> · ' + K.combos().length.toLocaleString('en-US') + ' configurations checked' + sha + ' · ' + ago(v.at) + ' ago · <a href="' + esc(v.url) + '">View test results</a>';
+    } else if (v.ok) {
+      r.className = 'tfoot vrun fail'; $('vb').classList.add('fail'); $('vb').querySelector('b').textContent = '!';
+      r.innerHTML = '<b>' + rel[0].toUpperCase() + rel.slice(1) + ' did not pass verification</b>' + sha + ' · ' + ago(v.at) + ' ago · <a href="' + esc(v.url) + '">See what failed</a>';
+    } else if (v.running) {
+      r.className = 'tfoot vrun wait';
+      r.innerHTML = '<b>Verification of ' + rel + ' is still running</b>' + sha + ' · <a href="' + esc(v.url) + '">Follow the run</a>';
+    } else {
+      r.className = 'tfoot vrun wait';
+      r.innerHTML = '<b>Verification results for ' + rel + ' are unavailable right now.</b> <a href="' + RUNS + '">See all runs on GitHub</a>';
+    }
+  };
+  fetch('/verified').then(r => r.ok ? r.json() : {}).then(showRun).catch(() => showRun({}));
   $('sv-x').addEventListener('click', () => $('sv').close());
   $('sv').addEventListener('click', e => { if (e.target === $('sv')) $('sv').close(); });
   $('sv-cc').addEventListener('click', () => svCopy(readFirst(), 'Commands'));
