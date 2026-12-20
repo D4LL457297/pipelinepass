@@ -10,7 +10,7 @@ const css = `:root{color-scheme:dark;--bg:#0d1116;--panel:#121820;--line:#263342
 body{background:linear-gradient(180deg,#0f151c,#0d1116 400px)!important}
 *{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Inter,system-ui,sans-serif}
 a{color:var(--ink)}.wrap{max-width:860px;margin:0 auto;padding:0 20px}
-header{background:var(--panel);border-bottom:1px solid var(--line)}header .wrap{display:flex;align-items:center;gap:16px;min-height:60px}
+header{position:sticky;top:0;z-index:20;background:var(--panel);border-bottom:1px solid var(--line)}html{scroll-padding-top:72px}header .wrap{display:flex;align-items:center;gap:16px;min-height:60px}
 .logo{display:flex;align-items:center;gap:10px;font:700 20px "Inter Tight",Inter,sans-serif;text-decoration:none}
 header nav{margin-left:auto;display:flex;gap:18px;font-weight:500;font-size:15px}header nav a{text-decoration:none}
 main{padding:36px 0 56px}.w{font-size:13px;font-weight:600;color:var(--red)}
