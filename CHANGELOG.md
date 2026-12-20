@@ -4,7 +4,7 @@ Versions follow `MAJOR.MINOR.PATCH`. While PipelinePass is in beta the major ver
 new features bump the middle number, fixes bump the last one. Every release is a git tag and a
 GitHub Release; the live site shows its version in the footer.
 
-## Unreleased
+## 0.5.0 (2026-12-20)
 
 - Error library grows from 25 to 125 errors, each with its own page: GitHub Actions permissions and
   caching, GitLab runners and artifacts, Jenkins, Git in CI, Docker builds and registries, rate limits,
