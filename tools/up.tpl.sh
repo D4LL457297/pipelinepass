@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # PipelinePass setup helper for @APP@ (@LABEL@)
 # Does the one-time setup your pipeline needs, so the first push goes green.
-# Safe to run again. Nothing is sent anywhere except your own @CINAME@@HELMNAME@.
+# Safe to run again. Nothing is sent anywhere except your own @CINAME@@PLATNAME@.
 #   ./pipelinepass-up.sh            run it
 #   ./pipelinepass-up.sh --dry-run  only show what it would change
 # Answers can be preset as environment variables (PP_REGISTRY, PP_REGISTRY_PASSWORD, ...) to run it unattended.
@@ -326,6 +326,222 @@ fi
 #@end
 #@end
 
+#@if ecs
+# ------------------------------------------------------------------ 3. AWS
+step "Your AWS account (ECS on Fargate)"
+need aws "Install the AWS CLI v2: https://docs.aws.amazon.com/cli/latest/userguide/getting-started-install.html"
+ACCOUNT="$(aws sts get-caller-identity --query Account --output text 2>/dev/null)" || die "The AWS CLI isn't signed in. Run: aws configure (or aws sso login), then run this again."
+ask PP_AWS_REGION "AWS region" "$(aws configure get region 2>/dev/null || echo us-east-1)"
+export AWS_REGION="$PP_AWS_REGION" AWS_DEFAULT_REGION="$PP_AWS_REGION"
+confirm "Set up ECS in the AWS account $ACCOUNT, region $AWS_REGION?" || die "Pick another account with AWS_PROFILE=<name> ./pipelinepass-up.sh"
+ECR="$ACCOUNT.dkr.ecr.$AWS_REGION.amazonaws.com"
+if aws ecr describe-repositories --repository-names @APP@ >/dev/null 2>&1; then ok "ECR repository @APP@ exists"
+else run aws ecr create-repository --repository-name @APP@ --image-scanning-configuration scanOnPush=true >/dev/null && ok "Created the ECR repository @APP@"; fi
+run aws logs create-log-group --log-group-name /ecs/@APP@ 2>/dev/null || true
+ok "Log group /ecs/@APP@ is there (tasks fail to start without it)"
+ROLE=@APP@-ecs-execution
+if ! aws iam get-role --role-name "$ROLE" >/dev/null 2>&1; then
+  printf '{"Version":"2012-10-17","Statement":[{"Effect":"Allow","Principal":{"Service":"ecs-tasks.amazonaws.com"},"Action":"sts:AssumeRole"}]}' > "$TMP/trust.json"
+  run aws iam create-role --role-name "$ROLE" --assume-role-policy-document "file://$TMP/trust.json" >/dev/null
+fi
+run aws iam attach-role-policy --role-name "$ROLE" --policy-arn arn:aws:iam::aws:policy/service-role/AmazonECSTaskExecutionRolePolicy
+ok "Task execution role $ROLE (pulls the image, writes logs)"
+[ "$DRY" = 1 ] || aws iam create-service-linked-role --aws-service-name ecs.amazonaws.com >/dev/null 2>&1 || true
+run aws ecs create-cluster --cluster-name @APP@ >/dev/null
+ok "ECS cluster @APP@"
+URLS=()
+if [ "$DRY" = 1 ]; then printf '  · would create security groups, a load balancer and an ECS service for: @NAMES@\n'
+else
+  VPC="$(aws ec2 describe-vpcs --filters Name=is-default,Values=true --query 'Vpcs[0].VpcId' --output text)"
+  { [ -n "$VPC" ] && [ "$VPC" != None ]; } || die "$AWS_REGION has no default VPC. Create one (aws ec2 create-default-vpc) or pick another region."
+  SUBNETS="$(aws ec2 describe-subnets --filters Name=vpc-id,Values="$VPC" Name=default-for-az,Values=true --query 'Subnets[].SubnetId' --output text | tr -s '\t ' ',,')"
+  [ -n "$SUBNETS" ] || die "The default VPC in $AWS_REGION has no default subnets."
+  sg() {  # sg NAME DESCRIPTION: prints the security group's ID, creating it if needed
+    local id; id="$(aws ec2 describe-security-groups --filters Name=vpc-id,Values="$VPC" Name=group-name,Values="$1" --query 'SecurityGroups[0].GroupId' --output text)"
+    if [ -z "$id" ] || [ "$id" = None ]; then id="$(aws ec2 create-security-group --group-name "$1" --description "$2" --vpc-id "$VPC" --query GroupId --output text)"; fi
+    printf '%s' "$id"
+  }
+  LBSG="$(sg @APP@-lb "PipelinePass: web traffic to @APP@")"
+  TASKSG="$(sg @APP@-tasks "PipelinePass: load balancer to @APP@ tasks")"
+  aws ec2 authorize-security-group-ingress --group-id "$LBSG" --protocol tcp --port 80 --cidr 0.0.0.0/0 >/dev/null 2>&1 || true
+  aws ec2 authorize-security-group-ingress --group-id "$TASKSG" --protocol tcp --port @PORT@ --source-group "$LBSG" >/dev/null 2>&1 || true
+  ok "Security groups: the internet reaches the load balancer, only the load balancer reaches the app"
+  for n in @NAMES@; do
+    lb="$(printf 'pp-%s' "$n" | cut -c1-32 | sed 's/-*$//')"
+    LBARN="$(aws elbv2 describe-load-balancers --names "$lb" --query 'LoadBalancers[0].LoadBalancerArn' --output text 2>/dev/null || true)"
+    if [ -z "$LBARN" ] || [ "$LBARN" = None ]; then
+      # shellcheck disable=SC2086
+      LBARN="$(aws elbv2 create-load-balancer --name "$lb" --type application --scheme internet-facing --security-groups "$LBSG" --subnets ${SUBNETS//,/ } --query 'LoadBalancers[0].LoadBalancerArn' --output text)"
+    fi
+    TG="$(aws elbv2 describe-target-groups --names "$lb" --query 'TargetGroups[0].TargetGroupArn' --output text 2>/dev/null || true)"
+    if [ -z "$TG" ] || [ "$TG" = None ]; then
+      TG="$(aws elbv2 create-target-group --name "$lb" --protocol HTTP --port @PORT@ --target-type ip --vpc-id "$VPC" --health-check-path / --matcher HttpCode=200-499 --query 'TargetGroups[0].TargetGroupArn' --output text)"
+    fi
+    if [ "$(aws elbv2 describe-listeners --load-balancer-arn "$LBARN" --query 'length(Listeners)' --output text)" = 0 ]; then
+      aws elbv2 create-listener --load-balancer-arn "$LBARN" --protocol HTTP --port 80 --default-actions Type=forward,TargetGroupArn="$TG" >/dev/null
+    fi
+    ok "Load balancer $lb"
+    if [ "$(aws ecs describe-services --cluster @APP@ --services "$n" --query 'services[0].status' --output text 2>/dev/null)" = ACTIVE ]; then ok "ECS service $n exists"
+    else
+      sed -e "s#{{NAME}}#$n#g" -e "s#{{IMAGE}}#$ECR/@APP@:first-deploy#g" -e "s#{{ACCOUNT}}#$ACCOUNT#g" -e "s#{{REGION}}#$AWS_REGION#g" ecs/task-definition.json > "$TMP/td.json"
+      TD="$(aws ecs register-task-definition --cli-input-json "file://$TMP/td.json" --query taskDefinition.taskDefinitionArn --output text)"
+      aws ecs create-service --cluster @APP@ --service-name "$n" --task-definition "$TD" --desired-count 0 --launch-type FARGATE \
+        --network-configuration "awsvpcConfiguration={subnets=[$SUBNETS],securityGroups=[$TASKSG],assignPublicIp=ENABLED}" \
+        --load-balancers "targetGroupArn=$TG,containerName=app,containerPort=@PORT@" \
+        --deployment-configuration "deploymentCircuitBreaker={enable=true,rollback=true},maximumPercent=200,minimumHealthyPercent=100" \
+        --health-check-grace-period-seconds 60 >/dev/null
+      ok "Created the ECS service $n (0 tasks until the first deploy, then 2)"
+    fi
+    URLS+=("$n: http://$(aws elbv2 describe-load-balancers --load-balancer-arns "$LBARN" --query 'LoadBalancers[0].DNSName' --output text)")
+  done
+fi
+DU=pipelinepass-@APP@
+aws iam get-user --user-name "$DU" >/dev/null 2>&1 || run aws iam create-user --user-name "$DU" >/dev/null
+printf '%s' '{"Version":"2012-10-17","Statement":[
+  {"Effect":"Allow","Action":"ecr:GetAuthorizationToken","Resource":"*"},
+  {"Effect":"Allow","Action":["ecr:BatchCheckLayerAvailability","ecr:BatchGetImage","ecr:GetDownloadUrlForLayer","ecr:InitiateLayerUpload","ecr:UploadLayerPart","ecr:CompleteLayerUpload","ecr:PutImage","ecr:DescribeImages"],"Resource":"arn:aws:ecr:REGION:ACCOUNT:repository/@APP@"},
+  {"Effect":"Allow","Action":["ecs:RegisterTaskDefinition","ecs:DescribeTaskDefinition"],"Resource":"*"},
+  {"Effect":"Allow","Action":["ecs:UpdateService","ecs:DescribeServices"],"Resource":"arn:aws:ecs:REGION:ACCOUNT:service/@APP@/*"},
+  {"Effect":"Allow","Action":"iam:PassRole","Resource":"arn:aws:iam::ACCOUNT:role/@APP@-ecs-execution"}
+]}' | sed -e "s/REGION/$AWS_REGION/g" -e "s/ACCOUNT/$ACCOUNT/g" > "$TMP/policy.json"
+run aws iam put-user-policy --user-name "$DU" --policy-name pipelinepass-deploy --policy-document "file://$TMP/policy.json"
+if [ "$DRY" = 1 ]; then PV_AWS_ACCESS_KEY_ID=x; PV_AWS_SECRET_ACCESS_KEY=x
+else
+  # A fresh key on every run: the user exists only for this pipeline, so older keys are removed.
+  for k in $(aws iam list-access-keys --user-name "$DU" --query 'AccessKeyMetadata[].AccessKeyId' --output text); do aws iam delete-access-key --user-name "$DU" --access-key-id "$k"; done
+  aws iam create-access-key --user-name "$DU" --query 'AccessKey.[AccessKeyId,SecretAccessKey]' --output text > "$TMP/awskey"
+  read -r PV_AWS_ACCESS_KEY_ID PV_AWS_SECRET_ACCESS_KEY < "$TMP/awskey"
+fi
+ok "Deploy user $DU can push @APP@ images and update its services, nothing else"
+PV_AWS_REGION="$AWS_REGION"; PV_ECR_REGISTRY="$ECR"
+PP_REGISTRY="$ECR"; PP_REGISTRY_IMAGE="$ECR/@APP@"
+#@end
+#@if cloudrun
+# ------------------------------------------------------------------ 3. Google Cloud
+step "Your Google Cloud project (Cloud Run)"
+need gcloud "Install the Google Cloud CLI: https://cloud.google.com/sdk/docs/install, then run: gcloud auth login"
+[ -n "$(gcloud auth list --filter=status:ACTIVE --format='value(account)' 2>/dev/null)" ] || die "Sign in first: gcloud auth login"
+ask PP_GCP_PROJECT "Google Cloud project ID" "$(gcloud config get-value project 2>/dev/null || true)"
+[ -n "$PP_GCP_PROJECT" ] || die "A project ID is needed."
+ask PP_GCP_REGION "Region" "us-central1"
+confirm "Set up Cloud Run in the project $PP_GCP_PROJECT ($PP_GCP_REGION)?" || die "Run again with PP_GCP_PROJECT=<project>."
+GC=(--project "$PP_GCP_PROJECT" --quiet)
+run gcloud services enable run.googleapis.com artifactregistry.googleapis.com iam.googleapis.com "${GC[@]}" >/dev/null
+ok "Cloud Run and Artifact Registry are on"
+if gcloud artifacts repositories describe @APP@ --location "$PP_GCP_REGION" "${GC[@]}" >/dev/null 2>&1; then ok "Artifact Registry repository @APP@ exists"
+else run gcloud artifacts repositories create @APP@ --repository-format=docker --location "$PP_GCP_REGION" "${GC[@]}" >/dev/null && ok "Created the Artifact Registry repository @APP@"; fi
+SA="@GCPSA@@$PP_GCP_PROJECT.iam.gserviceaccount.com"
+gcloud iam service-accounts describe "$SA" "${GC[@]}" >/dev/null 2>&1 || run gcloud iam service-accounts create @GCPSA@ --display-name "PipelinePass deploys for @APP@" "${GC[@]}" >/dev/null
+run gcloud projects add-iam-policy-binding "$PP_GCP_PROJECT" --member "serviceAccount:$SA" --role roles/run.admin --condition=None --quiet >/dev/null
+run gcloud artifacts repositories add-iam-policy-binding @APP@ --location "$PP_GCP_REGION" --member "serviceAccount:$SA" --role roles/artifactregistry.writer "${GC[@]}" >/dev/null
+NUM="$(gcloud projects describe "$PP_GCP_PROJECT" --format='value(projectNumber)' 2>/dev/null || true)"
+run gcloud iam service-accounts add-iam-policy-binding "$NUM-compute@developer.gserviceaccount.com" --member "serviceAccount:$SA" --role roles/iam.serviceAccountUser "${GC[@]}" >/dev/null \
+  || todo "Let $SA act as the Cloud Run runtime account: grant it Service Account User on $NUM-compute@developer.gserviceaccount.com (or the account your service runs as)."
+ok "Service account @GCPSA@ can deploy @APP@ to Cloud Run"
+if [ "$DRY" = 1 ]; then PV_GCP_SA_KEY_B64=x
+else
+  # A fresh key on every run: the account exists only for this pipeline, so older keys are removed.
+  for k in $(gcloud iam service-accounts keys list --iam-account "$SA" --managed-by=user --format='value(name)' "${GC[@]}" 2>/dev/null); do
+    gcloud iam service-accounts keys delete "${k##*/}" --iam-account "$SA" "${GC[@]}" >/dev/null 2>&1 || true
+  done
+  gcloud iam service-accounts keys create "$TMP/gcp-key.json" --iam-account "$SA" "${GC[@]}" >/dev/null 2>&1 \
+    || die "Google Cloud refused to create a key for $SA. If your organization blocks service account keys, use Workload Identity Federation instead."
+  PV_GCP_SA_KEY_B64="$(base64 < "$TMP/gcp-key.json" | tr -d '\n')"
+  ok "Created a key for @GCPSA@"
+fi
+PV_GCP_PROJECT="$PP_GCP_PROJECT"; PV_GCP_REGION="$PP_GCP_REGION"
+PP_REGISTRY="$PP_GCP_REGION-docker.pkg.dev"; PP_REGISTRY_IMAGE="$PP_REGISTRY/$PP_GCP_PROJECT/@APP@/@APP@"
+#@end
+#@if fly
+# ------------------------------------------------------------------ 3. Fly.io
+step "Fly.io"
+FLY="$(command -v flyctl || command -v fly || true)"
+[ -n "$FLY" ] || die "Install flyctl: https://fly.io/docs/flyctl/install/, then run: flyctl auth login"
+"$FLY" auth whoami >/dev/null 2>&1 || die "Sign in first: flyctl auth login"
+ask PP_FLY_ORG "Fly.io organization" "personal"
+"$FLY" apps list --json > "$TMP/flyapps" 2>/dev/null || die "flyctl couldn't list your apps."
+for app in @NAMES@; do
+  if grep -q "\"$app\"" "$TMP/flyapps"; then ok "Fly app $app exists"
+  else
+    run "$FLY" apps create "$app" --org "$PP_FLY_ORG" >/dev/null || die "Fly.io couldn't create the app $app. App names are global: if it's taken, pick another app name on pipelinepass.com."
+    ok "Created the Fly app $app"
+  fi
+done
+ask PP_FLY_REGION "Region for new machines (iad, ord, fra, lhr, syd, ...)" "$(sed -n 's/^primary_region = "\([a-z]*\)".*/\1/p' fly.toml)"
+if [ "$DRY" = 0 ]; then sed "s/^primary_region = \"[a-z]*\"/primary_region = \"$PP_FLY_REGION\"/" fly.toml > "$TMP/fly.toml" && cat "$TMP/fly.toml" > fly.toml; fi
+ok "fly.toml starts machines in $PP_FLY_REGION"
+if [ "$DRY" = 1 ]; then PV_FLY_API_TOKEN=x
+#@if staging
+# One token for both apps: a deploy token covers a single app, so this is an organization token.
+else PV_FLY_API_TOKEN="$("$FLY" tokens create org --org "$PP_FLY_ORG" --name "pipelinepass @APP@" --expiry 8760h)" || die "Couldn't create a Fly.io token."
+#@end
+#@if !staging
+else PV_FLY_API_TOKEN="$("$FLY" tokens create deploy --app @APP@ --name pipelinepass --expiry 8760h)" || die "Couldn't create a Fly.io deploy token."
+#@end
+fi
+ok "Fly.io token for CI, valid for a year"
+PP_REGISTRY=registry.fly.io; PP_REGISTRY_IMAGE=registry.fly.io/@APP@
+#@end
+#@if render
+# ------------------------------------------------------------------ 3. Render
+step "Render"
+need curl "Install curl."
+printf '  Create an API key: https://dashboard.render.com/u/settings#api-keys\n'
+secret PP_RENDER_API_KEY "Render API key"
+[ -n "$PP_RENDER_API_KEY" ] || die "A Render API key is needed."
+printf 'header = "Authorization: Bearer %s"\n' "$PP_RENDER_API_KEY" > "$TMP/render"
+for p in @ENVS@; do
+  app="${p%%:*}"; var="${p#*:}RENDER_SERVICE_ID"
+  if [ "$DRY" = 1 ]; then printf -v "PV_$var" '%s' srv-dry; printf '  · would look up the Render service %s\n' "$app"; continue; fi
+  code="$(curl -sS -K "$TMP/render" -H 'Accept: application/json' -o "$TMP/resp" -w '%{http_code}' "https://api.render.com/v1/services?name=$app&limit=20")"
+  case "$code" in 2*) ;; 401|403) die "Render rejected the API key (HTTP $code)." ;; *) die "Render answered HTTP $code." ;; esac
+  id="$(grep -o '"id": *"srv-[^"]*"' "$TMP/resp" | head -n 1 | sed 's/.*"\(srv-[^"]*\)"$/\1/' || true)"
+  printf -v "PV_$var" '%s' "$id"
+  if [ -n "$id" ]; then ok "Render service $app is $id"
+  else todo "Create the Render web service $app: dashboard.render.com → New → Web Service → Existing image, port @PORT@. Then run this again to save its ID."; fi
+done
+todo "If your image is private, give Render a registry credential (Render → Settings → Registry credentials) and pick it on each service."
+PV_RENDER_API_KEY="$PP_RENDER_API_KEY"
+#@end
+#@if ssh
+# ------------------------------------------------------------------ 3. VM
+step "Your VM"
+need ssh "Install an OpenSSH client."
+need ssh-keygen "Install an OpenSSH client."
+for p in @ENVS@; do
+  var="${p#*:}SSH_TARGET"
+  ask "PP_$var" "SSH login for ${p%%:*} (user@host)"
+  t="PP_$var"; t="${!t}"
+  case "$t" in ?*@?*) ;; *) die "Give the VM as user@host, like deploy@203.0.113.10." ;; esac
+  printf -v "PV_$var" '%s' "$t"
+done
+KEY="$TMP/deploy_key"
+ssh-keygen -q -t ed25519 -N "" -C "pipelinepass-@APP@" -f "$KEY"
+: > "$TMP/known_hosts"
+for p in @ENVS@; do
+  v="PV_${p#*:}SSH_TARGET"; t="${!v}"
+  if [ "$DRY" = 1 ]; then printf '  · would add a deploy key to %s and check Docker there\n' "$t"; continue; fi
+  # Your own SSH login (and your known_hosts) is used once, to install the deploy key. Older PipelinePass keys for @APP@ are replaced.
+  ssh -o ConnectTimeout=15 "$t" 'umask 077; mkdir -p ~/.ssh; touch ~/.ssh/authorized_keys; { grep -v " pipelinepass-@APP@$" ~/.ssh/authorized_keys || true; cat; } > ~/.ssh/authorized_keys.pp && mv ~/.ssh/authorized_keys.pp ~/.ssh/authorized_keys' < "$KEY.pub" \
+    || die "Couldn't sign in to $t with your own SSH login. Check that ssh $t works."
+  ok "Deploy key added for $t"
+  # Right after your verified login, the deploy key's first connection records the host key that CI pins.
+  : > "$TMP/kh"
+  ssh -i "$KEY" -o IdentitiesOnly=yes -o BatchMode=yes -o UserKnownHostsFile="$TMP/kh" -o StrictHostKeyChecking=accept-new "$t" true \
+    || die "The deploy key doesn't work on $t (is public key login allowed?)."
+  cat "$TMP/kh" >> "$TMP/known_hosts"
+  if ssh -i "$KEY" -o IdentitiesOnly=yes -o BatchMode=yes -o UserKnownHostsFile="$TMP/kh" "$t" 'docker info >/dev/null 2>&1 && docker compose version >/dev/null 2>&1'; then ok "Docker and Compose work on $t"
+  else todo "Install Docker with Compose on $t and let its user run docker: curl -fsSL https://get.docker.com | sudo sh && sudo usermod -aG docker \$USER"; fi
+done
+PV_SSH_KEY_B64="$(base64 < "$KEY" | tr -d '\n')"
+PV_SSH_KNOWN_HOSTS_B64="$(base64 < "$TMP/known_hosts" | tr -d '\n')"
+#@if ingress
+for h in @HOSTS@; do todo "Point $h at its VM with an A record, and open ports 80 and 443. Caddy gets the HTTPS certificate on the first deploy."; done
+#@end
+#@if !ingress
+todo "Open port 80 on the VM: the app answers on http://<your VM>/."
+#@end
+#@end
 # ------------------------------------------------------------------ 4. CI
 step "Connecting @CINAME@"
 #@if github
@@ -345,6 +561,10 @@ ok "Images go to ghcr.io with the built-in GITHUB_TOKEN, nothing to add"
 #@end
 #@if helm
 ghsecret KUBECONFIG_B64 "$(base64 < "$KCFG" | tr -d '\n')"
+#@end
+#@if platform
+for k in @PSECRETS@; do v="PV_$k"; if [ -n "${!v:-}" ]; then ghsecret "$k" "${!v}"; fi; done
+for k in @PVARS@; do v="PV_$k"; if [ -n "${!v:-}" ]; then ghvar "$k" "${!v}"; fi; done
 #@end
 #@if staging
 if [ "$DRY" = 1 ]; then printf '  · would require your approval on the production environment\n'
@@ -382,6 +602,10 @@ glvar REGISTRY_PASSWORD "$PP_REGISTRY_PASSWORD" --masked
 #@if helm
 glvar KUBECONFIG "$(cat "$KCFG")" --type file
 #@end
+#@if platform
+for k in @PSECRETS@; do v="PV_$k"; if [ -n "${!v:-}" ]; then glvar "$k" "${!v}" --masked; fi; done
+for k in @PVARS@; do v="PV_$k"; if [ -n "${!v:-}" ]; then glvar "$k" "${!v}"; fi; done
+#@end
 #@if staging
 ok "Production is a manual job: press ▶ on deploy_production after checking staging"
 #@end
@@ -413,12 +637,18 @@ else
   code="$(bb -X PUT "$BBR/pipelines_config" -d '{"enabled":true}')"
   case "$code" in 2*) ok "Pipelines are enabled" ;; 401|403) die "Bitbucket rejected the token (HTTP $code)." ;; *) die "Couldn't enable Pipelines (HTTP $code)." ;; esac
 fi
+#@if generic
 bbvar REGISTRY "$PP_REGISTRY" false
 bbvar REGISTRY_IMAGE "$PP_REGISTRY_IMAGE" false
 bbvar REGISTRY_USER "$PP_REGISTRY_USER" false
 bbvar REGISTRY_PASSWORD "$PP_REGISTRY_PASSWORD" true
+#@end
 #@if helm
 bbvar KUBECONFIG_B64 "$(base64 < "$KCFG" | tr -d '\n')" true
+#@end
+#@if platform
+for k in @PSECRETS@; do v="PV_$k"; if [ -n "${!v:-}" ]; then bbvar "$k" "${!v}" true; fi; done
+for k in @PVARS@; do v="PV_$k"; if [ -n "${!v:-}" ]; then bbvar "$k" "${!v}" false; fi; done
 #@end
 #@if staging
 ok "Production is a manual step: press Deploy after checking staging"
@@ -445,6 +675,7 @@ jcred() {  # jcred ID FILE: creates or updates a global credential
     || die "Couldn't save the credential $1. Your Jenkins user needs Credentials/Create rights."
   ok "Credential $1 saved"
 }
+#@if generic
 cat > "$TMP/reg.xml" <<EOF
 <com.cloudbees.plugins.credentials.impl.UsernamePasswordCredentialsImpl>
   <scope>GLOBAL</scope>
@@ -455,6 +686,7 @@ cat > "$TMP/reg.xml" <<EOF
 </com.cloudbees.plugins.credentials.impl.UsernamePasswordCredentialsImpl>
 EOF
 jcred registry-creds "$TMP/reg.xml"
+#@end
 #@if helm
 cat > "$TMP/kube.xml" <<EOF
 <org.jenkinsci.plugins.plaincredentials.impl.FileCredentialsImpl>
@@ -467,10 +699,39 @@ cat > "$TMP/kube.xml" <<EOF
 EOF
 jcred kubeconfig "$TMP/kube.xml"
 #@end
-if [ "$DRY" = 1 ]; then printf '  · would set REGISTRY and IMAGE in Jenkinsfile\n'
-else
-  sed -e "s#^\(    REGISTRY = \)'[^']*'#\1'$PP_REGISTRY'#" -e "s#^\(    IMAGE    = \)'[^']*'#\1'$PP_REGISTRY_IMAGE'#" Jenkinsfile > "$TMP/Jenkinsfile" && cat "$TMP/Jenkinsfile" > Jenkinsfile
-fi
+#@if ecs
+cat > "$TMP/aws.xml" <<EOF
+<com.cloudbees.plugins.credentials.impl.UsernamePasswordCredentialsImpl>
+  <scope>GLOBAL</scope>
+  <id>aws-deploy</id>
+  <description>PipelinePass: AWS deploy user for @APP@</description>
+  <username>$(xesc "$PV_AWS_ACCESS_KEY_ID")</username>
+  <password>$(xesc "$PV_AWS_SECRET_ACCESS_KEY")</password>
+</com.cloudbees.plugins.credentials.impl.UsernamePasswordCredentialsImpl>
+EOF
+jcred aws-deploy "$TMP/aws.xml"
+#@end
+#@if platform&!ecs
+v="PV_@JSECRET@"
+cat > "$TMP/str.xml" <<EOF
+<org.jenkinsci.plugins.plaincredentials.impl.StringCredentialsImpl>
+  <scope>GLOBAL</scope>
+  <id>@JCRED@</id>
+  <description>PipelinePass: @JSECRET@ for @APP@</description>
+  <secret>$(xesc "${!v}")</secret>
+</org.jenkinsci.plugins.plaincredentials.impl.StringCredentialsImpl>
+EOF
+jcred @JCRED@ "$TMP/str.xml"
+#@end
+jset() {  # jset KEY VALUE: sets KEY = '...' in the Jenkinsfile's environment block
+  if [ "$DRY" = 1 ]; then printf '  · would set %s in Jenkinsfile\n' "$1"; return; fi
+  sed "s#^\(    $1 *= \)'[^']*'#\1'$2'#" Jenkinsfile > "$TMP/Jenkinsfile" && cat "$TMP/Jenkinsfile" > Jenkinsfile
+}
+jset REGISTRY "$PP_REGISTRY"
+jset IMAGE "$PP_REGISTRY_IMAGE"
+#@if platform
+for k in @JVARS@; do v="PV_$k"; if [ -n "${!v:-}" ]; then jset "$k" "${!v}"; fi; done
+#@end
 ok "Jenkinsfile pushes to $PP_REGISTRY_IMAGE"
 PP_GIT_URL="${PP_GIT_URL:-$(git remote get-url origin 2>/dev/null || true)}"
 ask PP_GIT_URL "Git URL Jenkins should clone"
@@ -520,6 +781,9 @@ elif confirm "Commit the PipelinePass files and push now? This starts your first
   [ "$BR" = "@BRANCH@" ] || todo "You pushed $BR. Deploys only run from @BRANCH@: merge it there when you're ready."
 else todo "Commit the files and push to @BRANCH@ when you're ready."; fi
 
+#@if ecs
+for u in ${URLS[@]+"${URLS[@]}"}; do ok "After the first deploy: $u"; done
+#@end
 printf '\n'
 if [ "${#LEFT[@]}" -eq 0 ]; then
   printf '%s%s✓ All set.%s Every push to @BRANCH@ now tests, builds@SHIPS@.\n' "$B" "$G" "$N"

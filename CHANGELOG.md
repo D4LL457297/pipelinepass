@@ -4,6 +4,20 @@ Versions follow `MAJOR.MINOR.PATCH`. While PipelinePass is in beta the major ver
 new features bump the middle number, fixes bump the last one. Every release is a git tag and a
 GitHub Release; the live site shows its version in the footer.
 
+## Unreleased
+
+- More deploy targets: AWS ECS (Fargate), Google Cloud Run, Fly.io, Render, and your own VM over SSH
+  with Docker Compose, next to Kubernetes (Helm) and image only. Works with GitHub Actions, GitLab CI,
+  Jenkins and Bitbucket Pipelines, with staging for each.
+- ECS, Cloud Run and Fly.io push to the platform's own registry (ECR, Artifact Registry, registry.fly.io).
+- Each target gets small deploy scripts in `deploy/` that wait for the new version and fail the job if it
+  doesn't come up; ECS rolls back with the deployment circuit breaker, and the VM keeps the previous
+  image and switches back to it if the new container crashes.
+- VM deploys pin the server's host key, and can put Caddy with automatic HTTPS in front of the app.
+- `pipelinepass-up.sh` sets up each platform: ECR, cluster, load balancer and a CI user on AWS; a service
+  account on Google Cloud; the Fly app and token; the Render API key; a deploy key on the VM.
+- Quick start: pick where it goes live on one row of tiles.
+
 ## 0.5.0 (2026-12-20)
 
 - Error library grows from 25 to 125 errors, each with its own page: GitHub Actions permissions and

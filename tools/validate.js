@@ -6,7 +6,8 @@ const { execFileSync, spawnSync } = require('child_process');
 
 const T = fs.mkdtempSync(path.join(os.tmpdir(), 'kgv-'));
 const fails = [], lintNotes = new Set(), seenDocker = new Set(), seenGh = new Set();
-let n = 0, chartN = 0;
+let n = 0, chartN = 0, platformN = 0;
+const seenScript = new Set();
 const bad = (c, m) => fails.push(JSON.stringify(c) + ' :: ' + m);
 const sub = s => s.replace(/\$\{\{[^}]*\}\}/g, 'X');
 function shCheck(c, label, script) {
@@ -104,11 +105,44 @@ for (const combo of KG.combos()) {
     if (c.envs === 'staging' && !ciFile.includes(c.ns + '-staging')) bad(cfg, 'staging namespace');
     if (c.ingress && !ciFile.includes('ingress.host=staging.') && c.envs === 'staging') bad(cfg, 'staging host');
   }
+  if (deploy !== 'helm' && deploy !== 'none') {
+    platformN++;
+    const ciFile = f[KG.CIS[ci].file];
+    const script = { ecs: 'deploy/ecs-deploy.sh', cloudrun: 'deploy/cloudrun-deploy.sh', fly: 'deploy/fly.sh deploy', render: 'deploy/render-deploy.sh', ssh: 'deploy/ssh-deploy.sh' }[deploy];
+    const want = c.envs === 'staging' ? 2 : 1, got = ciFile.split(script).length - 1;
+    if (got !== want) bad(cfg, deploy + ' deploy count ' + got);
+    if (c.envs === 'staging' && !ciFile.includes(deploy === 'render' ? 'STAGING_RENDER_SERVICE_ID' : c.app + '-staging')) bad(cfg, deploy + ' staging name');
+    if (!/^deploy\/$/m.test(f['.dockerignore'])) bad(cfg, '.dockerignore misses deploy/');
+    if (KG.REGS[c.registry] && /REGISTRY_PASSWORD|CI_REGISTRY_PASSWORD|secrets\.GITHUB_TOKEN \}\} \| docker login/.test(ciFile)) bad(cfg, 'platform registry but pushes with a registry password');
+    for (const [p, body] of Object.entries(f)) if (/^deploy\/.*\.sh$/.test(p) && !seenScript.has(body)) {
+      seenScript.add(body);
+      shCheck(cfg, p, body);
+      const r = spawnSync('sh', ['-n'], { input: body });  // run with sh: must be POSIX, not bash
+      if (r.status) bad(cfg, p + ' is not POSIX sh: ' + r.stderr);
+    }
+    if (deploy === 'ecs') {
+      const td = JSON.parse(f['ecs/task-definition.json']), ct = td.containerDefinitions[0];
+      if (ct.portMappings[0].containerPort !== c.port || ct.image !== '{{IMAGE}}' || !td.executionRoleArn.includes('{{ACCOUNT}}')) bad(cfg, 'ecs task definition');
+    }
+    if (deploy === 'fly' && !(f['fly.toml'].includes('internal_port = ' + c.port) && f['fly.toml'].includes('app = "' + c.app + '"'))) bad(cfg, 'fly.toml');
+    if (deploy === 'ssh') {
+      const vm = yaml.load(f['deploy/compose.yml']);
+      if (!!vm.services.caddy !== c.ingress) bad(cfg, 'caddy presence');
+      if (!c.ingress && vm.services.app.ports[0].split('  ')[0] !== '80:' + c.port) bad(cfg, 'vm port');
+      if (c.ingress && !vm.services.caddy.command.includes('app:' + c.port)) bad(cfg, 'caddy upstream');
+    }
+    if (ci === 'github') {  // every variable a deploy step reads is in its env
+      const y = yaml.load(ciFile);
+      for (const [k, j] of Object.entries(y.jobs)) for (const st of j.steps) if (st.run && st.run.includes('deploy/')) {
+        for (const m of st.run.matchAll(/"\$([A-Z_]+)"/g)) if (!(st.env && m[1] in st.env)) bad(cfg, 'gh ' + k + ' reads $' + m[1] + ' without env');
+      }
+    }
+  }
   const comp = yaml.load(f['docker-compose.yml']);
   if (postgres && comp.services.app.depends_on.db.condition !== 'service_healthy') bad(cfg, 'compose depends_on');
 }
 
 console.log('dir:', T);
-console.log('combinations:', n, 'charts rendered:', chartN, 'failures:', fails.length);
+console.log('combinations:', n, 'charts rendered:', chartN, 'other deploy targets:', platformN, 'failures:', fails.length);
 console.log([...new Set(fails.map(x => x.split(' :: ')[1]))].slice(0, 12).join('\n-----\n'));
 if (fails.length) process.exitCode = 1;

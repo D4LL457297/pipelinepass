@@ -284,7 +284,7 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 .tile small{font:500 11.5px Inter,sans-serif;color:var(--mute);line-height:1.2}
 .tile:disabled{cursor:default}
 .tile[data-text] .ic{display:none}.tile[data-text]{font:700 17px "Inter Tight",Inter,sans-serif;letter-spacing:.01em}
-#q-add{grid-template-columns:repeat(5,minmax(0,1fr))}
+#q-add{grid-template-columns:repeat(6,minmax(0,1fr))}
 .tile[hidden]{display:none}
 
 .drop{margin-top:20px;border:2px dashed var(--line);border-radius:12px;padding:14px;text-align:center;color:var(--mute);font-size:14px}
@@ -402,10 +402,10 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 <section class="easy" id="easy"><div class="wrap">
   <div>
     <h2>Tap the tools you use.</h2>
-    <p class="lead">Your pipeline, Dockerfile and Kubernetes setup are ready as you tap. One command connects everything.</p>
+    <p class="lead">Your pipeline, Dockerfile and deploy setup are ready as you tap. One command connects everything.</p>
     <div class="pick"><h3>Your pipeline runs on</h3><div class="tiles" id="q-ci"></div></div>
     <div class="pick"><h3>Your app is written in</h3><div class="tiles" id="q-lang"></div></div>
-    <div class="pick"><h3>It runs on</h3><div class="tiles" id="q-run"></div></div>
+    <div class="pick"><h3>It goes live on</h3><div class="tiles" id="q-run"></div></div>
     <div class="pick"><h3>Add-ons <button type="button" id="q-none">Clear add-ons</button></h3><div class="tiles" id="q-add"></div></div>
     <div class="drop" id="drop">
       <b>Not sure?</b> Drop your project folder here and we'll pick for you.<br>
@@ -459,7 +459,7 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
     <summary><h2>Settings</h2><span class="chg" aria-hidden="true"></span><span id="stacksum"></span></summary>
     <div class="cfg-body">
     <div id="segs"></div>
-    <div class="grp"><span>Extras</span><div class="tg" id="tgs"></div><p class="note">Ingress + TLS gives your app a domain with HTTPS; autoscaling adds copies when busy. Trivy scans the image for known vulnerabilities. Postgres and Redis run next to your app on your computer (docker compose).</p></div>
+    <div class="grp"><span>Extras</span><div class="tg" id="tgs"></div><p class="note">HTTPS domain gives your app a domain with a free certificate (Kubernetes: Ingress with cert-manager; VM: Caddy); autoscaling adds copies when busy. Trivy scans the image for known vulnerabilities. Postgres and Redis run next to your app on your computer (docker compose).</p></div>
     <div class="fields">
       <label class="fld"><span>App name<small class="hint">Names the image, Helm release and Kubernetes objects.</small></span><input id="f-app" data-k="app" maxlength="40"></label>
       <label class="fld"><span>Port<small class="hint">The port your app listens on.</small></span><input id="f-port" data-k="port" inputmode="numeric" maxlength="5"></label>
@@ -649,6 +649,8 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
       <li><b>GitLab.com:</b> Node.js, Python and Go pipelines green on the first push, with dependency caching (test, Docker-in-Docker build and push, Trivy scan)</li>
       <li><b>GitHub Actions:</b> for Node.js, Python, Go and Java on every change: generated tests run, image built, run and scanned</li>
       <li><b>Kubernetes:</b> the generated Helm chart, with Ingress and autoscaling on, deployed to a real cluster (kind) and answering through its Service, for all four languages on every change</li>
+      <li><b>VM over SSH:</b> the generated deploy scripts deploy to a container standing in for the VM on every change: the app answers, a version that crashes is rolled back and fails the pipeline, and an unknown host key is refused</li>
+      <li><b>ECS, Cloud Run and Render:</b> the deploy scripts are run on every change against stand-ins for the aws, gcloud and Render APIs: the right calls, the key kept off command lines, and a failed or rolled-back deploy fails the pipeline</li>
       <li><b>Setup helper:</b> <code>pipelinepass-up.sh</code> runs against a real cluster on every change: it creates the namespaces, deploy account, pull secrets, Traefik, cert-manager and metrics-server, then staging and production are deployed with only the kubeconfig it uploaded, and both answer</li>
     </ul>
   </div>
@@ -672,6 +674,7 @@ footer{background:var(--panel);border-top:1px solid var(--line);padding:22px 0;f
       <li>GitLab CI, GitHub Actions, Jenkins, Bitbucket Pipelines</li>
       <li>Node.js, Python, Go, Java (Maven)</li>
       <li>Hardened Dockerfile, Helm chart, local compose environment</li>
+      <li>Deploys to Kubernetes, AWS ECS, Google Cloud Run, Fly.io, Render or your own VM over SSH</li>
       <li>Trivy scanning and preflight checklist</li></ul></div>
     <div class="plan"><span class="tag">Next</span><h3>Pro</h3><ul>
       <li>ArgoCD GitOps flow and OpenShift targets</li>
@@ -680,7 +683,7 @@ footer{background:var(--panel);border-top:1px solid var(--line);padding:22px 0;f
       <li>Team libraries: save and share your own proven stacks</li></ul></div>
   </div>
 </div></section>
-<footer><div class="wrap"><a href="https://github.com/D4LL457297/pipelinepass/releases">v0.5.0</a> · <a href="/errors/">Error library</a> · <a href="/security">Security</a> · PipelinePass is in beta. The page runs in your browser and your code never leaves your computer; the one-line command sends only your tool choices to fetch your files. Generated files are yours to use and change. Hit a failure we missed? <a href="https://github.com/D4LL457297/pipelinepass/issues">Open an issue on GitHub</a>.<br>PipelinePass is not affiliated with or endorsed by GitLab, GitHub, Atlassian (Bitbucket), the Jenkins project, Docker, the Kubernetes project, the OpenJS Foundation (Node.js), the Python Software Foundation or the Go project. Their names and logos are trademarks of their respective owners and are shown, unmodified, only to say which tools a pipeline works with.</div></footer>
+<footer><div class="wrap"><a href="https://github.com/D4LL457297/pipelinepass/releases">v0.5.0</a> · <a href="/errors/">Error library</a> · <a href="/security">Security</a> · PipelinePass is in beta. The page runs in your browser and your code never leaves your computer; the one-line command sends only your tool choices to fetch your files. Generated files are yours to use and change. Hit a failure we missed? <a href="https://github.com/D4LL457297/pipelinepass/issues">Open an issue on GitHub</a>.<br>PipelinePass is not affiliated with or endorsed by GitLab, GitHub, Atlassian (Bitbucket), the Jenkins project, Docker, the Kubernetes project, Amazon Web Services, Google Cloud, Fly.io, Render, the OpenJS Foundation (Node.js), the Python Software Foundation or the Go project. Their names and logos are trademarks of their respective owners and are shown, unmodified, only to say which tools a pipeline works with.</div></footer>
 
 <script src="/assets/vendor/jszip-3.10.1.min.js"></script>
 <script>window.PP_LOGOS = { gitlab: 'assets/logos/gitlab.png', github: 'assets/logos/github.png', bitbucket: 'assets/logos/bitbucket.png', docker: 'assets/logos/docker.png', kubernetes: 'assets/logos/kubernetes.png', node: 'assets/logos/node.png', python: 'assets/logos/python.png', go: 'assets/logos/go.png', brand: 'favicon.svg' };</script>
@@ -701,10 +704,10 @@ const SEGS = [
   {k:'ci', label:'CI platform', hint:'Where your pipeline runs.', opts:[['gitlab','GitLab CI'],['github','GitHub Actions'],['jenkins','Jenkins'],['bitbucket','Bitbucket']]},
   {k:'lang', label:'Language', hint:'Picks the test commands, Docker base image and dependency cache.', opts:Object.entries(K.LANGS).map(([v,o]) => [v,o.label])},
   {k:'registry', label:'Container registry', hint:'Where your app\'s image is stored after each build.', opts:[['builtin','Platform built-in'],['generic','Any registry']]},
-  {k:'deploy', label:'Deploy target', hint:'Kubernetes: the pipeline deploys with Helm. Image only: it stops after pushing the image.', opts:[['helm','Kubernetes'],['none','Image only']]},
+  {k:'deploy', label:'Deploy target', hint:'Where each push to your branch goes live. Image only: it stops after pushing the image.', opts:[['helm','Kubernetes'],['ecs','AWS ECS (Fargate)'],['cloudrun','Google Cloud Run'],['fly','Fly.io'],['render','Render'],['ssh','VM over SSH'],['none','Image only']]},
   {k:'envs', label:'Environments', hint:'Staging gets every push; production waits for your OK.', opts:[['prod','Production'],['staging','Staging → Prod']], k8s:true}
 ];
-const TGS = [['ingress','Ingress + TLS',1],['hpa','Autoscaling',1],['scan','Trivy scan'],['lint','Lint step'],['postgres','Postgres'],['redis','Redis']];
+const TGS = [['ingress','HTTPS domain',1],['hpa','Autoscaling',1],['scan','Trivy scan'],['lint','Lint step'],['postgres','Postgres'],['redis','Redis']];
 
 $('segs').innerHTML = SEGS.map(g => '<div class="grp" id="g-' + g.k + '" style="margin-bottom:16px"><span>' + g.label + (g.hint ? '<small class="hint">' + esc(g.hint) + '</small>' : '') + '</span><div class="seg" role="group" aria-label="' + g.label + '">' +
   g.opts.map(([v,l]) => '<button type="button" id="s-' + g.k + '-' + v + '" data-k="' + g.k + '" data-v="' + v + '">' + esc(l) + '</button>').join('') +
@@ -731,16 +734,17 @@ function render() {
   G = K.generate(S);
   const c = G.config, L = K.LANGS[c.lang];
   const builtinOk = !!K.CIS[c.ci].builtin;
-  $('s-registry-builtin').disabled = !builtinOk;
+  const plat = K.REGS[c.registry];
+  $('s-registry-builtin').disabled = !builtinOk || !!plat; $('s-registry-generic').disabled = !!plat;
   $('s-registry-builtin').setAttribute('aria-pressed', String(c.registry === 'builtin'));
   $('s-registry-generic').setAttribute('aria-pressed', String(c.registry === 'generic'));
-  $('regnote').textContent = builtinOk ? (c.registry === 'builtin' ? 'Uses ' + K.CIS[c.ci].builtin + ', no credentials to add.' : 'Docker Hub, Harbor, ECR, ACR, Quay: anything docker login accepts.') : K.CIS[c.ci].label + ' has no built-in registry, so it pushes to any registry you choose.';
+  $('regnote').textContent = plat ? K.DEPLOYS[c.deploy].head + ' runs images from ' + plat + ', so the pipeline pushes there.' : builtinOk ? (c.registry === 'builtin' ? 'Uses ' + K.CIS[c.ci].builtin + ', no credentials to add.' : 'Docker Hub, Harbor, ECR, ACR, Quay: anything docker login accepts.') : K.CIS[c.ci].label + ' has no built-in registry, so it pushes to any registry you choose.';
   $('f-port').placeholder = L.port; $('f-start').placeholder = L.defaultStart(c.port) || '';
-  $('stacksum').textContent = [K.CIS[c.ci].label, L.label, c.deploy === 'helm' ? (c.envs === 'staging' ? 'Staging → Prod' : 'Kubernetes') : 'Image only', c.app].join(' · ');
+  $('stacksum').textContent = [K.CIS[c.ci].label, L.label, K.DEPLOYS[c.deploy].label + (c.envs === 'staging' ? ', Staging → Prod' : ''), c.app].join(' · ');
   $('f-namespace').placeholder = c.app; $('f-app').placeholder = 'my-app';
   $('w-start').hidden = !L.hasStart; $('w-ns').hidden = c.deploy !== 'helm';
   const k8s = c.deploy === 'helm';
-  $('g-envs').hidden = !k8s; $('l-ingress').hidden = !k8s; $('l-hpa').hidden = !k8s;
+  $('g-envs').hidden = c.deploy === 'none'; $('l-ingress').hidden = !(k8s || c.deploy === 'ssh'); $('l-hpa').hidden = !k8s;
   $('w-host').hidden = !c.ingress; $('f-host').placeholder = c.host;
   $('envnote').textContent = c.envs === 'staging' ? 'Staging deploys automatically; production waits for an approval and gets the same image.' : 'Every push to ' + c.branch + ' deploys straight to production.';
 
@@ -879,6 +883,8 @@ let factory = null;
   const TEST = { node: ['npm ci', 'eslint ✓', '24 passed ✓'], python: ['pip install', 'ruff ✓', '31 passed ✓'], go: ['go mod download', 'go vet ✓', 'ok ./... ✓'], java: ['mvn verify', 'compile ✓', '18 passed ✓'] };
   const TEST_ERR = { node: 'FAIL api.test.js', python: 'FAILED test_app.py', go: '--- FAIL: TestHandler', java: 'Failures: 1 of 18' };
   const BASE = { node: 'node:24-alpine', python: 'python:3.12-slim', go: 'distroless', java: 'temurin:21-jre' };
+  const STAGE = { helm: ['helm --atomic', 'ns: staging', 'pods ready ✓'], ecs: ['ecs update-service', 'circuit breaker on', 'service stable ✓'], cloudrun: ['gcloud run deploy', 'new revision', 'serving ✓'],
+    fly: ['flyctl deploy', 'rolling', 'machines up ✓'], render: ['render deploy', 'image set', 'live ✓'], ssh: ['ssh deploy', 'compose up', 'running ✓'] };
   const LABEL = { test: 'TEST', build: 'BUILD', scan: 'X-RAY · TRIVY', publish: 'PUBLISH', staging: 'STAGING', approve: 'APPROVE' };
 
   let cfg = null, key = '', W = 0, H = 260, BELT = 190, RB = 236, plan = [], st = [], mach = [], slots = [], pks = [], truck = null;
@@ -890,7 +896,7 @@ let factory = null;
 
   function makePlan(c) {
     const p = [{ k: 'test', name: 'TEST' }, { k: 'build', name: 'BUILD', logo: 'docker' }, { k: 'scan', name: 'SCAN' }, { k: 'publish', name: 'PUBLISH', logo: 'docker' }];
-    if (c.deploy === 'helm' && c.envs === 'staging') p.push({ k: 'staging', name: 'STAGING', logo: 'kubernetes' }, { k: 'approve', name: 'APPROVE' });
+    if (c.deploy !== 'none' && c.envs === 'staging') p.push({ k: 'staging', name: 'STAGING', logo: c.deploy === 'helm' ? 'kubernetes' : null }, { k: 'approve', name: 'APPROVE' });
     return p;
   }
   function lines(k, p) {
@@ -900,7 +906,7 @@ let factory = null;
       case 'build': return [CI[ci].build, BASE[lang], 'sha ' + p.sha + ' ✓'];
       case 'scan': return ['trivy layer 1/4', 'trivy layer 4/4', p.failAt === 'scan' ? '✕ CRITICAL CVE' : '0 critical ✓'];
       case 'publish': return ['docker push', '→ ' + CI[ci].reg, 'pushed ✓'];
-      case 'staging': return ['helm --atomic', 'ns: staging', 'pods ready ✓'];
+      case 'staging': return STAGE[cfg.deploy] || STAGE.helm;
       case 'approve': return ['waiting…', CI[ci].ok, 'approved ✓'];
     }
   }
@@ -1204,7 +1210,7 @@ let factory = null;
     const wm = el('text', { class: 'wm', x: 41, y: -40, 'text-anchor': 'middle' }, tg);
     wm.textContent = 'Pipeline'; el('tspan', { class: 'wm-r' }, wm).textContent = 'Pass';
     el('rect', { class: 'plate', x: 25, y: -35, width: 32, height: 12, rx: 2 }, tg);
-    el('text', { class: 'plate-t', x: 41, y: -26, 'text-anchor': 'middle' }, tg).textContent = cfg.deploy === 'helm' ? 'PROD' : 'IMAGE';
+    el('text', { class: 'plate-t', x: 41, y: -26, 'text-anchor': 'middle' }, tg).textContent = cfg.deploy !== 'none' ? 'PROD' : 'IMAGE';
     el('polygon', { class: 'cabtop', points: `82,-52 100,-52 ${100 + DX},${-52 + DY} ${82 + DX},${-52 + DY}` }, tg);
     el('path', { class: 'cab', d: 'M82,-18 V-52 H100 L114,-34 V-18 Z' }, tg);
     el('path', { class: 'glass', d: 'M86,-48 H99 L109,-35 H86 Z' }, tg);
@@ -1265,7 +1271,7 @@ let factory = null;
       st.push(Object.assign(s, { plan: p, x }));
       mach.push(Object.assign(machine(x, mw, p.k, false), { k: p.k, x, w: mw }));
     });
-    const tTitle = cfg.deploy === 'helm' ? 'PRODUCTION' : 'DELIVERED', tLogo = cfg.deploy === 'helm' ? 'kubernetes' : 'docker';
+    const tTitle = cfg.deploy !== 'none' ? 'PRODUCTION' : 'DELIVERED', tLogo = cfg.deploy === 'helm' ? 'kubernetes' : cfg.deploy === 'none' ? 'docker' : null;
     const tScr = row(tTitle, tLogo);
     layer = el('g', {}, svg);
     if (!pks.length && still.matches) for (let i = 0; i <= n; i++) pks.push(newPk(i));
@@ -1448,16 +1454,27 @@ let factory = null;
     .map(([v, l, e, n, s]) => tile('data-k="ci" data-v="' + v + '"' + (l || e ? '' : ' data-text'), ic(l, e), n, s)).join('');
   $('q-lang').innerHTML = [['node', 'node', '🟩', 'Node.js'], ['python', 'python', '🐍', 'Python'], ['go', 'go', '🐹', 'Go'], ['java', '', '☕', 'Java']]
     .map(([v, l, e, n]) => tile('data-k="lang" data-v="' + v + '"', ic(l, e), n)).join('');
-  $('q-run').innerHTML = tile('data-fixed disabled', ic('docker', '🐳'), 'Docker', 'always') + tile('data-t="k8s"', ic('kubernetes', '☸️'), 'Kubernetes', 'deploy for me') +
-    tile('data-t="staging"', '🧪', 'Staging', 'approve before prod') + tile('data-t="ingress"', '🔒', 'HTTPS domain', 'with free certificate');
-  $('q-add').innerHTML = [['scan', '🛡️', 'Trivy', 'security scan'], ['lint', '🧹', 'Lint', 'code checks'], ['postgres', '🐘', 'Postgres', 'local dev'], ['redis', '⚡', 'Redis', 'local dev'], ['hpa', '📈', 'Autoscale', 'when busy']]
+  $('q-run').innerHTML = [['helm', ic('kubernetes', '☸️'), 'Kubernetes', 'Helm'], ['ecs', '🟧', 'AWS ECS', 'Fargate'], ['cloudrun', '🏃', 'Cloud Run', 'Google Cloud'], ['fly', '🎈', 'Fly.io', 'machines'],
+    ['render', '🌐', 'Render', 'web service'], ['ssh', '🖥️', 'Your VM', 'over SSH'], ['none', ic('docker', '🐳'), 'Image only', 'no deploy']]
+    .map(([v, i, n, s]) => tile('data-k="deploy" data-v="' + v + '"', i, n, s)).join('') + tile('data-t="staging"', '🧪', 'Staging', 'approve before prod');
+  $('q-add').innerHTML = [['scan', '🛡️', 'Trivy', 'security scan'], ['lint', '🧹', 'Lint', 'code checks'], ['postgres', '🐘', 'Postgres', 'local dev'], ['redis', '⚡', 'Redis', 'local dev'], ['ingress', '🔒', 'HTTPS domain', 'free certificate'], ['hpa', '📈', 'Autoscale', 'when busy']]
     .map(([k, e, n, s]) => tile('data-t="' + k + '"', e, n, s)).join('');
 
   const SHORT = [
     [/^Commit package-lock/, 'Creates package-lock.json if missing'], [/^requirements\.txt/, 'Adds gunicorn to requirements.txt if missing'],
     [/^Runner can run Docker/, 'Checks your runners can build images'], [/^Container Registry is enabled/, 'Switches on GitLab\'s container registry'],
     [/^Nothing to add for GHCR/, 'Uses GitHub\'s registry, no keys needed'],
+    [/^(Add CI\/CD variables: (?!REGISTRY)|Add secrets |Add repository variables (?!REGISTRY)|Add credential (?!"kubeconfig"))/, 'Saves the deploy credentials as CI secrets'],
     [/^(Add CI\/CD variables|Add REGISTRY_USER|Add repository variables|Edit REGISTRY)/, 'Saves your registry login as CI secrets'],
+    [/^ECR repository/, 'Creates the ECR repository for your images'], [/^ECS cluster/, 'Creates the ECS cluster, load balancer and services'],
+    [/^Deploy user pipelinepass-/, 'Creates an AWS user that can only deploy this app'],
+    [/^Cloud Run and Artifact Registry/, 'Turns on Cloud Run and creates the image repository'], [/^Service account/, 'Creates a service account that can only deploy'],
+    [/^Public access is allowed/, 'Allow public access if your organization blocks it'],
+    [/^Fly app/, 'Creates the Fly.io app'], [/^Deploy token saved/, 'Creates a Fly.io token for CI'],
+    [/^Render web service/, 'Create the Render web service (it tells you how)'], [/^Render can pull/, 'Give Render a registry login if the image is private'],
+    [/^API key saved as RENDER/, 'Saves your Render key and service IDs in CI'],
+    [/^Docker on the VM/, 'Make sure Docker runs on your VM (it checks)'], [/^Deploy key and pinned/, 'Adds a deploy key to your VM and pins its host key'],
+    [/^Staging runs on its own VM/, 'Use a second VM for staging'], [/^Ports? (80|and)/, 'Open the web ports on your VM'], [/^Secrets for the app/, null],
     [/^(Add KUBECONFIG|Add the KUBECONFIG_B64|Add credential "kubeconfig")/, 'Uploads a deploy-only kubeconfig to CI'],
     [/^Default branch/, 'Checks your default branch'], [/^Create a Multibranch/, 'Creates the Jenkins Multibranch job'],
     [/^Enable Pipelines/, 'Switches on Bitbucket Pipelines'], [/^Build step uses size/, 'Gives Java builds a 2x step'],
@@ -1484,15 +1501,15 @@ let factory = null;
   }
 
   function render() {
-    const c = G.config, helm = c.deploy === 'helm';
+    const c = G.config, helm = c.deploy === 'helm', live = c.deploy !== 'none';
     document.querySelectorAll('#easy .tile[data-k]').forEach(b => b.setAttribute('aria-pressed', String(c[b.dataset.k] === b.dataset.v)));
-    const on = { k8s: helm, staging: c.envs === 'staging', ingress: c.ingress, scan: c.scan, lint: c.lint, postgres: c.postgres, redis: c.redis, hpa: c.hpa };
+    const on = { staging: c.envs === 'staging', ingress: c.ingress, scan: c.scan, lint: c.lint, postgres: c.postgres, redis: c.redis, hpa: c.hpa };
     document.querySelectorAll('#easy .tile[data-t]').forEach(b => {
       b.setAttribute('aria-pressed', String(!!on[b.dataset.t]));
-      if (['staging', 'ingress', 'hpa'].includes(b.dataset.t)) b.hidden = !helm;
+      const show = { staging: live, ingress: helm || c.deploy === 'ssh', hpa: helm }[b.dataset.t];
+      if (show !== undefined) b.hidden = !show;
     });
-    document.querySelector('#easy .tile[data-fixed]').setAttribute('aria-pressed', 'true');
-    $('r-label').textContent = [K.CIS[c.ci].label, K.LANGS[c.lang].label.replace(/ \(.*\)/, ''), 'Docker', helm ? 'Kubernetes' : null].filter(Boolean).join(' · ');
+    $('r-label').textContent = [K.CIS[c.ci].label, K.LANGS[c.lang].label.replace(/ \(.*\)/, ''), 'Docker', live ? K.DEPLOYS[c.deploy].label : null].filter(Boolean).join(' · ');
     $('r-one').textContent = oneLiner();
     $('e-hostw').hidden = !c.ingress;
     ['app', 'host'].forEach(k => { const e = $('e-' + k); if (document.activeElement !== e) e.value = S[k] || ''; });
@@ -1501,15 +1518,16 @@ let factory = null;
     if (c.registry === 'generic') asks.push('a registry token (Docker Hub works)');
     if (c.ci === 'jenkins') asks.push('your Jenkins address and API token');
     if (c.ci === 'bitbucket') asks.push('a Bitbucket API token');
-    if (helm) asks.push('which cluster to use');
+    asks.push(...({ helm: ['which cluster to use'], ecs: ['which AWS account and region'], cloudrun: ['your Google Cloud project and region'], fly: ['your Fly.io organization and region'],
+      render: ['a Render API key'], ssh: ['your VM\'s SSH login'] }[c.deploy] || []));
     if (c.ingress) asks.push('an email for HTTPS certificates');
     $('r-asks').textContent = 'It asks for ' + (asks.length ? asks.join(', ').replace(/, ([^,]*)$/, ' and $1') : 'nothing but a yes') + ', then does this for you:';
     const items = G.checklist.filter(i => i.area !== 'Local');
     const auto = items.filter(i => i.auto).map(i => short(i, c)).filter(Boolean), you = items.filter(i => !i.auto).map(i => short(i, c)).filter(Boolean);
     $('r-does').innerHTML = [...new Set(auto)].map(t => '<li>' + esc(t) + '</li>').join('') + [...new Set(you)].map(t => '<li class="you">You: ' + esc(t) + '</li>').join('');
-    $('r-end').textContent = 'It commits the files and pushes. Every push to ' + c.branch + ' then tests, builds, ' + (c.scan ? 'scans, ' : '') + (helm ? (c.envs === 'staging' ? 'deploys to staging and, after your OK, to production.' : 'and deploys.') : 'and pushes your image.');
+    $('r-end').textContent = 'It commits the files and pushes. Every push to ' + c.branch + ' then tests, builds, ' + (c.scan ? 'scans, ' : '') + (live ? (c.envs === 'staging' ? 'deploys to staging and, after your OK, to production.' : 'and deploys.') : 'and pushes your image.');
     const needs = ['git', { github: 'gh', gitlab: 'glab', jenkins: 'java', bitbucket: 'curl' }[c.ci]];
-    if (helm) needs.push('kubectl', 'helm');
+    needs.push(...({ helm: ['kubectl', 'helm'], ecs: ['aws'], cloudrun: ['gcloud'], fly: ['flyctl'], render: ['curl'], ssh: ['ssh'] }[c.deploy] || []));
     $('r-needs').innerHTML = needs.map(n => '<code>' + n + '</code>').join('');
     $('r-zip').hidden = !dl;
   }
@@ -1524,8 +1542,7 @@ let factory = null;
       S[k] = v;
     } else {
       const k = t.dataset.t;
-      if (k === 'k8s') S.deploy = S.deploy === 'helm' ? 'none' : 'helm';
-      else if (k === 'staging') S.envs = S.envs === 'staging' ? 'prod' : 'staging';
+      if (k === 'staging') S.envs = S.envs === 'staging' ? 'prod' : 'staging';
       else S[k] = !S[k];
     }
     syncForm(); window.ppRender();
@@ -1594,6 +1611,8 @@ let factory = null;
     }
     if (ci) { S.ci = ci; S.registry = (ci === 'gitlab' || ci === 'github') ? 'builtin' : 'generic'; found.push(K.CIS[ci].label); }
     if (names.has('Chart.yaml') || names.has('chart') || names.has('k8s') || names.has('helm')) { S.deploy = 'helm'; found.push('Kubernetes'); }
+    else if (names.has('fly.toml')) { S.deploy = 'fly'; found.push('Fly.io'); }
+    else if (names.has('render.yaml')) { S.deploy = 'render'; found.push('Render'); }
     S.app = dir.name; found.push('app "' + G.config.app + '"');
     syncForm(); window.ppRender();
     $('found').textContent = lang || ci ? 'Picked: ' + found.join(', ') + '.' : 'No Node.js, Python, Go or Java project found in that folder.';

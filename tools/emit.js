@@ -16,6 +16,10 @@ if (what === 'lint') {
       const g = KG.generate({ ci: 'github', lang, registry, deploy, scan });
       fs.writeFileSync(path.join(out, 'gh', `${++i}-${lang}-${registry}-${deploy}-${scan ? 'scan' : 'noscan'}.yml`), g.files['.github/workflows/ci.yml']);
     }
+    for (const deploy of ['ecs', 'cloudrun', 'fly', 'render', 'ssh']) for (const envs of ['prod', 'staging']) {
+      const g = KG.generate({ ci: 'github', lang, deploy, envs, ingress: true });
+      fs.writeFileSync(path.join(out, 'gh', `${++i}-${lang}-${deploy}-${envs}.yml`), g.files['.github/workflows/ci.yml']);
+    }
   }
   console.log('wrote', i, 'workflows');
 } else {

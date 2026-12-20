@@ -1,5 +1,6 @@
 # Proves the generator on real runners: every stack is checked statically, and for each language the
 # generated test commands, Dockerfile, Trivy gate and Helm chart run for real (the chart on a kind cluster).
+# The VM-over-SSH target is deployed for real to a container standing in for the VM.
 name: verify
 
 on:
@@ -30,6 +31,8 @@ jobs:
         run: node tools/test-errors.js
       - name: The script shown on the page is the script /i serves
         run: node tools/test-install-url.mjs
+      - name: ECS, Render and Cloud Run deploy scripts against stand-in CLIs
+        run: tests/deploy-scripts.sh
       - name: Validate every stack (YAML, shell syntax, rendered chart)
         run: |
           cd tools
@@ -130,3 +133,17 @@ jobs:
           kind load docker-image kg-sample:ci --name kg
           tests/e2e-setup.sh kg-sample:ci
 
+  ssh-target:
+    name: Deploy to a VM over SSH (a container as the VM)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Build the sample app with the generated Dockerfile
+        run: |
+          node tools/emit.js node out
+          docker build --pull -t kg-sample:ci examples/node
+      - name: Deploy with ssh-deploy.sh, roll back a broken version, refuse an unknown host key
+        run: tests/e2e-ssh.sh kg-sample:ci
