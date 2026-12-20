@@ -11,3 +11,6 @@ examples
 wrangler.jsonc
 .assetsignore
 README.md
+tests
+CHANGELOG.md
+VERSION

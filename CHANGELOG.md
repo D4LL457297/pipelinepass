@@ -11,6 +11,13 @@ GitHub Release; the live site shows its version in the footer.
   TLS and certificates, Kubernetes, Helm, and Node.js, Python, Go and Java build failures.
 - The error index is grouped by area (GitHub Actions, Docker, Kubernetes, ...) with jump links, and
   "Related errors" on each page lists others from the same area.
+- The error library is now easy to find: "Error library" in the menu and footer, a "Browse all 125
+  errors" link under the error lookup, and a link when nothing matches.
+- /stats is owner-only: it asks for the STATS_PASSWORD secret and answers 404 until that is set.
+  It's also never cached anymore.
+- The menu switches to the compact (burger) menu below 1200px wide instead of 1024px, where the
+  full menu no longer fit.
+- Test scripts, CHANGELOG.md and VERSION are no longer served on the website.
 - Log matching: Docker Hub rate-limit logs no longer show the Trivy fix, and Node.js heap errors no
   longer show the Kubernetes OOMKilled fix.
 

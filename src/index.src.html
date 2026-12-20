@@ -70,7 +70,7 @@ footer a{color:var(--ink)}
 .burger span::before{transform:translateY(-6px)}.burger span::after{transform:translateY(6px)}
 .top.open .burger span{background:transparent}
 .top.open .burger span::before{transform:rotate(45deg)}.top.open .burger span::after{transform:rotate(-45deg)}
-@media(max-width:1023px){
+@media(max-width:1199px){
   .burger{display:inline-flex}
   .top nav{display:none;position:absolute;top:calc(100% + 6px);right:20px;flex-direction:column;gap:2px;min-width:250px;padding:8px;background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 18px 40px rgba(0,0,0,.45)}
   .top.open nav{display:flex}
@@ -192,7 +192,7 @@ footer a{color:var(--ink)}
 <header class="top"><div class="wrap">
   <a class="logo" href="#generator"><svg width="32" height="34" viewBox="0 0 32 34" aria-hidden="true"><defs><linearGradient id="pp-l" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b3170e"/><stop offset="1" stop-color="#7a0e08"/></linearGradient><linearGradient id="pp-r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5f4f"/><stop offset="1" stop-color="#e8251a"/></linearGradient><linearGradient id="pp-t" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#ff7d70"/><stop offset="1" stop-color="#ffb0a7"/></linearGradient><radialGradient id="pp-s"><stop offset="0" stop-color="#000" stop-opacity=".35"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs><ellipse cx="16" cy="31" rx="13" ry="2.6" fill="url(#pp-s)"/><polygon points="16,2 29,9 16,16 3,9" fill="url(#pp-t)"/><polygon points="3,9 16,16 16,30 3,23" fill="url(#pp-l)"/><polygon points="16,16 29,9 29,23 16,30" fill="url(#pp-r)"/><path d="M16,16 16,30" stroke="#5c0a06" stroke-opacity=".35" stroke-width=".8"/><g transform="matrix(1.3,0.7,0,1,3,9)"><path d="M2.6 11.2 V2.8 H5.2 a2.4 2.4 0 0 1 0 4.8 H2.6" fill="none" stroke="#fff" stroke-width="1.9" stroke-linejoin="round"/></g><path d="M18.4,20.4 21.3,23.5 26.6,15" fill="none" stroke="#0b0d0e" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Pipeline<b>Pass</b></span><span class="beta">Beta</span></a>
   <button type="button" class="burger" id="burger" aria-label="Menu" aria-expanded="false" aria-controls="menu"><span></span></button>
-  <nav id="menu"><a href="#easy" class="easy-only">Start</a><a href="#generator" class="pro-only">Customize</a><a href="#why">Why PipelinePass</a><a href="#fix">Fix an error</a><a href="#handled">What's handled</a><a href="#how">How it works</a><a href="#roadmap">Roadmap</a></nav>
+  <nav id="menu"><a href="#easy" class="easy-only">Start</a><a href="#generator" class="pro-only">Customize</a><a href="#why">Why PipelinePass</a><a href="#fix">Fix an error</a><a href="/errors/">Error library</a><a href="#handled">What's handled</a><a href="#how">How it works</a><a href="#roadmap">Roadmap</a></nav>
 </div></header>
 <section class="hero"><div class="wrap">
   <div>
@@ -534,6 +534,7 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 .res .hit span{color:#7d8a93;margin-right:10px;user-select:none}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
 .chips[hidden]{display:none}
+.errlib{display:inline-block;margin-top:14px;font-weight:600;font-size:15px;color:var(--ink)}
 .chips button{border:1px solid var(--line);background:var(--card);padding:6px 10px;font-size:13px;min-height:36px;text-align:left}
 .res{display:grid;gap:12px}
 .res .empty{color:var(--mute);padding:18px;border:1px dashed var(--line);background:var(--card)}
@@ -579,6 +580,7 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
     <div class="errhead"><label for="errin" class="note">Log or error message</label><label class="fileb"><input type="file" id="errfile" accept=".log,.txt,text/plain">Open a log file</label></div>
     <textarea id="errin" spellcheck="false" placeholder="Paste a CI job log here, or drop a .log file.&#10;&#10;Error: UPGRADE FAILED: another operation (install/upgrade/rollback) is in progress"></textarea>
     <div class="chips" id="chips" aria-label="Common errors"></div>
+    <a class="errlib" href="/errors/">Browse all <span id="errcount">125</span> errors by area: GitHub Actions, Docker, Kubernetes and more →</a>
   </div>
   <div class="res" id="res" aria-live="polite"></div>
 </div></section>
@@ -664,7 +666,7 @@ footer{background:var(--panel);border-top:1px solid var(--line);padding:22px 0;f
       <li>Team libraries: save and share your own proven stacks</li></ul></div>
   </div>
 </div></section>
-<footer><div class="wrap"><a href="https://github.com/D4LL457297/pipelinepass/releases">v{{VERSION}}</a> · <a href="/security">Security</a> · PipelinePass is in beta. The page runs in your browser and your code never leaves your computer; the one-line command sends only your tool choices to fetch your files. Generated files are yours to use and change. Hit a failure we missed? <a href="https://github.com/D4LL457297/pipelinepass/issues">Open an issue on GitHub</a>.<br>PipelinePass is not affiliated with or endorsed by GitLab, GitHub, Atlassian (Bitbucket), the Jenkins project, Docker, the Kubernetes project, the OpenJS Foundation (Node.js), the Python Software Foundation or the Go project. Their names and logos are trademarks of their respective owners and are shown, unmodified, only to say which tools a pipeline works with.</div></footer>
+<footer><div class="wrap"><a href="https://github.com/D4LL457297/pipelinepass/releases">v{{VERSION}}</a> · <a href="/errors/">Error library</a> · <a href="/security">Security</a> · PipelinePass is in beta. The page runs in your browser and your code never leaves your computer; the one-line command sends only your tool choices to fetch your files. Generated files are yours to use and change. Hit a failure we missed? <a href="https://github.com/D4LL457297/pipelinepass/issues">Open an issue on GitHub</a>.<br>PipelinePass is not affiliated with or endorsed by GitLab, GitHub, Atlassian (Bitbucket), the Jenkins project, Docker, the Kubernetes project, the OpenJS Foundation (Node.js), the Python Software Foundation or the Go project. Their names and logos are trademarks of their respective owners and are shown, unmodified, only to say which tools a pipeline works with.</div></footer>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
 <script>window.PP_LOGOS = { gitlab: 'assets/logos/gitlab.png', github: 'assets/logos/github.png', bitbucket: 'assets/logos/bitbucket.png', docker: 'assets/logos/docker.png', kubernetes: 'assets/logos/kubernetes.png', node: 'assets/logos/node.png', python: 'assets/logos/python.png', go: 'assets/logos/go.png', brand: 'favicon.svg' };</script>
@@ -804,7 +806,7 @@ const hitLines = ls => ls.length ? '<h4>Found in your log</h4>' + ls.map(l => '<
 const ISSUES = 'https://github.com/D4LL457297/pipelinepass/issues';
 function showErrors(list, typed) {
   $('res').innerHTML = list.length ? list.map(m => m.e ? errCard(m.e).replace('</h3>', '</h3>' + hitLines(m.lines)) : errCard(m)).join('') :
-    '<div class="empty">' + (typed ? 'No match yet. Try the first error line only, or <a href="' + ISSUES + '">tell us about it</a> and we\'ll add it.' : 'Paste a log or an error on the left, or pick a common one.') + '</div>';
+    '<div class="empty">' + (typed ? 'No match yet. Try the first error line only, <a href="/errors/">browse the error library</a>, or <a href="' + ISSUES + '">tell us about it</a> and we\'ll add it.' : 'Paste a log or an error on the left, or pick a common one.') + '</div>';
 }
 function showScan(r) {
   if (r.matches.length) {
@@ -817,6 +819,7 @@ function showScan(r) {
       '<p style="margin:12px 0 0">The last one is usually the cause. <a href="' + ISSUES + '">Tell us about it</a> (leave out anything private) and we\'ll add the fix.</p></div>';
   } else showErrors([], r.lines > 0);
 }
+$('errcount').textContent = X.ERRORS.length;
 $('chips').innerHTML = X.ERRORS.slice(0, 10).map((e, i) => '<button type="button" data-i="' + i + '">' + esc(e.title.length > 48 ? e.title.slice(0, 46) + '…' : e.title) + '</button>').join('');
 $('chips').addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (b) { $('errin').value = ''; showErrors([X.ERRORS[+b.dataset.i]], true); } });
 let errT;
@@ -1641,7 +1644,7 @@ let factory = null;
   menu.addEventListener('click', e => { if (e.target.closest('a')) set(false); });
   document.addEventListener('click', e => { if (!top.contains(e.target)) set(false); });
   document.addEventListener('keydown', e => { if (e.key === 'Escape' && top.classList.contains('open')) { set(false); btn.focus(); } });
-  window.matchMedia('(min-width: 1024px)').addEventListener('change', e => { if (e.matches) set(false); });
+  window.matchMedia('(min-width: 1200px)').addEventListener('change', e => { if (e.matches) set(false); });
 })();
 window.claude?.hot?.snapshot?.(() => ({S, ui}));
 const start = d => { if (d && d.S) { S = Object.assign({}, D, d.S); ui = Object.assign(ui, d.ui || {}); } syncForm(); render(); };

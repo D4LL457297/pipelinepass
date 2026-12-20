@@ -1,7 +1,8 @@
 // Cloudflare Worker: serves the static site, plus
 //   GET /i      -> the one-paste installer for a stack
 //                  (curl -fsSL "https://pipelinepass.com/i?ci=github&lang=python" | bash)
-//   GET /stats  -> how many installers were fetched, per stack (totals only)
+//   GET /stats  -> how many installers were fetched, per stack (totals only). Owner only: asks for the
+//                  STATS_PASSWORD secret (any username); without that secret it answers 404.
 //
 // Install counting: each GET /i writes one data point to Workers Analytics Engine with the tool
 // choices only (CI, language, registry, deploy, environments, add-ons). No IP address, app name,
@@ -54,8 +55,22 @@ function page(inner) {
     'h1{font-size:24px}h2{font-size:16px;margin:28px 0 8px;color:#22c55e}table{width:100%;border-collapse:collapse;background:#121820;border:1px solid #263342}' +
     'th,td{padding:7px 10px;border-bottom:1px solid #263342;text-align:left}th{color:#8b98a8;font-weight:600}td:last-child,th:last-child{text-align:right}' +
     '.big{font-size:40px;font-weight:700;color:#22c55e}.note{color:#8b98a8}a{color:#22c55e}</style><main>' + inner + '</main>', {
-    headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'public, max-age=300' }
+    headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'private, no-store' }
   });
+}
+
+// Basic auth for /stats. Compared through SHA-256 digests so the time taken doesn't depend on how much matches.
+async function allowed(request, env) {
+  const m = /^Basic (.+)$/i.exec(request.headers.get('authorization') || '');
+  if (!m) return false;
+  let given = '';
+  try { given = atob(m[1]); } catch (e) { return false; }
+  const pass = given.slice(given.indexOf(':') + 1);
+  const enc = s => crypto.subtle.digest('SHA-256', new TextEncoder().encode(s));
+  const [a, b] = (await Promise.all([enc(pass), enc(env.STATS_PASSWORD)])).map(x => new Uint8Array(x));
+  let diff = 0;
+  for (let i = 0; i < a.length; i++) diff |= a[i] ^ b[i];
+  return diff === 0;
 }
 
 async function stats(env, q) {
@@ -118,7 +133,13 @@ export default {
         headers: { 'content-type': 'text/x-shellscript; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff' }
       });
     }
-    if (url.pathname === '/stats' && request.method === 'GET') return stats(env, url.searchParams);
+    if (url.pathname === '/stats' && request.method === 'GET') {
+      if (!env.STATS_PASSWORD) return new Response('Not found', { status: 404, headers: { 'cache-control': 'no-store' } });
+      if (!(await allowed(request, env))) return new Response('Password required', {
+        status: 401, headers: { 'www-authenticate': 'Basic realm="PipelinePass stats", charset="UTF-8"', 'cache-control': 'no-store' }
+      });
+      return stats(env, url.searchParams);
+    }
     if (url.pathname === '/verified' && request.method === 'GET') return verified(ctx);
     return env.ASSETS.fetch(request);
   }

@@ -57,6 +57,13 @@ On every push, `verify.yml` also lints the generated GitHub workflows (actionlin
 
 Cloudflare → Workers & Pages → this repo (Workers Builds). No build command. Cloudflare Workers Builds reads `wrangler.jsonc`: static files from the root, `worker/index.js` answers `/i`.
 
+Worker secrets (Workers & Pages → pipelinepass → Settings → Variables and Secrets, type **Secret**):
+
+| Secret | What it's for |
+| --- | --- |
+| `CF_STATS_TOKEN` | Cloudflare API token with Account Analytics: Read, so `/stats` can read the install counts |
+| `STATS_PASSWORD` | Password for `/stats` (the browser asks for it; any username). Without it, `/stats` answers 404 |
+
 ## Found a failure the generator doesn't handle?
 
 Open an issue with the stack you picked and the error. Every fix becomes another entry on the site's "failures you won't hit" list.
