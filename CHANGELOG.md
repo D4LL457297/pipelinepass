@@ -4,7 +4,7 @@ Versions follow `MAJOR.MINOR.PATCH`. While PipelinePass is in beta the major ver
 new features bump the middle number, fixes bump the last one. Every release is a git tag and a
 GitHub Release; the live site shows its version in the footer.
 
-## Unreleased
+## 0.6.0 (2026-12-20)
 
 - More deploy targets: AWS ECS (Fargate), Google Cloud Run, Fly.io, Render, and your own VM over SSH
   with Docker Compose, next to Kubernetes (Helm) and image only. Works with GitHub Actions, GitLab CI,
