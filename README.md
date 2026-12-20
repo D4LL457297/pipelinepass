@@ -1,6 +1,6 @@
 # PipelinePass (beta)
 
-Pipelines that pass on the first push. Pick a CI platform, language, registry and deploy target, and get the CI file, Dockerfile, deploy files, local docker compose environment and a preflight checklist of everything to set up before the first push.
+Your CI/CD pipeline, set up in minutes. Pick a CI platform, language, registry and deploy target, and get the CI file, Dockerfile, deploy files, local docker compose environment and a preflight checklist of everything to set up before the first push.
 
 Deploy targets: Kubernetes (Helm), AWS ECS (Fargate), Google Cloud Run, Fly.io, Render, your own VM over SSH (Docker Compose), or image only.
 
@@ -13,7 +13,7 @@ Everything runs in the browser. Nothing is uploaded.
 | `src/index.src.html` | Page source: edit this, then build |
 | `index.html` | The built site Cloudflare serves (static, no build step on Cloudflare) |
 | `tools/build.py` | Builds `index.html` from the source (and `build/claude-page.html`, a single-file copy) |
-| `gen.js` | The generator engine: pure functions, runs in the browser and in Node |
+| `gen.js` | The generator engine: pure functions, runs in the browser and in Node. `verification()` says how each stack is tested; keep it in step with `verify.yml` |
 | `tools/up.tpl.sh` | Template for `pipelinepass-up.sh`, the setup helper every stack gets (CI secrets, deploy account, pull secret, Traefik, cert-manager, metrics-server, ECS/Cloud Run/Fly/Render/VM setup, Jenkins job, first push). `#@if` lines pick the steps per stack; `build.py` copies it into `gen.js` |
 | `worker/index.js`, `lib/gen.mjs`, `wrangler.jsonc` | Cloudflare Worker behind the one-line install: `curl -fsSL "https://pipelinepass.com/i?ci=github&lang=python" \| bash`. `lib/gen.mjs` is built from `gen.js` |
 | `.assetsignore` | Source and tooling files that are not served |
@@ -26,6 +26,7 @@ Everything runs in the browser. Nothing is uploaded.
 | `tools/emit.js` | Writes generated files for the real-runner checks |
 | `tests/deploy-scripts.sh` | Runs the generated ECS, Cloud Run and Render deploy scripts against stand-in `aws`, `gcloud` and `curl` commands |
 | `tests/oidc-setup.sh` | Runs the setup helper for GitHub + ECS and GitHub + Cloud Run against stand-in `aws`, `gcloud` and `gh`: the OIDC trust accepts only the repository, no key is created, old keys are removed |
+| `tests/install-dry-run.sh` | Runs the one-line command's `--dry-run` for a few stacks against stand-in `gh`, `aws` and `gcloud`: the folder stays byte for byte the same and no change reaches GitHub or the cloud |
 | `tests/e2e-ssh.sh` | Deploys a generated stack to a stand-in VM over SSH (Docker Compose), rolls back a crashing image, and refuses a wrong host key |
 | `examples/` | Tiny sample apps (Node, Python, Go, Java) the checks build and run |
 | `.github/workflows/verify.yml` | Runs all of the above on every push |
@@ -56,7 +57,7 @@ node test-errors.js
 node test-install-url.mjs
 ```
 
-On every push, `verify.yml` also lints the generated GitHub workflows (actionlint) and Dockerfiles (hadolint), then for each language runs the generated test commands, builds the generated Dockerfile, checks the image runs as a numeric non-root user, checks the container answers on its port, runs the Trivy gate, and deploys the generated Helm chart (with Ingress and autoscaling) to a throwaway kind cluster and calls the app through its Service. It also runs `tests/deploy-scripts.sh`, `tests/oidc-setup.sh` and `tests/e2e-ssh.sh` for the non-Kubernetes targets.
+On every push, `verify.yml` also lints the generated GitHub workflows (actionlint) and Dockerfiles (hadolint), then for each language runs the generated test commands, builds the generated Dockerfile, checks the image runs as a numeric non-root user, checks the container answers on its port, runs the Trivy gate, and deploys the generated Helm chart (with Ingress and autoscaling) to a throwaway kind cluster and calls the app through its Service. It also runs `tests/deploy-scripts.sh`, `tests/oidc-setup.sh`, `tests/install-dry-run.sh` and `tests/e2e-ssh.sh` for the non-Kubernetes targets.
 
 ## Deploy
 

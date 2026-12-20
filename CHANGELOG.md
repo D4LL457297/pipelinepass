@@ -6,6 +6,18 @@ GitHub Release; the live site shows its version in the footer.
 
 ## Unreleased
 
+- Home page: "Generate my pipeline" and "Fix a CI/CD error" buttons right under the headline, and about a
+  third less text. "Before and after", "Why" and "How it works" are cut to four short points, and the list of
+  failures handled shows six with "Show all".
+- Dry run for the one-line command: `curl ... | bash -s -- --dry-run` writes nothing. It lists the files it
+  would add or replace (lines changed, and whether yours is backed up), then shows every command the setup
+  helper would run, with the trust and permission policies it would create. Pick *Dry run* next to the command.
+- The setup helper's own `--dry-run` no longer prints "✓ Created ..." for steps it only simulated, and ends
+  with a dry-run summary instead of "All set".
+- "How this stack is tested" replaces "Verified on real runners": for the stack you pick, it lists each check
+  and whether it runs for real, against stand-ins for a cloud API, or is only parsed and linted. The badge next
+  to the command says the same, and the stack count is the same everywhere.
+- The headline no longer promises a green first push.
 - GitHub Actions now logs in to AWS (ECS) and Google Cloud (Cloud Run) with OIDC instead of stored keys.
   Each job gets a short-lived token from GitHub that AWS or Google Cloud trades for credentials that expire
   within the hour. No key is saved in GitHub, and the token never goes through PipelinePass.

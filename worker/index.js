@@ -103,7 +103,7 @@ async function stats(env, q) {
   }
 }
 
-// GET /verified -> the latest completed run of verify.yml on main, for the "verified on real runners" badge.
+// GET /verified -> the latest completed run of verify.yml on main, for "How this stack is tested" on the home page.
 // Asked of GitHub at most every 10 minutes per Cloudflare location, so visitors' browsers never contact GitHub.
 const RUNS = 'https://api.github.com/repos/D4LL457297/pipelinepass/actions/workflows/verify.yml/runs?branch=main&status=completed&per_page=1';
 async function verified(ctx) {

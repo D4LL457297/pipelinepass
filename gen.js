@@ -1066,13 +1066,25 @@ trap 'rm -rf "$TMP"' EXIT
 
 if [ -t 1 ]; then B=$'\033[1m'; G=$'\033[32m'; Y=$'\033[33m'; R=$'\033[31m'; N=$'\033[0m'; else B=; G=; Y=; R=; N=; fi
 LEFT=()
-step() { printf '\n%s▸ %s%s\n' "$B" "$*" "$N"; }
-ok()   { printf '  %s✓%s %s\n' "$G" "$N" "$*"; }
-warn() { printf '  %s!%s %s\n' "$Y" "$N" "$*"; }
+step() { PP_SIM=0; printf '\n%s▸ %s%s\n' "$B" "$*" "$N"; }
+# In a dry run, what it would do goes to fd 3 (the terminal), which no >/dev/null in a step can hide,
+# and the "done" line after a simulated step is left out: nothing was done.
+exec 3>&1
+PP_SIM=0
+ok()   { if [ "$PP_SIM" = 1 ]; then PP_SIM=0; return 0; fi; printf '  %s✓%s %s\n' "$G" "$N" "$*"; }
+warn() { PP_SIM=0; printf '  %s!%s %s\n' "$Y" "$N" "$*"; }
 todo() { LEFT+=("$*"); warn "$*"; }
 die()  { printf '\n%s✗ %s%s\n' "$R" "$*" "$N" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || die "$1 is not installed. $2"; }
-run()  { if [ "$DRY" = 1 ]; then printf '  %s·%s would run: %s\n' "$Y" "$N" "$*"; else "$@"; fi; }
+run()  {
+  if [ "$DRY" = 0 ]; then "$@"; return; fi
+  printf '  %s·%s would run: %s\n' "$Y" "$N" "$*" >&3; PP_SIM=1
+  # Show the policy and settings files it would send, so they can be read before anything runs.
+  local a; for a in "$@"; do case "$a" in file://*) sed 's/^/        /' "$\{a#file://}" >&3; printf '\n' >&3 ;; esac; done
+}
+# would FORMAT [ARGS]: says what a dry run would do
+would() { local f="$1"; shift; # shellcheck disable=SC2059
+  printf "  %s·%s would $f" "$Y" "$N" "$@" >&3; }
 TTY=/dev/tty
 { : <"$TTY"; } 2>/dev/null || TTY=/dev/stdin
 # ask VAR "Question" "default": uses $VAR if already set, otherwise asks.
@@ -1106,7 +1118,7 @@ printf '%sPipelinePass setup for @APP@%s\n%s\n' "$B" "$N" "@LABEL@"
 
 # ------------------------------------------------------------------ 1. project
 step "Checking your project"
-[ -f "@CIFILE@" ] || die "@CIFILE@ is missing. Run this from your repository root after adding the PipelinePass files."
+[ -f "$\{PP_FILES_DIR:-.}/@CIFILE@" ] || die "@CIFILE@ is missing. Run this from your repository root after adding the PipelinePass files."
 #@if node
 [ -f package.json ] || die "No package.json here. Run this from your Node.js project's root folder."
 if [ -f package-lock.json ]; then ok "package-lock.json is there"
@@ -1121,7 +1133,7 @@ grep -q '"start"' package.json 2>/dev/null || [ -f server.js ] || warn "The cont
 #@if gunicorn
 if grep -qi '^gunicorn' requirements.txt; then ok "gunicorn is in requirements.txt"
 else
-  if [ "$DRY" = 1 ]; then printf '  · would add gunicorn to requirements.txt\n'; else printf '\ngunicorn\n' >> requirements.txt; fi
+  if [ "$DRY" = 1 ]; then would 'add gunicorn to requirements.txt\n'; else printf '\ngunicorn\n' >> requirements.txt; fi
   ok "Added gunicorn to requirements.txt (it starts your app in the container)"
 fi
 #@end
@@ -1283,7 +1295,7 @@ fi
 
 #@if gitlab&builtin
 step "Pull access to GitLab's registry for the cluster"
-if [ "$DRY" = 1 ]; then printf '  · would create a read-only deploy token\n'; PULL_USER=x; PULL_PASS=x; PULL_SERVER=registry.gitlab.com
+if [ "$DRY" = 1 ]; then would 'create a read-only deploy token\n'; PULL_USER=x; PULL_PASS=x; PULL_SERVER=registry.gitlab.com
 else
   PULL_SERVER="$(printf '%s' "$GL_PROJECT" | sed -n 's/.*"container_registry_image_prefix":"\([^/"]*\).*/\1/p')"
   [ -n "$PULL_SERVER" ] || PULL_SERVER=registry.gitlab.com
@@ -1308,7 +1320,7 @@ PULL_PASS="$\{PP_GHCR_TOKEN:-}"
 #@end
 if [ -n "$\{PULL_PASS:-}" ]; then
   for ns in @NSS@; do
-    if [ "$DRY" = 1 ]; then printf '  · would create pull secret regcred in %s\n' "$ns"; continue; fi
+    if [ "$DRY" = 1 ]; then would 'create pull secret regcred in %s\n' "$ns"; continue; fi
     # Built from a file so the token never shows up in the process list.
     AUTH="$(printf '%s:%s' "$PULL_USER" "$PULL_PASS" | base64 | tr -d '\n')"
     printf '{"auths":{"%s":{"username":"%s","password":"%s","auth":"%s"}}}' "$(jesc "$PULL_SERVER")" "$(jesc "$PULL_USER")" "$(jesc "$PULL_PASS")" "$AUTH" > "$TMP/dockerconfig.json"
@@ -1399,7 +1411,7 @@ ok "Task execution role $ROLE (pulls the image, writes logs)"
 run aws ecs create-cluster --cluster-name @APP@ >/dev/null
 ok "ECS cluster @APP@"
 URLS=()
-if [ "$DRY" = 1 ]; then printf '  · would create security groups, a load balancer and an ECS service for: @NAMES@\n'
+if [ "$DRY" = 1 ]; then would 'create security groups, a load balancer and an ECS service for: @NAMES@\n'
 else
   VPC="$(aws ec2 describe-vpcs --filters Name=is-default,Values=true --query 'Vpcs[0].VpcId' --output text)"
   { [ -n "$VPC" ] && [ "$VPC" != None ]; } || die "$AWS_REGION has no default VPC. Create one (aws ec2 create-default-vpc) or pick another region."
@@ -1580,7 +1592,7 @@ for app in @NAMES@; do
     ok "Created the Fly app $app"
   fi
 done
-ask PP_FLY_REGION "Region for new machines (iad, ord, fra, lhr, syd, ...)" "$(sed -n 's/^primary_region = "\([a-z]*\)".*/\1/p' fly.toml)"
+ask PP_FLY_REGION "Region for new machines (iad, ord, fra, lhr, syd, ...)" "$(sed -n 's/^primary_region = "\([a-z]*\)".*/\1/p' "$\{PP_FILES_DIR:-.}/fly.toml")"
 if [ "$DRY" = 0 ]; then sed "s/^primary_region = \"[a-z]*\"/primary_region = \"$PP_FLY_REGION\"/" fly.toml > "$TMP/fly.toml" && cat "$TMP/fly.toml" > fly.toml; fi
 ok "fly.toml starts machines in $PP_FLY_REGION"
 if [ "$DRY" = 1 ]; then PV_FLY_API_TOKEN=x
@@ -1609,7 +1621,7 @@ secret PP_RENDER_API_KEY "Render API key"
 printf 'header = "Authorization: Bearer %s"\n' "$PP_RENDER_API_KEY" > "$TMP/render"
 for p in @ENVS@; do
   app="$\{p%%:*}"; var="$\{p#*:}RENDER_SERVICE_ID"
-  if [ "$DRY" = 1 ]; then printf -v "PV_$var" '%s' srv-dry; printf '  · would look up the Render service %s\n' "$app"; continue; fi
+  if [ "$DRY" = 1 ]; then printf -v "PV_$var" '%s' srv-dry; would 'look up the Render service %s\n' "$app"; continue; fi
   code="$(curl -sS -K "$TMP/render" -H 'Accept: application/json' -o "$TMP/resp" -w '%{http_code}' "https://api.render.com/v1/services?name=$app&limit=20")"
   case "$code" in 2*) ;; 401|403) die "Render rejected the API key (HTTP $code)." ;; *) die "Render answered HTTP $code." ;; esac
   id="$(grep -o '"id": *"srv-[^"]*"' "$TMP/resp" | head -n 1 | sed 's/.*"\(srv-[^"]*\)"$/\1/' || true)"
@@ -1637,7 +1649,7 @@ ssh-keygen -q -t ed25519 -N "" -C "pipelinepass-@APP@" -f "$KEY"
 : > "$TMP/known_hosts"
 for p in @ENVS@; do
   v="PV_$\{p#*:}SSH_TARGET"; t="$\{!v}"
-  if [ "$DRY" = 1 ]; then printf '  · would add a deploy key to %s and check Docker there\n' "$t"; continue; fi
+  if [ "$DRY" = 1 ]; then would 'add a deploy key to %s and check Docker there\n' "$t"; continue; fi
   # Your own SSH login (and your known_hosts) is used once, to install the deploy key. Older PipelinePass keys for @APP@ are replaced.
   ssh -o ConnectTimeout=15 "$t" 'umask 077; mkdir -p ~/.ssh; touch ~/.ssh/authorized_keys; { grep -v " pipelinepass-@APP@$" ~/.ssh/authorized_keys || true; cat; } > ~/.ssh/authorized_keys.pp && mv ~/.ssh/authorized_keys.pp ~/.ssh/authorized_keys' < "$KEY.pub" \
     || die "Couldn't sign in to $t with your own SSH login. Check that ssh $t works."
@@ -1665,7 +1677,7 @@ step "Connecting @CINAME@"
 ok "Repository $REPO"
 DEF="$(gh repo view --json defaultBranchRef -q .defaultBranchRef.name 2>/dev/null || true)"
 if [ -n "$DEF" ] && [ "$DEF" != "@BRANCH@" ]; then todo "Your default branch is $DEF but the pipeline deploys from @BRANCH@. Rename it, or change the branch on pipelinepass.com."; else ok "Deploys run on pushes to @BRANCH@"; fi
-ghsecret() { if [ "$DRY" = 1 ]; then printf '  · would set secret %s\n' "$1"; else printf '%s' "$2" | gh secret set "$1" >/dev/null; fi; ok "Secret $1 saved"; }
+ghsecret() { if [ "$DRY" = 1 ]; then would 'set secret %s\n' "$1"; PP_SIM=1; else printf '%s' "$2" | gh secret set "$1" >/dev/null; fi; ok "Secret $1 saved"; }
 ghvar() { run gh variable set "$1" --body "$2" >/dev/null; ok "Variable $1 = $2"; }
 #@if generic
 ghvar REGISTRY "$PP_REGISTRY"
@@ -1690,7 +1702,7 @@ done
 REVIEW=""
 #@end
 #@if staging
-if [ "$DRY" = 1 ]; then printf '  · would require your approval on the production environment\n'
+if [ "$DRY" = 1 ]; then would 'require your approval on the production environment\n'
 else
   UID_="$(gh api user -q .id)"
   if printf '{"reviewers":[{"type":"User","id":%s}]}' "$UID_" | gh api -X PUT "repos/$REPO/environments/production" --input - >/dev/null 2>&1; then
@@ -1704,7 +1716,7 @@ fi
 #@if oidc
 # The cloud trusts the deploy jobs by environment name, so only @BRANCH@ may deploy to those environments.
 for e in @GHENVS@; do
-  if [ "$DRY" = 1 ]; then printf '  · would let only @BRANCH@ deploy to the %s environment\n' "$e"; continue; fi
+  if [ "$DRY" = 1 ]; then would 'let only @BRANCH@ deploy to the %s environment\n' "$e"; continue; fi
   R=""; [ "$e" = production ] && R="$REVIEW"
   if printf '{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}%s}' "$R" | gh api -X PUT "repos/$REPO/environments/$e" --input - >/dev/null 2>&1 \
     && { gh api "repos/$REPO/environments/$e/deployment-branch-policies" -q '.branch_policies[].name' 2>/dev/null | grep -x '@BRANCH@' >/dev/null \
@@ -1719,7 +1731,7 @@ case "$GL_PROJECT" in *'"web_url":"https://gitlab.com/'*) ok "GitLab.com runners
   *) todo "Self-hosted GitLab: the runner must allow Docker-in-Docker (privileged = true under [runners.docker] in config.toml)." ;; esac
 glvar() {  # glvar KEY VALUE [flags]: replaces the variable, value goes through stdin
   local k="$1" v="$2"; shift 2
-  if [ "$DRY" = 1 ]; then printf '  · would set CI/CD variable %s\n' "$k"; return; fi
+  if [ "$DRY" = 1 ]; then would 'set CI/CD variable %s\n' "$k"; return; fi
   glab variable delete "$k" >/dev/null 2>&1 || true
   printf '%s' "$v" > "$TMP/val"
   glab variable set "$k" "$@" < "$TMP/val" >/dev/null 2>&1 || {
@@ -1764,7 +1776,7 @@ printf 'user = "%s:%s"\n' "$PP_BB_USER" "$PP_BB_TOKEN" > "$TMP/curlrc"
 BBR="https://api.bitbucket.org/2.0/repositories/$PP_BB_REPO"
 bb() { curl -sS -K "$TMP/curlrc" -H 'Content-Type: application/json' -o "$TMP/resp" -w '%{http_code}' "$@"; }
 bbvar() {  # bbvar KEY VALUE secured(true|false)
-  if [ "$DRY" = 1 ]; then printf '  · would set repository variable %s\n' "$1"; return; fi
+  if [ "$DRY" = 1 ]; then would 'set repository variable %s\n' "$1"; return; fi
   printf '{"key":"%s","value":"%s","secured":%s}' "$1" "$(jesc "$2")" "$3" > "$TMP/body"
   local code; code="$(bb -X POST "$BBR/pipelines_config/variables/" -d @"$TMP/body")"
   if [ "$code" = 409 ] || grep -q 'already exists' "$TMP/resp" 2>/dev/null; then
@@ -1774,7 +1786,7 @@ bbvar() {  # bbvar KEY VALUE secured(true|false)
   fi
   case "$code" in 2*) ok "Repository variable $1 saved" ;; *) die "Bitbucket refused to save $1 (HTTP $code). Check the token's scopes." ;; esac
 }
-if [ "$DRY" = 1 ]; then printf '  · would enable Pipelines\n'
+if [ "$DRY" = 1 ]; then would 'enable Pipelines\n'
 else
   code="$(bb -X PUT "$BBR/pipelines_config" -d '{"enabled":true}')"
   case "$code" in 2*) ok "Pipelines are enabled" ;; 401|403) die "Bitbucket rejected the token (HTTP $code)." ;; *) die "Couldn't enable Pipelines (HTTP $code)." ;; esac
@@ -1811,7 +1823,7 @@ jcli who-am-i >/dev/null 2>&1 || die "Jenkins didn't accept that username and to
 ok "Connected to $PP_JENKINS_URL"
 xesc() { local s="$1"; s="$\{s//&/&amp;}"; s="$\{s//</&lt;}"; s="$\{s//>/&gt;}"; s="$\{s//\"/&quot;}"; printf '%s' "$s"; }
 jcred() {  # jcred ID FILE: creates or updates a global credential
-  if [ "$DRY" = 1 ]; then printf '  · would save credential %s\n' "$1"; return; fi
+  if [ "$DRY" = 1 ]; then would 'save credential %s\n' "$1"; return; fi
   jcli create-credentials-by-xml system::system::jenkins _ < "$2" >/dev/null 2>&1 \
     || jcli update-credentials-by-xml system::system::jenkins _ "$1" < "$2" >/dev/null 2>&1 \
     || die "Couldn't save the credential $1. Your Jenkins user needs Credentials/Create rights."
@@ -1866,7 +1878,7 @@ EOF
 jcred @JCRED@ "$TMP/str.xml"
 #@end
 jset() {  # jset KEY VALUE: sets KEY = '...' in the Jenkinsfile's environment block
-  if [ "$DRY" = 1 ]; then printf '  · would set %s in Jenkinsfile\n' "$1"; return; fi
+  if [ "$DRY" = 1 ]; then would 'set %s in Jenkinsfile\n' "$1"; return; fi
   sed "s#^\(    $1 *= \)'[^']*'#\1'$2'#" Jenkinsfile > "$TMP/Jenkinsfile" && cat "$TMP/Jenkinsfile" > Jenkinsfile
 }
 jset REGISTRY "$PP_REGISTRY"
@@ -1902,7 +1914,7 @@ cat > "$TMP/job.xml" <<EOF
   </factory>
 </org.jenkinsci.plugins.workflow.multibranch.WorkflowMultiBranchProject>
 EOF
-if [ "$DRY" = 1 ]; then printf '  · would create the Multibranch Pipeline job @APP@\n'
+if [ "$DRY" = 1 ]; then would 'create the Multibranch Pipeline job @APP@\n'
 elif jcli get-job "@APP@" >/dev/null 2>&1; then jcli update-job "@APP@" < "$TMP/job.xml" >/dev/null && ok "Updated the Multibranch Pipeline job @APP@"
 else jcli create-job "@APP@" < "$TMP/job.xml" >/dev/null && ok "Created the Multibranch Pipeline job @APP@"; fi
 todo "Check that the Jenkins agent has Docker@JKHELM@ (docker version@JKHELMCMD@ in a test job)."
@@ -1911,7 +1923,7 @@ todo "Check that the Jenkins agent has Docker@JKHELM@ (docker version@JKHELMCMD@
 # ------------------------------------------------------------------ 5. ship it
 step "First push"
 FILES=(@FILES@)
-if [ "$DRY" = 1 ]; then printf '  · would offer to commit and push the PipelinePass files\n'
+if [ "$DRY" = 1 ]; then would 'offer to commit and push the PipelinePass files\n'
 elif ! git rev-parse --git-dir >/dev/null 2>&1; then todo "This folder isn't a git repository yet. Commit the files and push to @BRANCH@."
 elif [ -z "$(git status --porcelain -- "$\{FILES[@]}" requirements.txt package-lock.json Jenkinsfile 2>/dev/null)" ]; then ok "Files are already committed"
 elif confirm "Commit the PipelinePass files and push now? This starts your first pipeline."; then
@@ -1927,7 +1939,9 @@ else todo "Commit the files and push to @BRANCH@ when you're ready."; fi
 for u in $\{URLS[@]+"$\{URLS[@]}"}; do ok "After the first deploy: $u"; done
 #@end
 printf '\n'
-if [ "$\{#LEFT[@]}" -eq 0 ]; then
+if [ "$DRY" = 1 ]; then
+  printf '%sDry run: the lines with · are what it would do. Nothing was changed.%s\n' "$B" "$N"
+elif [ "$\{#LEFT[@]}" -eq 0 ]; then
   printf '%s%s✓ All set.%s Every push to @BRANCH@ now tests, builds@SHIPS@.\n' "$B" "$G" "$N"
 else
   printf '%sAlmost there. Left for you:%s\n' "$B" "$N"
@@ -1967,31 +1981,63 @@ fi
   const PLATNAME = { helm: 'your cluster', ecs: 'your AWS account', cloudrun: 'your Google Cloud project', fly: 'Fly.io', render: 'Render', ssh: 'your VM' };
   // One paste: writes every file, then offers to run the setup helper.
   function install(g) {
-    const names = Object.keys(g.files);
-    const lines = ['#!/usr/bin/env bash', '# PipelinePass setup for ' + g.config.app + ' - run from your repository root', 'set -euo pipefail', '',
-      '# Files this would replace are saved first, unless git can already restore them (tracked and unchanged).',
-      'PP_BAK=".pipelinepass-backup/$(date +%Y%m%d-%H%M%S)"',
-      'for f in ' + names.map(n => "'" + n + "'").join(' ') + '; do',
-      '  [ -e "$f" ] || continue',
-      '  if command -v git >/dev/null 2>&1 && git ls-files --error-unmatch -- "$f" >/dev/null 2>&1 && git diff --quiet HEAD -- "$f" 2>/dev/null; then continue; fi',
-      '  mkdir -p "$PP_BAK/$(dirname "$f")" && cp -p "$f" "$PP_BAK/$f"',
-      'done',
-      '[ -d "$PP_BAK" ] && echo "PipelinePass: your existing versions of files it replaces are saved in $PP_BAK"',
+    const names = Object.keys(g.files), plat = PLATNAME[g.config.deploy] ? ' and ' + PLATNAME[g.config.deploy] : '';
+    const lines = ['#!/usr/bin/env bash', '# PipelinePass setup for ' + g.config.app + ' - run from your repository root',
+      '#   ... | bash                    writes the files below, then asks before it runs the setup helper',
+      '#   ... | bash -s -- --dry-run    changes nothing: shows which files it would add or replace, then the',
+      '#                                 setup helper\'s own dry run of everything it would set up',
+      'set -euo pipefail',
+      'PP_DRY=0; [ "${1:-}" = "--dry-run" ] && PP_DRY=1',
+      'PP_FILES=(' + names.map(n => "'" + n + "'").join(' ') + ')',
+      'if [ "$PP_DRY" = 1 ]; then',
+      '  # The files go to a temporary folder, deleted at the end. Nothing here is written.',
+      '  OUT="$(mktemp -d)"; trap \'rm -rf "$OUT"\' EXIT',
+      '  echo "PipelinePass dry run: nothing in this folder will change."',
+      'else',
+      '  OUT=.',
+      '  # Files this would replace are saved first, unless git can already restore them (tracked and unchanged).',
+      '  PP_BAK=".pipelinepass-backup/$(date +%Y%m%d-%H%M%S)"',
+      '  for f in "${PP_FILES[@]}"; do',
+      '    [ -e "$f" ] || continue',
+      '    if command -v git >/dev/null 2>&1 && git ls-files --error-unmatch -- "$f" >/dev/null 2>&1 && git diff --quiet HEAD -- "$f" 2>/dev/null; then continue; fi',
+      '    mkdir -p "$PP_BAK/$(dirname "$f")" && cp -p "$f" "$PP_BAK/$f"',
+      '  done',
+      '  [ -d "$PP_BAK" ] && echo "PipelinePass: your existing versions of files it replaces are saved in $PP_BAK"',
+      'fi',
       ''];
     Object.entries(g.files).forEach(([p, body]) => {
-      if (p.includes('/')) lines.push("mkdir -p '" + p.slice(0, p.lastIndexOf('/')) + "'");
-      lines.push("cat > '" + p + "' <<'KG_EOF'", body.replace(/\n$/, ''), 'KG_EOF', '');
+      if (p.includes('/')) lines.push("mkdir -p \"$OUT/" + p.slice(0, p.lastIndexOf('/')) + '"');
+      lines.push("cat > \"$OUT/" + p + "\" <<'KG_EOF'", body.replace(/\n$/, ''), 'KG_EOF', '');
     });
-    lines.push('chmod +x pipelinepass-up.sh',
-      'echo "PipelinePass: ' + Object.keys(g.files).length + ' files written."',
+    lines.push('chmod +x "$OUT/pipelinepass-up.sh"',
+      'if [ "$PP_DRY" = 1 ]; then',
+      '  echo "Files it would write (' + names.length + '):"',
+      '  for f in "${PP_FILES[@]}"; do',
+      '    if [ ! -e "$f" ]; then echo "  + $f (new)"',
+      '    elif cmp -s "$f" "$OUT/$f"; then echo "  = $f (unchanged)"',
+      '    else',
+      '      a="$(diff "$f" "$OUT/$f" | grep -c \'^>\' || true)"; d="$(diff "$f" "$OUT/$f" | grep -c \'^<\' || true)"',
+      '      if command -v git >/dev/null 2>&1 && git ls-files --error-unmatch -- "$f" >/dev/null 2>&1 && git diff --quiet HEAD -- "$f" 2>/dev/null; then w="git can restore yours"; else w="yours is saved to .pipelinepass-backup/ first"; fi',
+      '      echo "  ~ $f (replaced: +$a -$d lines; $w)"',
+      '    fi',
+      '  done',
+      '  echo',
+      '  echo "What the setup helper would do in ' + CIS[g.config.ci].label + plat.replace(/^ and /, ' and ') + ' (dry run, it changes nothing):"',
+      '  if { : </dev/tty; } 2>/dev/null; then PP_FILES_DIR="$OUT" bash "$OUT/pipelinepass-up.sh" --dry-run </dev/tty; else PP_FILES_DIR="$OUT" bash "$OUT/pipelinepass-up.sh" --dry-run </dev/null; fi',
+      '  echo',
+      '  echo "To do it for real, run the same command without -s -- --dry-run."',
+      '  exit 0',
+      'fi',
+      'echo "PipelinePass: ' + names.length + ' files written."',
       'if [ -z "${PP_NO_RUN:-}" ] && { : </dev/tty; } 2>/dev/null; then',
       "  printf 'Run the setup helper now? It connects your CI' >&2",
-      "  printf '%s and tells you what is left. [Y/n] ' '" + (PLATNAME[g.config.deploy] ? ' and ' + PLATNAME[g.config.deploy] : '') + "' >&2",
+      "  printf '%s and tells you what is left. [Y/n] ' '" + plat + "' >&2",
       '  read -r a </dev/tty || a=n',
-      '  case "$a" in [nN]*) echo "Later: ./pipelinepass-up.sh" ;; *) exec bash ./pipelinepass-up.sh </dev/tty ;; esac',
-      'else', '  echo "Next: ./pipelinepass-up.sh"', 'fi');
+      '  case "$a" in [nN]*) echo "Later: ./pipelinepass-up.sh (or ./pipelinepass-up.sh --dry-run to see what it would change)" ;; *) exec bash ./pipelinepass-up.sh </dev/tty ;; esac',
+      'else', '  echo "Next: ./pipelinepass-up.sh (or ./pipelinepass-up.sh --dry-run to see what it would change)"', 'fi');
     return lines.join('\n') + '\n';
   }
+
 
   function generate(cfg) {
     const c = normalize(cfg);
@@ -2029,7 +2075,44 @@ fi
     return out;
   }
 
-  const api = { generate, install, normalize, combos, LANGS, CIS, DEPLOYS, REGS, VERSIONS: V, TRIVY_FLAGS };
+  // What the project's own checks (.github/workflows/verify.yml) actually exercise for this stack, and how.
+  // real: runs for real on every change. standin: runs on every change, against stand-ins for a cloud API.
+  // checked: parsed, linted or syntax-checked only, not run. Keep this in step with verify.yml and tests/.
+  function verification(cfg) {
+    const c = normalize(cfg), L = LANGS[c.lang].label.replace(/ \(.*\)/, ''), v = [];
+    const add = (level, title, detail) => v.push({ level, title, detail });
+    add('real', L + ' build, image and scan', 'A sample ' + L + ' app runs the generated test commands in the generated CI image, builds with the generated Dockerfile, is checked to run as a non-root user and answer on its port, and passes the same Trivy gate.');
+    const ci = {
+      github: ['checked', 'GitHub Actions workflow', 'Linted with actionlint. Its steps run above; the workflow file itself isn\'t run on GitHub on every change.'],
+      gitlab: ['checked', 'GitLab CI file', 'YAML parsed and every shell line syntax-checked.' + (c.lang === 'java' ? '' : ' A ' + L.replace(/ [0-9.]+$/, '') + ' pipeline (test, Docker-in-Docker build and push, Trivy) was also run on GitLab.com by hand, not on every change.')],
+      jenkins: ['checked', 'Jenkinsfile', 'Every shell step syntax-checked. It isn\'t run on a real Jenkins.'],
+      bitbucket: ['checked', 'Bitbucket Pipelines file', 'YAML parsed and every shell line syntax-checked. It isn\'t run on Bitbucket.']
+    }[c.ci];
+    add(...ci);
+    if (c.deploy === 'helm') {
+      add('real', 'Helm deploy to Kubernetes', 'The generated chart' + (c.ingress || c.hpa ? ', with Ingress and autoscaling on,' : '') + ' is deployed to a throwaway cluster (kind) and the app answers through its Service.');
+      add(c.ci === 'github' ? 'real' : 'checked', 'Setup helper', c.ci === 'github'
+        ? 'pipelinepass-up.sh runs against a real cluster (with a stand-in for GitHub): namespaces, deploy account, pull secrets, Traefik, cert-manager and metrics-server, then staging and production deploy with only the kubeconfig it uploaded.'
+        : 'Its cluster steps run against a real cluster for GitHub stacks; the ' + CIS[c.ci].label + ' steps are syntax-checked only.');
+    }
+    const AP = { ecs: 'AWS', cloudrun: 'Google Cloud', render: 'Render' }[c.deploy];
+    if (AP) {
+      add('standin', DEPLOYS[c.deploy].head + ' deploy script', 'Run against a stand-in for the ' + AP + ' API: the right calls, ' + (c.deploy === 'render' ? 'the key kept off the command line' : 'the image and settings filled in') + ', and a failed or rolled-back deploy fails the pipeline. Not deployed to a real ' + AP + ' account on every change.');
+      if (oidc(c)) add('standin', 'Keyless login (OIDC)', 'The setup helper runs against stand-ins for ' + (c.deploy === 'ecs' ? 'aws' : 'gcloud') + ' and gh: the trust it creates accepts only your repository, branch and environments, and no key is created.');
+      else add('checked', 'Setup helper', 'Syntax-checked and linted. Its ' + AP + ' steps aren\'t run against ' + AP + '.');
+    }
+    if (c.deploy === 'fly') {
+      add('checked', 'Fly.io deploy', 'fly.toml and deploy/fly.sh are checked; flyctl is pinned and its download checksum-verified. The deploy itself isn\'t run against Fly.io on every change.');
+      if (c.ci === 'gitlab') add('standin', 'Masked Fly.io token on GitLab', 'The token is encoded so GitLab can mask it, and decoded back exactly by fly.sh and the scan job, in the same BusyBox tools GitLab\'s images use.');
+    }
+    if (c.deploy === 'ssh') add('real', 'Deploy over SSH', 'Deployed over real SSH with Docker Compose to a container standing in for the VM: the app answers, a version that crashes is rolled back and fails the pipeline, and an unknown host key is refused.');
+    if (c.ci === 'github' && ['none', 'ecs', 'cloudrun'].includes(c.deploy)) add('standin', 'Dry run changes nothing', 'The one-line command\'s dry run runs on every change against stand-ins for gh' + (c.deploy === 'none' ? '' : ' and ' + (c.deploy === 'ecs' ? 'aws' : 'gcloud')) + ': your folder is byte for byte the same afterwards, and no command that changes anything is sent.');
+    else add('checked', 'Dry run', 'The dry run is tested on every change for GitHub stacks (image only, ECS and Cloud Run). This stack uses the same code, but its dry run isn\'t run in CI.');
+    add('checked', 'All ' + combos().length.toLocaleString('en-US') + ' stacks', 'Every combination the generator can produce is parsed, syntax-checked and (for Helm) rendered on every change.');
+    return v;
+  }
+
+  const api = { generate, install, normalize, combos, verification, LANGS, CIS, DEPLOYS, REGS, VERSIONS: V, TRIVY_FLAGS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PipelinePass = api;
 })(this);

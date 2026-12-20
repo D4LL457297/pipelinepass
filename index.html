@@ -8,7 +8,7 @@
 <link rel="canonical" href="https://pipelinepass.com/">
 <meta property="og:type" content="website">
 <meta property="og:url" content="https://pipelinepass.com/">
-<meta property="og:title" content="PipelinePass: pipelines that pass on the first push">
+<meta property="og:title" content="PipelinePass: your CI/CD pipeline, set up in minutes">
 <meta property="og:description" content="Generate GitLab CI, GitHub Actions, Jenkins or Bitbucket pipelines with a Dockerfile, Helm chart and a preflight checklist. The classic first-run failures are already handled. Free, runs in your browser.">
 <meta property="og:image" content="https://pipelinepass.com/og.png?v=2">
 <meta property="og:image:width" content="1200">
@@ -19,7 +19,7 @@
 <link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml">
 <link rel="icon" href="/favicon-32.png?v=2" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2">
-<meta name="description" content="Generate CI pipelines, Dockerfiles, Helm charts and local environments that pass on the first push, with a preflight checklist of everything to set up first. Runs entirely in your browser.">
+<meta name="description" content="Generate CI pipelines, Dockerfiles and deploy setup for Kubernetes, AWS ECS, Cloud Run, Fly.io, Render or a VM, with the classic first-run failures already handled and a dry run that shows every change first. Runs in your browser.">
 <link rel="stylesheet" href="/assets/fonts/fonts.css">
 <style>
 :root{color-scheme:light dark;--bg:light-dark(#ffffff,#16191c);--panel:light-dark(#d5dbe0,#22282d);--line:light-dark(#b9c1c8,#343b41);--ink:light-dark(#0b0d0e,#eef1f3);--mute:light-dark(#4a5258,#a3acb3);--red:#e8251a;--code:#0f1214;--codeink:#e3e7ea;--card:light-dark(#ffffff,#1b1f23)}
@@ -201,18 +201,25 @@ footer a{color:var(--ink)}
 @media(prefers-reduced-motion:reduce){.bs-live::before,.bd-led{animation:none!important}}
 .hero h1{font-size:clamp(34px,5vw,52px);max-width:16ch}
 .hero p{margin:14px 0 0;color:var(--mute);font-size:17px;max-width:60ch}
+.cta{display:flex;flex-wrap:wrap;gap:12px;margin-top:22px}
+.cta a{display:inline-flex;align-items:center;gap:10px;min-height:52px;padding:0 22px;border-radius:10px;font:700 17px "Inter Tight",sans-serif;text-decoration:none}
+.cta1{background:var(--acc,var(--red));color:#04110a;box-shadow:0 0 0 1px color-mix(in srgb,var(--acc,var(--red)) 60%,transparent),0 8px 24px -10px var(--acc,var(--red))}
+.cta1 span{font:700 12px Inter,sans-serif;padding:3px 8px;border-radius:20px;background:rgba(4,17,10,.16);text-transform:uppercase;letter-spacing:.04em}
+.cta2{border:2px solid var(--line);color:var(--ink);background:var(--card)}
+.cta a:hover{filter:brightness(1.08)}.cta2:hover{border-color:var(--ink)}
+@media(max-width:520px){.cta a{flex:1 1 100%;justify-content:center}}
 @media(max-width:760px){.hero{padding:24px 0 354px}}
 </style>
 <header class="top"><div class="wrap">
   <a class="logo" href="#generator"><svg width="32" height="34" viewBox="0 0 32 34" aria-hidden="true"><defs><linearGradient id="pp-l" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b3170e"/><stop offset="1" stop-color="#7a0e08"/></linearGradient><linearGradient id="pp-r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5f4f"/><stop offset="1" stop-color="#e8251a"/></linearGradient><linearGradient id="pp-t" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#ff7d70"/><stop offset="1" stop-color="#ffb0a7"/></linearGradient><radialGradient id="pp-s"><stop offset="0" stop-color="#000" stop-opacity=".35"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs><ellipse cx="16" cy="31" rx="13" ry="2.6" fill="url(#pp-s)"/><polygon points="16,2 29,9 16,16 3,9" fill="url(#pp-t)"/><polygon points="3,9 16,16 16,30 3,23" fill="url(#pp-l)"/><polygon points="16,16 29,9 29,23 16,30" fill="url(#pp-r)"/><path d="M16,16 16,30" stroke="#5c0a06" stroke-opacity=".35" stroke-width=".8"/><g transform="matrix(1.3,0.7,0,1,3,9)"><path d="M2.6 11.2 V2.8 H5.2 a2.4 2.4 0 0 1 0 4.8 H2.6" fill="none" stroke="#fff" stroke-width="1.9" stroke-linejoin="round"/></g><path d="M18.4,20.4 21.3,23.5 26.6,15" fill="none" stroke="#0b0d0e" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Pipeline<b>Pass</b></span><span class="beta">Beta</span></a>
   <button type="button" class="burger" id="burger" aria-label="Menu" aria-expanded="false" aria-controls="menu"><span></span></button>
-  <nav id="menu"><a href="#easy" class="easy-only">Start</a><a href="#generator" class="pro-only">Customize</a><a href="#why">Why PipelinePass</a><a href="#fix">Fix an error</a><a href="/errors/">Error library</a><a href="#handled">What's handled</a><a href="#how">How it works</a><a href="#roadmap">Roadmap</a></nav>
+  <nav id="menu"><a href="#easy" class="easy-only">Start</a><a href="#generator" class="pro-only">Customize</a><a href="#fix">Fix an error</a><a href="/errors/">Error library</a><a href="#handled">What's handled</a><a href="#tested">How it's tested</a><a href="/security">Security</a><a href="#roadmap">Roadmap</a></nav>
 </div></header>
 <section class="hero"><div class="wrap">
   <div>
-    <h1>Pipelines that pass on the first push.</h1>
-    <p class="easy-only">Tap the tools you use. Get the pipeline, Dockerfile and Kubernetes setup, plus one command that connects your CI and cluster for you.</p>
-    <p class="pro-only">Pick your stack and get the CI file, Dockerfile, Helm chart and local environment, with the classic failures already handled and a preflight list of exactly what to set before you push.</p>
+    <h1>Your CI/CD pipeline, set up in minutes.</h1>
+    <p>Pick your CI, language and where it runs. Get the pipeline, Dockerfile and deploy setup with the classic first-run failures already handled, and one command that connects it all.</p>
+    <div class="cta"><a class="cta1" href="#start" id="cta-gen">Generate my pipeline <span>Free</span></a><a class="cta2" href="#fix">Fix a CI/CD error</a></div>
     <p class="priv"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><rect x="3" y="8" width="12" height="8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5.5 8V5.5a3.5 3.5 0 017 0V8" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>Your code never leaves your computer.</p>
   </div>
   <div class="bigscr" aria-hidden="true">
@@ -305,8 +312,15 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 .one{display:flex;align-items:stretch;background:var(--code);color:var(--codeink);border-radius:8px;overflow:hidden;margin-top:6px}
 .one code{flex:1;padding:10px 12px;font:12.5px/1.45 "JetBrains Mono",monospace;overflow-wrap:anywhere;user-select:all}
 .one button{flex:none;border:0;background:var(--red);color:#fff;font:700 14px Inter,sans-serif;padding:0 16px;min-width:76px}
-.alt{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:6px;font-size:13px}
-.alt button{background:none;border:0;padding:0;color:var(--ink);text-decoration:underline;font:600 13px Inter,sans-serif;min-height:28px}
+.runas{display:grid;grid-template-columns:1fr 1fr;margin-top:6px;border:1px solid var(--line);border-radius:8px;overflow:hidden;max-width:520px}
+.runas button{border:0;background:var(--card);color:var(--ink);padding:7px 10px;text-align:left;font:700 14px Inter,sans-serif;min-height:44px}
+.runas button+button{border-left:1px solid var(--line)}
+.runas button small{display:block;font:500 12px Inter,sans-serif;color:var(--mute)}
+.runas button[aria-pressed=true]{background:var(--ink);color:var(--bg)}.runas button[aria-pressed=true] small{color:inherit;opacity:.8}
+.look{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;font-size:13.5px;color:var(--mute)}
+.look span{flex:1 1 100%;font-weight:600}
+.look button{border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:600 14px Inter,sans-serif;min-height:40px;padding:0 12px}
+.look button:hover{border-color:var(--ink)}
 .does{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:3px;font-size:14px}
 .does li{display:flex;gap:8px}
 .does li::before{content:'✓';color:#1f9d55;font-weight:800;flex:none}
@@ -370,29 +384,8 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 .vs-arrow{align-self:center;font:800 26px Inter,sans-serif;color:var(--acc,#22c55e)}
 @media(max-width:860px){.vs-grid{grid-template-columns:minmax(0,1fr)}.vs-arrow{justify-self:center;transform:rotate(90deg)}}
 </style>
-<section class="vs" id="before-after"><div class="wrap">
-  <h2>Before, and now with PipelinePass</h2>
-  <p class="lead">Setting up a pipeline usually means a loop of searching, pushing, waiting and failing. PipelinePass takes the loop out.</p>
-  <div class="vs-grid">
-    <div class="vs-col vs-old"><h3>The usual way</h3><ol>
-      <li><b>✕</b><span>Search how to write the pipeline and stitch together snippets from five blog posts</span></li>
-      <li><b>✕</b><span>Push, wait, red: <code>Cannot connect to the Docker daemon</code></span></li>
-      <li><b>✕</b><span>Fix, push, wait, red: <code>ImagePullBackOff</code></span></li>
-      <li><b>✕</b><span>Fix, push, wait, red: <code>runAsNonRoot: cannot verify user</code></span></li>
-      <li><b>✕</b><span>Click through settings pages adding secrets and keys one by one</span></li>
-      <li><b>✕</b><span>Hope it still works next month</span></li>
-    </ol><div class="vs-foot"><span>many pushes</span><span>an afternoon or more</span><span>hard if you're new to it</span></div></div>
-    <div class="vs-arrow" aria-hidden="true">→</div>
-    <div class="vs-col vs-new"><h3>With PipelinePass</h3><ol>
-      <li><b>✓</b><span>Tap the tools you use</span></li>
-      <li><b>✓</b><span>Paste one command: it writes the files and sets up your secrets, a deploy account and HTTPS</span></li>
-      <li><b>✓</b><span>Push: the pipeline tests, builds, scans and deploys, set up right the first time</span></li>
-      <li><b>✓</b><span>Versions are pinned, so it behaves the same next month</span></li>
-    </ol><div class="vs-foot"><span>one push</span><span>a few minutes</span><span>no DevOps knowledge needed</span></div></div>
-  </div>
-</div></section>
 
-<section class="modes"><div class="wrap">
+<section class="modes" id="start"><div class="wrap">
   <div class="mswitch" role="group" aria-label="Mode">
     <button type="button" data-mode="easy">Quick start<small>tap your tools, done</small></button>
     <button type="button" data-mode="pro">Customize<small>change details, read files</small></button>
@@ -402,7 +395,6 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 <section class="easy" id="easy"><div class="wrap">
   <div>
     <h2>Tap the tools you use.</h2>
-    <p class="lead">Your pipeline, Dockerfile and deploy setup are ready as you tap. One command connects everything.</p>
     <div class="pick"><h3>Your pipeline runs on</h3><div class="tiles" id="q-ci"></div></div>
     <div class="pick"><h3>Your app is written in</h3><div class="tiles" id="q-lang"></div></div>
     <div class="pick"><h3>It goes live on</h3><div class="tiles" id="q-run"></div></div>
@@ -418,10 +410,11 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
     <div class="ready-h"><b>✓ Ready</b><span id="r-label"></span></div>
     <div class="ready-b">
       <div class="st"><i>1</i><h4>Paste this in your project folder</h4><div>
+        <div class="runas" role="group" aria-label="How to run it"><button type="button" data-run="real">Run it<small>writes the files, asks before setup</small></button><button type="button" data-run="dry">Dry run<small>shows every change, makes none</small></button></div>
         <div class="one"><code id="r-one"></code><button type="button" id="r-copy">Copy</button></div>
         <div class="copied" id="r-copied"></div>
-        <div class="alt"><button type="button" id="r-view">View the script</button><button type="button" id="r-zip" hidden>Download the files (.zip)</button><button type="button" id="r-files">See the files</button></div>
-        <a class="vb" id="vb" href="https://github.com/D4LL457297/pipelinepass/actions/workflows/verify.yml?query=branch%3Amain"><b>✓</b><span>Every stack is verified on real runners<small id="vb-s">Tests, image build, Trivy and a Helm deploy to a real cluster, on every change</small></span></a>
+        <div class="look"><span>Look before you run it:</span><button type="button" id="r-view">📄 Read the script</button><button type="button" id="r-zip" hidden>⬇ Download the files</button><button type="button" id="r-files">See the files</button></div>
+        <a class="vb" id="vb" href="#tested"><b>✓</b><span>How this stack is tested<small id="vb-s"></small></span></a>
         <div class="fld2"><label>App name<input id="e-app" data-k="app" maxlength="40" placeholder="my-app"></label><label id="e-hostw">Your domain<input id="e-host" data-k="host" maxlength="100" inputmode="url" placeholder="app.example.com"></label></div>
       </div></div>
       <div class="st"><i>2</i><h4>Answer a few questions</h4><div>
@@ -442,7 +435,8 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
     <ul>
       <li id="sv-files"></li>
       <li>first saves any of those files you already have, and git can't restore, to <code>.pipelinepass-backup/</code></li>
-      <li>then asks before it runs <code>pipelinepass-up.sh</code>, the setup helper. Say no, and run <code>./pipelinepass-up.sh --dry-run</code> to see what it would change.</li>
+      <li>then asks before it runs <code>pipelinepass-up.sh</code>, the setup helper.</li>
+      <li>with <code>--dry-run</code>, writes nothing at all: it lists the files it would add or replace, then shows every command the setup helper would run, with the policies it would create.</li>
     </ul>
     <p>More on what it touches and what it never does: <a href="/security">Security</a>.</p>
     <h4>Read it before you run it</h4>
@@ -454,6 +448,7 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 </dialog>
 <section class="gen" id="generator"><div class="wrap">
   <div class="cz-intro"><h2>Customize</h2><p>Same result as Quick start: change any detail on the left, read the files on the right, then use the command below.</p>
+    <div class="runas" role="group" aria-label="How to run it"><button type="button" data-run="real">Run it<small>writes the files, asks before setup</small></button><button type="button" data-run="dry">Dry run<small>shows every change, makes none</small></button></div>
     <div class="one"><code id="c-one"></code><button type="button" id="c-copy">Copy</button></div><div class="copied" id="c-copied"></div></div>
   <form class="cfg" id="cfg" autocomplete="off"><details id="stackbox" open>
     <summary><h2>Settings</h2><span class="chg" aria-hidden="true"></span><span id="stacksum"></span></summary>
@@ -565,7 +560,7 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 </style>
 <style>
 .why{padding:52px 0;border-top:1px solid var(--line)}
-.why-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;margin-top:22px}
+.why-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:22px}
 .why-card{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:18px 20px;position:relative}
 .why-card::before{content:'';position:absolute;top:20px;right:18px;width:8px;height:8px;border-radius:50%;background:var(--acc,#22c55e);box-shadow:0 0 8px var(--acc,#22c55e)}
 .why-card i{font-style:normal;font-size:26px;line-height:1}
@@ -575,22 +570,18 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 @media(max-width:600px){.why-grid{grid-template-columns:minmax(0,1fr)}}
 </style>
 <section class="why" id="why"><div class="wrap">
-  <h2>Why choose PipelinePass?</h2>
-  <p class="lead">Everything a pipeline needs to go green, set up for you, in files you own.</p>
   <div class="why-grid">
-    <div class="why-card"><i>🟢</i><h3>Green on the first push</h3><p>The classic first-run failures (Docker-in-Docker, image pull secrets, non-root users, stuck Helm deploys) are handled before you ever push.</p></div>
-    <div class="why-card"><i>⚡</i><h3>One command, not a checklist</h3><p>It saves your CI secrets, creates a deploy account, adds pull secrets and sets up HTTPS. It only asks for what it can't know.</p></div>
-    <div class="why-card"><i>🛡️</i><h3>Secure by default</h3><p>Non-root containers, a Trivy scan before every deploy, a deploy account that can't touch the rest of your cluster, and secrets that never show up in logs.</p></div>
-    <div class="why-card"><i>🧪</i><h3>Tested for real</h3><p>All 3,456 stacks are checked on every change. Pipelines, Dockerfiles, Helm charts and the setup command run on real runners and a real Kubernetes cluster.</p></div>
-    <div class="why-card"><i>📂</i><h3>Your files, no lock-in</h3><p>Plain YAML, a Dockerfile and a Helm chart in your own repo. No account and nothing of ours in your pipeline: it keeps working even without PipelinePass.</p></div>
-    <div class="why-card"><i>🧭</i><h3>For beginners and pros</h3><p>Quick start speaks plain words, so anyone can use it. Customize shows every setting and file for engineers who want full control.</p></div>
+    <div class="why-card"><i>🧯</i><h3>Classic failures handled</h3><p>Docker-in-Docker, pull secrets, non-root users, stuck deploys: fixed in the files before you push.</p></div>
+    <div class="why-card"><i>🛡️</i><h3>Secure by default</h3><p>Non-root images, a Trivy gate, a deploy login limited to your app, and no stored cloud keys on GitHub.</p></div>
+    <div class="why-card"><i>🔍</i><h3>Look before you run</h3><p>Read the script, download the files, or do a dry run that shows every change and makes none.</p></div>
+    <div class="why-card"><i>📂</i><h3>Your files, no lock-in</h3><p>Plain YAML, a Dockerfile and deploy files in your repo. No account, nothing of ours in your pipeline.</p></div>
   </div>
 </div></section>
 
 <section class="fix" id="fix"><div class="wrap">
   <div>
     <h2>Fix an error</h2>
-    <p class="lead">Paste the whole job log, the output of <code>kubectl describe</code>, or just the error line. You get the line that failed, why, and the exact fix. It runs in your browser: nothing you paste or open is uploaded.</p>
+    <p class="lead">Paste a job log, <code>kubectl describe</code> output or just the error line. You get the line that failed and the fix. Nothing you paste leaves your browser.</p>
     <div class="errhead"><label for="errin" class="note">Log or error message</label><label class="fileb"><input type="file" id="errfile" accept=".log,.txt,text/plain">Open a log file</label></div>
     <textarea id="errin" spellcheck="false" placeholder="Paste a CI job log here, or drop a .log file.&#10;&#10;Error: UPGRADE FAILED: another operation (install/upgrade/rollback) is in progress"></textarea>
     <div class="chips" id="chips" aria-label="Common errors"></div>
@@ -609,11 +600,13 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 .hl div{background:#1b1f23;padding:14px 16px}
 .hl h3{font:600 15px/1.35 Inter,sans-serif}
 .hl p{margin:4px 0 0;font-size:14px;color:#a3acb3}
+.hl.short>div:nth-child(n+7){display:none}
+.hlmore{margin-top:10px;border:1px solid #343b41;background:#1b1f23;color:#eef1f3;font:600 14px Inter,sans-serif;min-height:40px;padding:0 14px;border-radius:8px}.hlmore:empty{display:none}
 @media(max-width:760px){.dark .wrap{grid-template-columns:minmax(0,1fr);gap:24px}}
 </style>
 <section class="dark" id="handled"><div class="wrap">
-  <div><div class="big" id="hcount">0</div><h2>failures you won't hit with this stack</h2><p class="lead">Each one is a real search-try-fail loop that engineers lose an afternoon to. The list updates as you change your stack.</p></div>
-  <div class="hl" id="hl"></div>
+  <div><div class="big" id="hcount">0</div><h2>failures you won't hit with this stack</h2><p class="lead">Each one costs engineers an afternoon of search, push, fail. The list follows your stack.</p></div>
+  <div><div class="hl short" id="hl"></div><button type="button" class="hlmore" id="hl-more"></button></div>
 </div></section>
 
 <style>
@@ -627,34 +620,26 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 .stats{display:flex;flex-wrap:wrap;gap:12px 40px;margin-top:28px}
 .stats div{font-size:15px;color:var(--mute)}.stats strong{display:block;font:700 34px "Inter Tight",sans-serif;color:var(--ink)}
 @media(max-width:760px){.steps{grid-template-columns:minmax(0,1fr)}}
-.verified{margin-top:28px;padding:18px 20px;background:var(--card);border:1px solid var(--line);border-left:4px solid var(--red)}
-.verified h3{font-size:20px}
-.verified ul{margin:10px 0 0;padding-left:20px}.verified li{margin:4px 0}
+.how .lead{margin:8px 0 0;color:var(--mute)}
+.tlegend{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin-top:16px;font-size:13.5px;color:var(--mute)}
+.lv{display:inline-block;padding:2px 9px;border-radius:20px;font:700 12px Inter,sans-serif;white-space:nowrap}
+.lv.real{background:color-mix(in srgb,#22c55e 20%,var(--card));color:light-dark(#11663a,#5fe08f)}
+.lv.standin{background:color-mix(in srgb,#f0b429 22%,var(--card));color:light-dark(#7a5500,#f5c95a)}
+.lv.checked{background:color-mix(in srgb,#8b97a1 22%,var(--card));color:var(--mute)}
+.tlist{list-style:none;margin:16px 0 0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tlist li{background:var(--card);border:1px solid var(--line);padding:14px 16px}
+.tlist h3{display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:17px}
+.tlist p{margin:6px 0 0;font-size:14.5px;color:var(--mute)}
+.tfoot{margin-top:16px;font-size:14px;color:var(--mute)}.tfoot a{color:var(--ink)}
+@media(max-width:760px){.tlist{grid-template-columns:minmax(0,1fr)}}
 </style>
-<section class="how" id="how"><div class="wrap">
-  <h2>Three steps, one command</h2>
-  <div class="steps">
-    <div><b>Step 1</b><h3>Tap your tools</h3><p>Your CI, language, Docker and Kubernetes, plus any add-ons. The pipeline, Dockerfile and Helm chart are ready as you tap, right in your browser.</p></div>
-    <div><b>Step 2</b><h3>Paste one command</h3><p>In your project folder. It writes the files, then sets up your CI secrets, a limited deploy account, pull secrets and HTTPS for you. It only asks for what it can't know.</p></div>
-    <div><b>Step 3</b><h3>Push</h3><p>It commits and pushes for you. From then on every push tests, builds, scans and deploys. Versions are pinned, so it behaves the same next month.</p></div>
-  </div>
-  <div class="stats">
-    <div><strong>4</strong>CI platforms</div>
-    <div><strong>4</strong>languages</div>
-    <div><strong id="ncombos">3,456</strong>stacks you can generate, every one parsed, syntax-checked and rendered before release</div>
-  </div>
-  <div class="verified">
-    <h3>Verified on real runners</h3>
-    <ul>
-      <li><b>GitLab.com:</b> Node.js, Python and Go pipelines green on the first push, with dependency caching (test, Docker-in-Docker build and push, Trivy scan)</li>
-      <li><b>GitHub Actions:</b> for Node.js, Python, Go and Java on every change: generated tests run, image built, run and scanned</li>
-      <li><b>Kubernetes:</b> the generated Helm chart, with Ingress and autoscaling on, deployed to a real cluster (kind) and answering through its Service, for all four languages on every change</li>
-      <li><b>VM over SSH:</b> the generated deploy scripts deploy to a container standing in for the VM on every change: the app answers, a version that crashes is rolled back and fails the pipeline, and an unknown host key is refused</li>
-      <li><b>ECS, Cloud Run and Render:</b> the deploy scripts are run on every change against stand-ins for the aws, gcloud and Render APIs: the right calls, the key kept off command lines, and a failed or rolled-back deploy fails the pipeline</li>
-      <li><b>No stored cloud keys on GitHub:</b> GitHub Actions logs in to AWS and Google Cloud with short-lived OIDC tokens. The setup helper runs on every change against stand-ins for aws, gcloud and gh, checking that the trust it creates accepts only your repository, branch and environments, and that no key is created</li>
-      <li><b>Setup helper:</b> <code>pipelinepass-up.sh</code> runs against a real cluster on every change: it creates the namespaces, deploy account, pull secrets, Traefik, cert-manager and metrics-server, then staging and production are deployed with only the kubeconfig it uploaded, and both answer</li>
-    </ul>
-  </div>
+<section class="how" id="tested"><div class="wrap">
+  <h2>How this stack is tested</h2>
+  <p class="lead" id="t-stack"></p>
+  <div class="tlegend"><span class="lv real">For real</span> runs on every change <span class="lv standin">Stand-ins</span> runs on every change, against stand-ins for a cloud API <span class="lv checked">Checked</span> parsed and linted, not run</div>
+  <ul class="tlist" id="tlist"></ul>
+  <p class="tfoot" id="t-run" hidden></p>
+  <p class="tfoot">Every check is in <a href="https://github.com/D4LL457297/pipelinepass/blob/main/.github/workflows/verify.yml">verify.yml</a>. Your own code still has to build and pass its tests: that part is up to you.</p>
 </div></section>
 
 <style>
@@ -674,13 +659,11 @@ footer{background:var(--panel);border-top:1px solid var(--line);padding:22px 0;f
     <div class="plan now"><span class="tag">Live now · free beta</span><h3>Generator</h3><ul>
       <li>GitLab CI, GitHub Actions, Jenkins, Bitbucket Pipelines</li>
       <li>Node.js, Python, Go, Java (Maven)</li>
-      <li>Hardened Dockerfile, Helm chart, local compose environment</li>
-      <li>Deploys to Kubernetes, AWS ECS, Google Cloud Run, Fly.io, Render or your own VM over SSH</li>
-      <li>Trivy scanning and preflight checklist</li></ul></div>
+      <li>Kubernetes, AWS ECS, Cloud Run, Fly.io, Render or a VM over SSH</li></ul></div>
     <div class="plan"><span class="tag">Next</span><h3>Pro</h3><ul>
       <li>ArgoCD GitOps flow and OpenShift targets</li>
       <li>Terraform environments for AWS, GCP and Azure</li>
-      <li>Every template run green in a real sandbox, with the run log attached</li>
+      <li>Every stack deployed to real cloud accounts, with the run log attached</li>
       <li>Team libraries: save and share your own proven stacks</li></ul></div>
   </div>
 </div></section>
@@ -766,8 +749,15 @@ function render() {
 
   if (window.ppOneLiner) $('c-one').textContent = window.ppOneLiner();
   $('hcount').textContent = G.handled.length;
-  $('ncombos').textContent = K.combos().length.toLocaleString('en-US');
+  if (!$('hl-more').dataset.on) { $('hl-more').dataset.on = 1; $('hl-more').addEventListener('click', () => { $('hl').classList.toggle('short'); $('hl-more').textContent = $('hl').classList.contains('short') ? 'Show all ' + $('hl').children.length : 'Show fewer'; }); }
+  // How this stack is tested: straight from K.verification, so the page never claims more than CI runs.
+  const VT = K.verification(G.config), LV = { real: 'For real', standin: 'Stand-ins', checked: 'Checked' };
+  $('tlist').innerHTML = VT.map(x => '<li><h3><span class="lv ' + x.level + '">' + LV[x.level] + '</span>' + esc(x.title) + '</h3><p>' + esc(x.detail) + '</p></li>').join('');
+  $('t-stack').textContent = 'For ' + [K.CIS[G.config.ci].label, K.LANGS[G.config.lang].label.replace(/ \(.*\)/, ''), K.DEPLOYS[G.config.deploy].label].join(' · ') + ': what the project\'s own checks run on every change, and how.';
+  const cnt = l => VT.filter(x => x.level === l).length;
+  $('vb-s').textContent = [cnt('real') + ' run for real', cnt('standin') + ' against stand-ins', cnt('checked') + ' checked only'].filter(x => x[0] !== '0').join(' · ') + ', on every change';
   if (factory) factory.set(G.config);
+  $('hl-more').textContent = G.handled.length > 6 ? ($('hl').classList.contains('short') ? 'Show all ' + G.handled.length : 'Show fewer') : '';
   $('hl').innerHTML = G.handled.map(h => '<div><h3>' + esc(h.title).replace(/`([^`]+)`/g, '<code>$1</code>') + '</h3><p>' + esc(h.detail).replace(/`([^`]+)`/g, '<code>$1</code>') + '</p></div>').join('');
 
   store.set('kg.cfg', S); store.set('kg.done', ui.done);
@@ -1493,7 +1483,11 @@ let factory = null;
   ];
   const short = (i, c) => { const m = SHORT.find(x => x[0].test(i.title)); if (!m) return i.title; return typeof m[1] === 'function' ? m[1](c) : m[1]; };
 
-  function oneLiner() {
+  // Run it, or dry run first: the same script with --dry-run changes nothing and shows every change.
+  let runMode = store.get('kg.run') === 'dry' ? 'dry' : 'real';
+  const setRun = m => { runMode = m; store.set('kg.run', m); window.ppRender(); };
+  document.querySelectorAll('.runas').forEach(g => g.addEventListener('click', e => { const b = e.target.closest('button[data-run]'); if (b) setRun(b.dataset.run); }));
+  function oneLiner(mode) {
     const base = /pipelinepass\.com$/.test(location.hostname) ? location.origin : 'https://pipelinepass.com';
     const q = new URLSearchParams();
     for (const [k, v] of Object.entries(S)) {
@@ -1501,7 +1495,7 @@ let factory = null;
       q.set(k, typeof v === 'boolean' ? (v ? '1' : '0') : String(v));
     }
     const qs = q.toString();
-    return 'curl -fsSL "' + base + '/i' + (qs ? '?' + qs : '') + '" | bash';
+    return 'curl -fsSL "' + base + '/i' + (qs ? '?' + qs : '') + '" | bash' + ((mode || runMode) === 'dry' ? ' -s -- --dry-run' : '');
   }
 
   function render() {
@@ -1515,6 +1509,7 @@ let factory = null;
     });
     $('r-label').textContent = [K.CIS[c.ci].label, K.LANGS[c.lang].label.replace(/ \(.*\)/, ''), 'Docker', live ? K.DEPLOYS[c.deploy].label : null].filter(Boolean).join(' · ');
     $('r-one').textContent = oneLiner();
+    document.querySelectorAll('.runas button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.run === runMode)));
     $('e-hostw').hidden = !c.ingress;
     ['app', 'host'].forEach(k => { const e = $('e-' + k); if (document.activeElement !== e) e.value = S[k] || ''; });
 
@@ -1554,7 +1549,7 @@ let factory = null;
   $('q-none').addEventListener('click', () => { ['scan', 'lint', 'postgres', 'redis', 'hpa'].forEach(k => S[k] = false); syncForm(); window.ppRender(); });
   ['app', 'host'].forEach(k => $('e-' + k).addEventListener('input', e => { S[k] = e.target.value; syncForm(); window.ppRender(); }));
   $('r-copy').addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(oneLiner()); $('r-copied').textContent = 'Copied. Open a terminal in your project folder and paste it.'; }
+    try { await navigator.clipboard.writeText(oneLiner()); $('r-copied').textContent = runMode === 'dry' ? 'Copied. Paste it in your project folder: it lists every change and makes none.' : 'Copied. Open a terminal in your project folder and paste it.'; }
     catch (x) { $('r-copied').textContent = 'Copy was blocked here: select the command and copy it.'; }
   });
   $('r-zip').addEventListener('click', () => $('b-zip').click());
@@ -1562,7 +1557,7 @@ let factory = null;
 
   // View the script: the exact text the one-line command downloads, with a read-first variant and its SHA-256.
   const svSay = t => { $('sv-msg').textContent = t; setTimeout(() => { $('sv-msg').textContent = ''; }, 4000); };
-  const readFirst = () => oneLiner().replace(/ \| bash$/, ' -o pipelinepass-install.sh') + '\nless pipelinepass-install.sh\nbash pipelinepass-install.sh';
+  const readFirst = () => oneLiner('real').replace(/ \| bash$/, ' -o pipelinepass-install.sh') + '\nless pipelinepass-install.sh\nbash pipelinepass-install.sh --dry-run   # see every change, make none\nbash pipelinepass-install.sh';
   async function sha256(t) {
     if (!window.crypto || !crypto.subtle) return 'not available in this browser';
     const b = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t));
@@ -1585,9 +1580,9 @@ let factory = null;
   const ago = t => { const m = Math.max(1, Math.round((Date.now() - Date.parse(t)) / 60000)); return m < 60 ? m + (m === 1 ? ' minute' : ' minutes') : m < 2880 ? Math.round(m / 60) + ' hours' : Math.round(m / 1440) + ' days'; };
   fetch('/verified').then(r => r.ok ? r.json() : null).then(v => {
     if (!v || !v.ok || !v.url) return;
-    $('vb').href = v.url;
-    if (v.conclusion === 'success') $('vb-s').textContent = 'Latest check passed ' + ago(v.at) + ' ago (' + v.sha + '): tests, image build, Trivy and a Helm deploy to a real cluster';
-    else { $('vb').classList.add('fail'); $('vb').querySelector('b').textContent = '!'; $('vb-s').textContent = 'The latest check (' + v.sha + ', ' + ago(v.at) + ' ago) did not pass. See what failed'; }
+    const r = $('t-run'); r.hidden = false;
+    if (v.conclusion === 'success') r.innerHTML = '✓ The latest run on main passed ' + ago(v.at) + ' ago (' + esc(v.sha) + '). <a href="' + esc(v.url) + '">See the run</a>';
+    else { $('vb').classList.add('fail'); $('vb').querySelector('b').textContent = '!'; r.innerHTML = '! The latest run on main (' + esc(v.sha) + ', ' + ago(v.at) + ' ago) did not pass. <a href="' + esc(v.url) + '">See what failed</a>'; }
   }).catch(() => {});
   $('sv-x').addEventListener('click', () => $('sv').close());
   $('sv').addEventListener('click', e => { if (e.target === $('sv')) $('sv').close(); });
@@ -1664,7 +1659,7 @@ let factory = null;
   setMode(store.get('kg.mode') || 'easy');
   window.ppOneLiner = oneLiner;
   $('c-copy').addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(oneLiner()); $('c-copied').textContent = 'Copied. Open a terminal in your project folder and paste it.'; }
+    try { await navigator.clipboard.writeText(oneLiner()); $('c-copied').textContent = runMode === 'dry' ? 'Copied. Paste it in your project folder: it lists every change and makes none.' : 'Copied. Open a terminal in your project folder and paste it.'; }
     catch (x) { $('c-copied').textContent = 'Copy was blocked here: select the command and copy it.'; }
   });
   window.ppEasy = { render };

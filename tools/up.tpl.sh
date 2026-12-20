@@ -17,13 +17,25 @@ trap 'rm -rf "$TMP"' EXIT
 
 if [ -t 1 ]; then B=$'\033[1m'; G=$'\033[32m'; Y=$'\033[33m'; R=$'\033[31m'; N=$'\033[0m'; else B=; G=; Y=; R=; N=; fi
 LEFT=()
-step() { printf '\n%s▸ %s%s\n' "$B" "$*" "$N"; }
-ok()   { printf '  %s✓%s %s\n' "$G" "$N" "$*"; }
-warn() { printf '  %s!%s %s\n' "$Y" "$N" "$*"; }
+step() { PP_SIM=0; printf '\n%s▸ %s%s\n' "$B" "$*" "$N"; }
+# In a dry run, what it would do goes to fd 3 (the terminal), which no >/dev/null in a step can hide,
+# and the "done" line after a simulated step is left out: nothing was done.
+exec 3>&1
+PP_SIM=0
+ok()   { if [ "$PP_SIM" = 1 ]; then PP_SIM=0; return 0; fi; printf '  %s✓%s %s\n' "$G" "$N" "$*"; }
+warn() { PP_SIM=0; printf '  %s!%s %s\n' "$Y" "$N" "$*"; }
 todo() { LEFT+=("$*"); warn "$*"; }
 die()  { printf '\n%s✗ %s%s\n' "$R" "$*" "$N" >&2; exit 1; }
 need() { command -v "$1" >/dev/null 2>&1 || die "$1 is not installed. $2"; }
-run()  { if [ "$DRY" = 1 ]; then printf '  %s·%s would run: %s\n' "$Y" "$N" "$*"; else "$@"; fi; }
+run()  {
+  if [ "$DRY" = 0 ]; then "$@"; return; fi
+  printf '  %s·%s would run: %s\n' "$Y" "$N" "$*" >&3; PP_SIM=1
+  # Show the policy and settings files it would send, so they can be read before anything runs.
+  local a; for a in "$@"; do case "$a" in file://*) sed 's/^/        /' "${a#file://}" >&3; printf '\n' >&3 ;; esac; done
+}
+# would FORMAT [ARGS]: says what a dry run would do
+would() { local f="$1"; shift; # shellcheck disable=SC2059
+  printf "  %s·%s would $f" "$Y" "$N" "$@" >&3; }
 TTY=/dev/tty
 { : <"$TTY"; } 2>/dev/null || TTY=/dev/stdin
 # ask VAR "Question" "default": uses $VAR if already set, otherwise asks.
@@ -57,7 +69,7 @@ printf '%sPipelinePass setup for @APP@%s\n%s\n' "$B" "$N" "@LABEL@"
 
 # ------------------------------------------------------------------ 1. project
 step "Checking your project"
-[ -f "@CIFILE@" ] || die "@CIFILE@ is missing. Run this from your repository root after adding the PipelinePass files."
+[ -f "${PP_FILES_DIR:-.}/@CIFILE@" ] || die "@CIFILE@ is missing. Run this from your repository root after adding the PipelinePass files."
 #@if node
 [ -f package.json ] || die "No package.json here. Run this from your Node.js project's root folder."
 if [ -f package-lock.json ]; then ok "package-lock.json is there"
@@ -72,7 +84,7 @@ grep -q '"start"' package.json 2>/dev/null || [ -f server.js ] || warn "The cont
 #@if gunicorn
 if grep -qi '^gunicorn' requirements.txt; then ok "gunicorn is in requirements.txt"
 else
-  if [ "$DRY" = 1 ]; then printf '  · would add gunicorn to requirements.txt\n'; else printf '\ngunicorn\n' >> requirements.txt; fi
+  if [ "$DRY" = 1 ]; then would 'add gunicorn to requirements.txt\n'; else printf '\ngunicorn\n' >> requirements.txt; fi
   ok "Added gunicorn to requirements.txt (it starts your app in the container)"
 fi
 #@end
@@ -234,7 +246,7 @@ fi
 
 #@if gitlab&builtin
 step "Pull access to GitLab's registry for the cluster"
-if [ "$DRY" = 1 ]; then printf '  · would create a read-only deploy token\n'; PULL_USER=x; PULL_PASS=x; PULL_SERVER=registry.gitlab.com
+if [ "$DRY" = 1 ]; then would 'create a read-only deploy token\n'; PULL_USER=x; PULL_PASS=x; PULL_SERVER=registry.gitlab.com
 else
   PULL_SERVER="$(printf '%s' "$GL_PROJECT" | sed -n 's/.*"container_registry_image_prefix":"\([^/"]*\).*/\1/p')"
   [ -n "$PULL_SERVER" ] || PULL_SERVER=registry.gitlab.com
@@ -259,7 +271,7 @@ PULL_PASS="${PP_GHCR_TOKEN:-}"
 #@end
 if [ -n "${PULL_PASS:-}" ]; then
   for ns in @NSS@; do
-    if [ "$DRY" = 1 ]; then printf '  · would create pull secret regcred in %s\n' "$ns"; continue; fi
+    if [ "$DRY" = 1 ]; then would 'create pull secret regcred in %s\n' "$ns"; continue; fi
     # Built from a file so the token never shows up in the process list.
     AUTH="$(printf '%s:%s' "$PULL_USER" "$PULL_PASS" | base64 | tr -d '\n')"
     printf '{"auths":{"%s":{"username":"%s","password":"%s","auth":"%s"}}}' "$(jesc "$PULL_SERVER")" "$(jesc "$PULL_USER")" "$(jesc "$PULL_PASS")" "$AUTH" > "$TMP/dockerconfig.json"
@@ -350,7 +362,7 @@ ok "Task execution role $ROLE (pulls the image, writes logs)"
 run aws ecs create-cluster --cluster-name @APP@ >/dev/null
 ok "ECS cluster @APP@"
 URLS=()
-if [ "$DRY" = 1 ]; then printf '  · would create security groups, a load balancer and an ECS service for: @NAMES@\n'
+if [ "$DRY" = 1 ]; then would 'create security groups, a load balancer and an ECS service for: @NAMES@\n'
 else
   VPC="$(aws ec2 describe-vpcs --filters Name=is-default,Values=true --query 'Vpcs[0].VpcId' --output text)"
   { [ -n "$VPC" ] && [ "$VPC" != None ]; } || die "$AWS_REGION has no default VPC. Create one (aws ec2 create-default-vpc) or pick another region."
@@ -531,7 +543,7 @@ for app in @NAMES@; do
     ok "Created the Fly app $app"
   fi
 done
-ask PP_FLY_REGION "Region for new machines (iad, ord, fra, lhr, syd, ...)" "$(sed -n 's/^primary_region = "\([a-z]*\)".*/\1/p' fly.toml)"
+ask PP_FLY_REGION "Region for new machines (iad, ord, fra, lhr, syd, ...)" "$(sed -n 's/^primary_region = "\([a-z]*\)".*/\1/p' "${PP_FILES_DIR:-.}/fly.toml")"
 if [ "$DRY" = 0 ]; then sed "s/^primary_region = \"[a-z]*\"/primary_region = \"$PP_FLY_REGION\"/" fly.toml > "$TMP/fly.toml" && cat "$TMP/fly.toml" > fly.toml; fi
 ok "fly.toml starts machines in $PP_FLY_REGION"
 if [ "$DRY" = 1 ]; then PV_FLY_API_TOKEN=x
@@ -560,7 +572,7 @@ secret PP_RENDER_API_KEY "Render API key"
 printf 'header = "Authorization: Bearer %s"\n' "$PP_RENDER_API_KEY" > "$TMP/render"
 for p in @ENVS@; do
   app="${p%%:*}"; var="${p#*:}RENDER_SERVICE_ID"
-  if [ "$DRY" = 1 ]; then printf -v "PV_$var" '%s' srv-dry; printf '  · would look up the Render service %s\n' "$app"; continue; fi
+  if [ "$DRY" = 1 ]; then printf -v "PV_$var" '%s' srv-dry; would 'look up the Render service %s\n' "$app"; continue; fi
   code="$(curl -sS -K "$TMP/render" -H 'Accept: application/json' -o "$TMP/resp" -w '%{http_code}' "https://api.render.com/v1/services?name=$app&limit=20")"
   case "$code" in 2*) ;; 401|403) die "Render rejected the API key (HTTP $code)." ;; *) die "Render answered HTTP $code." ;; esac
   id="$(grep -o '"id": *"srv-[^"]*"' "$TMP/resp" | head -n 1 | sed 's/.*"\(srv-[^"]*\)"$/\1/' || true)"
@@ -588,7 +600,7 @@ ssh-keygen -q -t ed25519 -N "" -C "pipelinepass-@APP@" -f "$KEY"
 : > "$TMP/known_hosts"
 for p in @ENVS@; do
   v="PV_${p#*:}SSH_TARGET"; t="${!v}"
-  if [ "$DRY" = 1 ]; then printf '  · would add a deploy key to %s and check Docker there\n' "$t"; continue; fi
+  if [ "$DRY" = 1 ]; then would 'add a deploy key to %s and check Docker there\n' "$t"; continue; fi
   # Your own SSH login (and your known_hosts) is used once, to install the deploy key. Older PipelinePass keys for @APP@ are replaced.
   ssh -o ConnectTimeout=15 "$t" 'umask 077; mkdir -p ~/.ssh; touch ~/.ssh/authorized_keys; { grep -v " pipelinepass-@APP@$" ~/.ssh/authorized_keys || true; cat; } > ~/.ssh/authorized_keys.pp && mv ~/.ssh/authorized_keys.pp ~/.ssh/authorized_keys' < "$KEY.pub" \
     || die "Couldn't sign in to $t with your own SSH login. Check that ssh $t works."
@@ -616,7 +628,7 @@ step "Connecting @CINAME@"
 ok "Repository $REPO"
 DEF="$(gh repo view --json defaultBranchRef -q .defaultBranchRef.name 2>/dev/null || true)"
 if [ -n "$DEF" ] && [ "$DEF" != "@BRANCH@" ]; then todo "Your default branch is $DEF but the pipeline deploys from @BRANCH@. Rename it, or change the branch on pipelinepass.com."; else ok "Deploys run on pushes to @BRANCH@"; fi
-ghsecret() { if [ "$DRY" = 1 ]; then printf '  · would set secret %s\n' "$1"; else printf '%s' "$2" | gh secret set "$1" >/dev/null; fi; ok "Secret $1 saved"; }
+ghsecret() { if [ "$DRY" = 1 ]; then would 'set secret %s\n' "$1"; PP_SIM=1; else printf '%s' "$2" | gh secret set "$1" >/dev/null; fi; ok "Secret $1 saved"; }
 ghvar() { run gh variable set "$1" --body "$2" >/dev/null; ok "Variable $1 = $2"; }
 #@if generic
 ghvar REGISTRY "$PP_REGISTRY"
@@ -641,7 +653,7 @@ done
 REVIEW=""
 #@end
 #@if staging
-if [ "$DRY" = 1 ]; then printf '  · would require your approval on the production environment\n'
+if [ "$DRY" = 1 ]; then would 'require your approval on the production environment\n'
 else
   UID_="$(gh api user -q .id)"
   if printf '{"reviewers":[{"type":"User","id":%s}]}' "$UID_" | gh api -X PUT "repos/$REPO/environments/production" --input - >/dev/null 2>&1; then
@@ -655,7 +667,7 @@ fi
 #@if oidc
 # The cloud trusts the deploy jobs by environment name, so only @BRANCH@ may deploy to those environments.
 for e in @GHENVS@; do
-  if [ "$DRY" = 1 ]; then printf '  · would let only @BRANCH@ deploy to the %s environment\n' "$e"; continue; fi
+  if [ "$DRY" = 1 ]; then would 'let only @BRANCH@ deploy to the %s environment\n' "$e"; continue; fi
   R=""; [ "$e" = production ] && R="$REVIEW"
   if printf '{"deployment_branch_policy":{"protected_branches":false,"custom_branch_policies":true}%s}' "$R" | gh api -X PUT "repos/$REPO/environments/$e" --input - >/dev/null 2>&1 \
     && { gh api "repos/$REPO/environments/$e/deployment-branch-policies" -q '.branch_policies[].name' 2>/dev/null | grep -x '@BRANCH@' >/dev/null \
@@ -670,7 +682,7 @@ case "$GL_PROJECT" in *'"web_url":"https://gitlab.com/'*) ok "GitLab.com runners
   *) todo "Self-hosted GitLab: the runner must allow Docker-in-Docker (privileged = true under [runners.docker] in config.toml)." ;; esac
 glvar() {  # glvar KEY VALUE [flags]: replaces the variable, value goes through stdin
   local k="$1" v="$2"; shift 2
-  if [ "$DRY" = 1 ]; then printf '  · would set CI/CD variable %s\n' "$k"; return; fi
+  if [ "$DRY" = 1 ]; then would 'set CI/CD variable %s\n' "$k"; return; fi
   glab variable delete "$k" >/dev/null 2>&1 || true
   printf '%s' "$v" > "$TMP/val"
   glab variable set "$k" "$@" < "$TMP/val" >/dev/null 2>&1 || {
@@ -715,7 +727,7 @@ printf 'user = "%s:%s"\n' "$PP_BB_USER" "$PP_BB_TOKEN" > "$TMP/curlrc"
 BBR="https://api.bitbucket.org/2.0/repositories/$PP_BB_REPO"
 bb() { curl -sS -K "$TMP/curlrc" -H 'Content-Type: application/json' -o "$TMP/resp" -w '%{http_code}' "$@"; }
 bbvar() {  # bbvar KEY VALUE secured(true|false)
-  if [ "$DRY" = 1 ]; then printf '  · would set repository variable %s\n' "$1"; return; fi
+  if [ "$DRY" = 1 ]; then would 'set repository variable %s\n' "$1"; return; fi
   printf '{"key":"%s","value":"%s","secured":%s}' "$1" "$(jesc "$2")" "$3" > "$TMP/body"
   local code; code="$(bb -X POST "$BBR/pipelines_config/variables/" -d @"$TMP/body")"
   if [ "$code" = 409 ] || grep -q 'already exists' "$TMP/resp" 2>/dev/null; then
@@ -725,7 +737,7 @@ bbvar() {  # bbvar KEY VALUE secured(true|false)
   fi
   case "$code" in 2*) ok "Repository variable $1 saved" ;; *) die "Bitbucket refused to save $1 (HTTP $code). Check the token's scopes." ;; esac
 }
-if [ "$DRY" = 1 ]; then printf '  · would enable Pipelines\n'
+if [ "$DRY" = 1 ]; then would 'enable Pipelines\n'
 else
   code="$(bb -X PUT "$BBR/pipelines_config" -d '{"enabled":true}')"
   case "$code" in 2*) ok "Pipelines are enabled" ;; 401|403) die "Bitbucket rejected the token (HTTP $code)." ;; *) die "Couldn't enable Pipelines (HTTP $code)." ;; esac
@@ -762,7 +774,7 @@ jcli who-am-i >/dev/null 2>&1 || die "Jenkins didn't accept that username and to
 ok "Connected to $PP_JENKINS_URL"
 xesc() { local s="$1"; s="${s//&/&amp;}"; s="${s//</&lt;}"; s="${s//>/&gt;}"; s="${s//\"/&quot;}"; printf '%s' "$s"; }
 jcred() {  # jcred ID FILE: creates or updates a global credential
-  if [ "$DRY" = 1 ]; then printf '  · would save credential %s\n' "$1"; return; fi
+  if [ "$DRY" = 1 ]; then would 'save credential %s\n' "$1"; return; fi
   jcli create-credentials-by-xml system::system::jenkins _ < "$2" >/dev/null 2>&1 \
     || jcli update-credentials-by-xml system::system::jenkins _ "$1" < "$2" >/dev/null 2>&1 \
     || die "Couldn't save the credential $1. Your Jenkins user needs Credentials/Create rights."
@@ -817,7 +829,7 @@ EOF
 jcred @JCRED@ "$TMP/str.xml"
 #@end
 jset() {  # jset KEY VALUE: sets KEY = '...' in the Jenkinsfile's environment block
-  if [ "$DRY" = 1 ]; then printf '  · would set %s in Jenkinsfile\n' "$1"; return; fi
+  if [ "$DRY" = 1 ]; then would 'set %s in Jenkinsfile\n' "$1"; return; fi
   sed "s#^\(    $1 *= \)'[^']*'#\1'$2'#" Jenkinsfile > "$TMP/Jenkinsfile" && cat "$TMP/Jenkinsfile" > Jenkinsfile
 }
 jset REGISTRY "$PP_REGISTRY"
@@ -853,7 +865,7 @@ cat > "$TMP/job.xml" <<EOF
   </factory>
 </org.jenkinsci.plugins.workflow.multibranch.WorkflowMultiBranchProject>
 EOF
-if [ "$DRY" = 1 ]; then printf '  · would create the Multibranch Pipeline job @APP@\n'
+if [ "$DRY" = 1 ]; then would 'create the Multibranch Pipeline job @APP@\n'
 elif jcli get-job "@APP@" >/dev/null 2>&1; then jcli update-job "@APP@" < "$TMP/job.xml" >/dev/null && ok "Updated the Multibranch Pipeline job @APP@"
 else jcli create-job "@APP@" < "$TMP/job.xml" >/dev/null && ok "Created the Multibranch Pipeline job @APP@"; fi
 todo "Check that the Jenkins agent has Docker@JKHELM@ (docker version@JKHELMCMD@ in a test job)."
@@ -862,7 +874,7 @@ todo "Check that the Jenkins agent has Docker@JKHELM@ (docker version@JKHELMCMD@
 # ------------------------------------------------------------------ 5. ship it
 step "First push"
 FILES=(@FILES@)
-if [ "$DRY" = 1 ]; then printf '  · would offer to commit and push the PipelinePass files\n'
+if [ "$DRY" = 1 ]; then would 'offer to commit and push the PipelinePass files\n'
 elif ! git rev-parse --git-dir >/dev/null 2>&1; then todo "This folder isn't a git repository yet. Commit the files and push to @BRANCH@."
 elif [ -z "$(git status --porcelain -- "${FILES[@]}" requirements.txt package-lock.json Jenkinsfile 2>/dev/null)" ]; then ok "Files are already committed"
 elif confirm "Commit the PipelinePass files and push now? This starts your first pipeline."; then
@@ -878,7 +890,9 @@ else todo "Commit the files and push to @BRANCH@ when you're ready."; fi
 for u in ${URLS[@]+"${URLS[@]}"}; do ok "After the first deploy: $u"; done
 #@end
 printf '\n'
-if [ "${#LEFT[@]}" -eq 0 ]; then
+if [ "$DRY" = 1 ]; then
+  printf '%sDry run: the lines with · are what it would do. Nothing was changed.%s\n' "$B" "$N"
+elif [ "${#LEFT[@]}" -eq 0 ]; then
   printf '%s%s✓ All set.%s Every push to @BRANCH@ now tests, builds@SHIPS@.\n' "$B" "$G" "$N"
 else
   printf '%sAlmost there. Left for you:%s\n' "$B" "$N"

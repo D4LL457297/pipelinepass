@@ -35,6 +35,8 @@ jobs:
         run: tests/deploy-scripts.sh
       - name: Setup helper's OIDC trust for GitHub to AWS and Google Cloud, against stand-in CLIs
         run: tests/oidc-setup.sh
+      - name: The one-line command's dry run changes nothing (folder, GitHub, cloud), against stand-in CLIs
+        run: tests/install-dry-run.sh
       - name: Validate every stack (YAML, shell syntax, rendered chart)
         run: |
           cd tools
