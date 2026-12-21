@@ -4,7 +4,7 @@ Versions follow `MAJOR.MINOR.PATCH`. While PipelinePass is in beta the major ver
 new features bump the middle number, fixes bump the last one. Every release is a git tag and a
 GitHub Release; the live site shows its version in the footer.
 
-## Unreleased
+## 0.11.0 (2026-12-21)
 
 - **Nothing is released or deployed without passing verification.** A push to `main` no longer publishes
   anything by itself. The release is made by the last job of verify.yml, only after every required check on
