@@ -1,6 +1,6 @@
 # Known issues
 
-What doesn't work yet in the live version (**0.12.3**), and what to do about it.
+What doesn't work yet in the live version (**0.12.4**), and what to do about it.
 
 Found something that isn't here? [Open an issue](https://github.com/D4LL457297/pipelinepass/issues). For a
 security problem, see [SECURITY.md](SECURITY.md) instead.
@@ -15,6 +15,7 @@ security problem, see [SECURITY.md](SECURITY.md) instead.
 
 | Status | Meaning |
 | --- | --- |
+| Fix shipped, being verified | The fix is in this version and its automated test passes. The warning stays until the fix has also been checked independently. |
 | Fixed next | The fix is done and tested, and ships in the next release. |
 | Open | Not fixed yet. |
 
@@ -22,7 +23,7 @@ security problem, see [SECURITY.md](SECURITY.md) instead.
 
 | Issue | Status | Until then |
 | --- | --- | --- |
-| **Secrets in the image.** `.env.production` and other `.env.*` files that git doesn't ignore can be copied into the Docker image (`.env` itself is excluded). | Fixed next | Add `.env.*` to `.dockerignore`, or keep those files out of the project folder. |
+| **Secrets in the image.** Up to 0.12.3, the generated `.dockerignore` excluded only `.env`, so `.env.production`, `.env.local` and other environment files could be copied into the Docker image by `COPY . .`. From 0.12.4 it excludes them all, in any folder, and the one-line install adds the same rules to a `.dockerignore` of your own (asking first). Every release now has to pass a test that builds real images with dummy credentials and searches every layer for them. | Fix shipped, being verified | Projects set up before 0.12.4, or where you kept your own `.dockerignore`: [add the lines below](#upgrade-projects-set-up-before-0124) before you build an image. |
 | **Your Helm chart overwritten.** Files of your own inside an existing `chart/` folder aren't listed as conflicts, so choosing to replace can overwrite them. | Fixed next | Rename your own `chart/` folder before installing, or choose **keep** when asked. |
 
 ## 🟠 High
@@ -46,3 +47,34 @@ security problem, see [SECURITY.md](SECURITY.md) instead.
 | Very old Python apps (3.6-era pinned packages) fail: the image uses Python 3.12. | Open | Update the pinned packages to versions that support Python 3.12. |
 | Gradle wrappers older than 8.5 fail on the image's Java 21. | Open | Update the wrapper: `./gradlew wrapper --gradle-version 8.10`. |
 | GitHub shows a Node.js 20 deprecation warning for `azure/setup-helm@v4` and `gradle/actions/setup-gradle@v4` in generated workflows. Harmless for now. | Fixed next | Change them to `@v5` in your workflow if you'd like the warning gone. |
+
+## Upgrade projects set up before 0.12.4
+
+The `.dockerignore` that PipelinePass generated before 0.12.4 lets environment files other than `.env` into your
+image. Add these lines to the **end** of `.dockerignore` (the `!` lines keep the empty template `.env.example`, and
+must come after the others):
+
+```
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!**/.env.example
+```
+
+Or, from your project folder:
+
+```bash
+printf '%s\n' '.env' '.env.*' '**/.env' '**/.env.*' '!.env.example' '!**/.env.example' >> .dockerignore
+```
+
+Check what your build would receive (it should list only `.env.example` files, or nothing):
+
+```bash
+printf 'FROM busybox\nCOPY . /ctx\nRUN find /ctx -name ".env*"\n' | docker build --no-cache --progress=plain -f - .
+```
+
+If you built or pushed an image from a folder that had such files, treat the values in them as exposed: change
+those passwords and keys, and delete the old images from your registry. Images built by your CI pipeline only
+contain files committed to git.

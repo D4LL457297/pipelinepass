@@ -4,6 +4,23 @@ Versions follow `MAJOR.MINOR.PATCH`. While PipelinePass is in beta the major ver
 new features bump the middle number, fixes bump the last one. Every release is a git tag and a
 GitHub Release; the live site shows its version in the footer.
 
+## 0.12.4 (2026-12-21)
+
+- **Environment files stay out of your image.** The generated `.dockerignore` excluded only `.env`, so with the
+  generated `COPY . .`, files such as `.env.production`, `.env.local` and `.env.development` could be copied into
+  the Docker image along with the secrets in them. It now excludes `.env`, `.env.*` and the same files in any
+  folder, and keeps the empty template `.env.example`. This covers the page's ZIP and the one-line install.
+- **Your own `.dockerignore` is kept.** The one-line install no longer offers to replace it: it adds only the
+  missing rules after your lines, asks first like for any other file, and undo puts yours back. If you keep
+  yours or stop, it warns and prints the lines to add.
+- **A new release requirement:** `tests/image-secrets.sh` builds real images for every language with dummy
+  credentials in every kind of environment file, and searches every layer, the image config and its history
+  for them; it also checks what the build context receives. Nothing is published unless it passes.
+- **Projects set up earlier:** [KNOWN_ISSUES.md](KNOWN_ISSUES.md#upgrade-projects-set-up-before-0124) has the
+  lines to add and a command to check.
+- **A separate security warning** beside the install command: add `.env.*` to your `.dockerignore` before
+  building. It stays until the fix has been verified independently.
+
 ## 0.12.3 (2026-12-21)
 
 - **Known issues have severity levels**, so you can judge your own risk: 🔴 Critical (credentials could be

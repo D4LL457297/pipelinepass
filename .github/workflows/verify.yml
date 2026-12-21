@@ -203,12 +203,25 @@ jobs:
       - name: Deploy with ssh-deploy.sh, roll back a broken version, refuse an unknown host key
         run: tests/e2e-ssh.sh kg-sample:ci
 
+  # A release requirement: no environment file, and no secret in one, reaches an image built from the generated
+  # files (dummy credentials, every layer searched). The release job below needs it, so a failure blocks publishing.
+  image-secrets:
+    name: No .env secrets in the image (real Docker builds, dummy credentials)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Generated .dockerignore, your own .dockerignore, and real images searched layer by layer
+        run: tests/image-secrets.sh
+
   # The only way anything is published: on a push to main, after every job above passed. It confirms the commit
   # is still main's head, creates the GitHub Release with verification.json attached, then moves the production
   # branch (what Cloudflare deploys to pipelinepass.com) to it. If any job failed, this job fails and nothing moves.
   release:
     name: Publish the verified release
-    needs: [generator, runtime, frameworks, setup-helper, ssh-target]
+    needs: [generator, runtime, frameworks, setup-helper, ssh-target, image-secrets]
     if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

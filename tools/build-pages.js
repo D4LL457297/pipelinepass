@@ -170,6 +170,7 @@ fs.writeFileSync(path.join(ROOT, 'security.html'), page({
 <li>The deploy account's token doesn't expire. To replace it, delete the secret <code>pipelinepass-deployer-token</code> in your app's namespace and run the helper again.</li>
 <li>With GitLab, Jenkins or Bitbucket, the AWS access key and the Google Cloud key don't expire (on GitHub there are none), nor does the VM deploy key. Running the helper again replaces them (and the CI secrets) with new ones.</li>
 <li>On ECS, each environment gets its own Application Load Balancer, which AWS bills by the hour.</li>
+<li>The generated <code>.dockerignore</code> keeps <code>.env</code>, <code>.env.*</code> and the same files in any folder out of your image (the empty template <code>.env.example</code> stays). If you already have a <code>.dockerignore</code>, the one-line command keeps your lines and, after asking, only adds those rules at the end. Every release has to pass a test that builds real images with dummy credentials and searches every layer for them. Projects set up before 0.12.4: <a href="${REPO}/blob/main/KNOWN_ISSUES.md#upgrade-projects-set-up-before-0124">add these lines</a>.</li>
 <li>When the setup helper commits, the commit holds only PipelinePass's files (and the requirements.txt or package-lock.json it touched). Anything else you had staged stays staged and out of it. If your branch has earlier commits that aren't pushed yet, it says so before pushing them along.</li>
 </ul>
 
