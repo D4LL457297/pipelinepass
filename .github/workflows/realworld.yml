@@ -1,4 +1,4 @@
-# Real-world check, run by hand: PipelinePass on ~45 public repositories (tests/realworld/cases.json), each on
+# Real-world check, run by hand (or when its cases change on dev): PipelinePass on ~45 public repositories (tests/realworld/cases.json), each on
 # its own runner. Detection runs the page's own code on the checkout; then the first deploy runs as a user's
 # first push would: the generated test step in the generated CI image, the generated Dockerfile, and the
 # container must answer HTTP on its port. The summary is the first-deploy success rate.
@@ -6,6 +6,9 @@ name: realworld
 
 on:
   workflow_dispatch:
+  push:
+    branches: [dev]
+    paths: ['tests/realworld/**', '.github/workflows/realworld.yml']
 
 permissions:
   contents: read
