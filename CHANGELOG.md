@@ -16,6 +16,8 @@ GitHub Release; the live site shows its version in the footer.
   settings if it has them, and otherwise checks only for real errors (syntax errors, undefined names).
 - **Python images build packages that need a compiler** (psycopg2, packages without a wheel for this Python)
   in a separate stage, and Django images collect their static files.
+- **Python test dependencies kept apart** (`requirements-dev.txt`, `requirements-test.txt`) are installed
+  for the test step.
 - **Go:** a `go.mod` that asks for a newer Go gets it instead of failing; templates, static files and config go
   in the image with the binary; SQLite apps (go-sqlite3) are linked statically.
 - **Node:** creating a missing `package-lock.json`, and the image's install, no longer run the project's own

@@ -48,7 +48,10 @@
     },
     python: {
       label: 'Python 3.12', port: 8000, image: 'python:3.12-slim', hasStart: true,
-      setup: c => ['pip install -r requirements.txt', 'pip install pytest' + (c.lint ? ' ruff' : '')],
+      // Test-only requirements files, when the project keeps its test dependencies apart
+      setup: c => ['pip install -r requirements.txt',
+        'for f in requirements-dev.txt requirements-test.txt requirements_dev.txt requirements_test.txt; do if [ -f "$f" ]; then pip install -r "$f"; fi; done',
+        'pip install pytest' + (c.lint ? ' ruff' : '')],
       // The project's own Ruff settings if it has them; otherwise only real errors (syntax errors, undefined
       // names, broken comparisons). Ruff's default rule set grows between releases, and style rules there failed
       // the first push of 10 of 12 real projects in tests/realworld.
