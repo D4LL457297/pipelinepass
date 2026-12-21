@@ -112,9 +112,7 @@ jobs:
           # shellcheck disable=SC2086
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "aquasec/trivy:$TRIVY_VERSION" image $TRIVY_FLAGS kg-sample
       - name: Create a throwaway Kubernetes cluster (kind)
-        uses: helm/kind-action@v1
-        with:
-          cluster_name: kg
+        run: tools/kind-up.sh kg
       - uses: azure/setup-helm@v4
         with:
           version: v3.16.2
@@ -181,9 +179,7 @@ jobs:
           node tools/emit.js node out
           docker build --pull -t kg-sample:ci examples/node
       - name: Create a throwaway Kubernetes cluster (kind)
-        uses: helm/kind-action@v1
-        with:
-          cluster_name: kg
+        run: tools/kind-up.sh kg
       - uses: azure/setup-helm@v4
         with:
           version: v3.16.2

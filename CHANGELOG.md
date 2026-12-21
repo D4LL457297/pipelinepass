@@ -13,6 +13,10 @@ GitHub Release; the live site shows its version in the footer.
   `production` branch that pipelinepass.com is deployed from. If any check fails, there is no tag, no release
   and no website update; the site stays on the last verified release. A new test runs this gate against a
   stand-in GitHub and a real git remote.
+- **Root cause of the v0.10.0 verification failure, fixed.** The Kubernetes job failed before any of our
+  steps ran: the cluster tool downloaded `kubectl` once, with no retry, and that connection was dropped after
+  60 seconds, so no cluster was created (1 failure in 89 runs). The cluster is now set up by our own script,
+  with pinned versions, checksums and retries.
 
 ## 0.10.1 (2026-12-21)
 
