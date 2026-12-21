@@ -4,7 +4,7 @@ Versions follow `MAJOR.MINOR.PATCH`. While PipelinePass is in beta the major ver
 new features bump the middle number, fixes bump the last one. Every release is a git tag and a
 GitHub Release; the live site shows its version in the footer.
 
-## Unreleased
+## 0.9.0 (2026-12-21)
 
 - **Your existing files are safe.** The one-line install writes to a temporary folder first and compares: new
   files are added, identical ones left alone, and if any of yours differ it lists them and asks: replace them,
