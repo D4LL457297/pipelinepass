@@ -58,7 +58,7 @@ fresh; BEFORE="$(snap)"
 PP_EXISTING=replace inst || fail "replace: failed"
 B="$(cd "$W/repo" && echo .pipelinepass-backup/*/)"; B="${B%/}"
 grep -q '^PipelinePass: [0-9]* files added, 2 replaced, 0 already up to date.$' "$W/out.txt" || fail "replace: summary wrong"
-grep -qF "To undo: bash $B/undo.sh" "$W/out.txt" || fail "replace: undo command not shown"
+grep -qF "To undo these file changes: bash $B/undo.sh" "$W/out.txt" || fail "replace: undo command not shown"
 if [ -L "$W/repo/docker-compose.yml" ] || ! grep -q 'services:' "$W/repo/docker-compose.yml"; then fail "replace: docker-compose.yml not replaced"; fi
 [ "$(cat "$W/outside.yml")" = 'services: {}' ] || fail "replace: wrote through the symlink to a file outside the project"
 [ "$(cd "$W/repo" && git status --porcelain --ignored -- .pipelinepass-backup)" = '!! .pipelinepass-backup/' ] || fail "replace: git doesn't ignore the backup folder"

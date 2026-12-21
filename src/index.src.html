@@ -279,7 +279,7 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 .tile small{font:500 11.5px Inter,sans-serif;color:var(--mute);line-height:1.2}
 .tile:disabled{cursor:default}
 .tile[data-text] .ic{display:none}.tile[data-text]{font:700 17px "Inter Tight",Inter,sans-serif;letter-spacing:.01em}
-#q-add{grid-template-columns:repeat(6,minmax(0,1fr))}
+
 .tile[hidden]{display:none}
 
 .drop{margin-top:20px;border:2px dashed var(--line);border-radius:12px;padding:14px;text-align:center;color:var(--mute);font-size:14px}
@@ -307,6 +307,9 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 .runas button[aria-pressed=true]{background:var(--ink);color:var(--bg)}.runas button[aria-pressed=true] small{color:inherit;opacity:.8}
 .look{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;font-size:13.5px;color:var(--mute)}
 .look span{flex:1 1 100%;font-weight:600}
+.assure{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:4px 18px;font-size:13.5px;color:var(--ink)}
+.assure li::before{content:'✓';color:var(--ok);font-weight:800;margin-right:6px}
+.assure-n{margin:6px 0 0;font-size:12.5px;line-height:1.5;color:var(--mute)}
 .look button i{display:inline-flex;vertical-align:-4px;margin-right:6px}
 .look button{border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:600 14px Inter,sans-serif;min-height:40px;padding:0 12px}
 .look button:hover{border-color:var(--ink)}
@@ -402,6 +405,7 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
         <div class="runas" role="group" aria-label="How to run it"><button type="button" data-run="dry">Dry run first<small>shows every change, makes none</small></button><button type="button" data-run="real">Run it<small>writes the files, asks before setup</small></button></div>
         <div class="one"><code id="r-one"></code><button type="button" id="r-copy">Copy</button></div>
         <div class="copied" id="r-copied"></div>
+        <ul class="assure"><li>Existing files protected</li><li>Automatic backups</li><li>Reversible local file changes</li></ul><p class="assure-n"><b>Undo restores files in this folder only.</b> It doesn't undo commits or pushes, CI settings and secrets, or cloud resources the setup helper creates.</p>
         <div class="look"><span>Look before you run it:</span><button type="button" id="r-view"><i data-icon="file" data-size="18"></i>Read the script</button><button type="button" id="r-zip" hidden><i data-icon="download" data-size="18"></i>Download the files</button><button type="button" id="r-files">See the files</button></div>
         <a class="vb" id="vb" href="#tested"><b>✓</b><span>How this stack is tested<small id="vb-s"></small></span></a>
         <div class="fld2"><label>App name<input id="e-app" data-k="app" maxlength="40" placeholder="my-app"></label><label id="e-hostw">Your domain<input id="e-host" data-k="host" maxlength="100" inputmode="url" placeholder="app.example.com"></label></div>
@@ -423,7 +427,7 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
     <p>pipelinepass.com builds this script from the choices in your link, with the same open-source generator that runs on this page (<a href="https://github.com/D4LL457297/pipelinepass/blob/main/gen.js">gen.js on GitHub</a>). It:</p>
     <ul>
       <li id="sv-files"></li>
-      <li>adds the files you don't have. If any are already there and different, it lists them and asks first: replace them (yours are saved, and one command, <code>bash .pipelinepass-backup/&lt;time&gt;/undo.sh</code>, puts everything back), keep yours, or stop. Without a terminal to ask, it stops.</li>
+      <li>adds the files you don't have. If any are already there and different, it lists them and asks first: replace them (yours are saved, and one command, <code>bash .pipelinepass-backup/&lt;time&gt;/undo.sh</code>, puts the files back), keep yours, or stop. Without a terminal to ask, it stops. Undo covers files in this folder only: not commits, pushes, CI settings or cloud resources.</li>
       <li>then asks before it runs <code>pipelinepass-up.sh</code>, the setup helper.</li>
       <li>with <code>--dry-run</code>, writes nothing at all: it lists the files it would add or replace, then shows every command the setup helper would run, with the policies it would create.</li>
     </ul>
@@ -438,7 +442,7 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 <section class="gen" id="generator"><div class="wrap">
   <div class="cz-intro"><h2>Customize</h2><p>Same result as Quick start: change any detail on the left, read the files on the right, then use the command below.</p>
     <div class="runas" role="group" aria-label="How to run it"><button type="button" data-run="dry">Dry run first<small>shows every change, makes none</small></button><button type="button" data-run="real">Run it<small>writes the files, asks before setup</small></button></div>
-    <div class="one"><code id="c-one"></code><button type="button" id="c-copy">Copy</button></div><div class="copied" id="c-copied"></div></div>
+    <div class="one"><code id="c-one"></code><button type="button" id="c-copy">Copy</button></div><div class="copied" id="c-copied"></div><ul class="assure"><li>Existing files protected</li><li>Automatic backups</li><li>Reversible local file changes</li></ul><p class="assure-n"><b>Undo restores files in this folder only.</b> It doesn't undo commits or pushes, CI settings and secrets, or cloud resources the setup helper creates.</p></div>
   <form class="cfg" id="cfg" autocomplete="off"><details id="stackbox" open>
     <summary><h2>Settings</h2><span class="chg" aria-hidden="true"></span><span id="stacksum"></span></summary>
     <div class="cfg-body">
@@ -1448,6 +1452,7 @@ const ICONS = {
   search: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',
   folder: '<path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>',
   file: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>',
+  clipcheck: '<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4V3h6v1M9 13l2 2 4-4"/>',
   download: '<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14"/>'
 };
 const icon = (n, size) => '<svg class="i" width="' + (size || 28) + '" height="' + (size || 28) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[n] + '</svg>';
@@ -1464,7 +1469,7 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
   $('q-run').innerHTML = [['helm', ic('kubernetes', 'boxes'), 'Kubernetes', 'Helm'], ['ecs', icon('boxes'), 'AWS ECS', 'Fargate'], ['cloudrun', icon('cloudrun'), 'Cloud Run', 'Google Cloud'], ['fly', icon('balloon'), 'Fly.io', 'machines'],
     ['render', icon('globe'), 'Render', 'web service'], ['ssh', icon('terminal'), 'Your VM', 'over SSH'], ['none', ic('docker', 'boxes'), 'Image only', 'no deploy']]
     .map(([v, i, n, s]) => tile('data-k="deploy" data-v="' + v + '"', i, n, s)).join('') + tile('data-t="staging"', icon('stages'), 'Staging', 'approve before prod');
-  $('q-add').innerHTML = [['scan', 'shield', 'Trivy', 'security scan'], ['lint', 'checks', 'Lint', 'code checks'], ['postgres', 'database', 'Postgres', 'local dev'], ['redis', 'zap', 'Redis', 'local dev'], ['ingress', 'lock', 'HTTPS domain', 'free certificate'], ['hpa', 'trend', 'Autoscale', 'when busy']]
+  $('q-add').innerHTML = [['scan', 'shield', 'Trivy', 'security scan'], ['lint', 'checks', 'Lint', 'code checks'], ['strict', 'clipcheck', 'Require tests', 'fail if none found'], ['postgres', 'database', 'Postgres', 'local dev'], ['redis', 'zap', 'Redis', 'local dev'], ['ingress', 'lock', 'HTTPS domain', 'free certificate'], ['hpa', 'trend', 'Autoscale', 'when busy']]
     .map(([k, e, n, s]) => tile('data-t="' + k + '"', icon(e), n, s)).join('');
 
   const SHORT = [
@@ -1517,7 +1522,7 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
   function render() {
     const c = G.config, helm = c.deploy === 'helm', live = c.deploy !== 'none';
     document.querySelectorAll('#easy .tile[data-k]').forEach(b => b.setAttribute('aria-pressed', String(c[b.dataset.k] === b.dataset.v)));
-    const on = { staging: c.envs === 'staging', ingress: c.ingress, scan: c.scan, lint: c.lint, postgres: c.postgres, redis: c.redis, hpa: c.hpa };
+    const on = { staging: c.envs === 'staging', ingress: c.ingress, scan: c.scan, lint: c.lint, strict: c.strict, postgres: c.postgres, redis: c.redis, hpa: c.hpa };
     document.querySelectorAll('#easy .tile[data-t]').forEach(b => {
       b.setAttribute('aria-pressed', String(!!on[b.dataset.t]));
       const show = { staging: live, ingress: helm || c.deploy === 'ssh', hpa: helm }[b.dataset.t];
@@ -1562,7 +1567,8 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
     }
     syncForm(); window.ppRender();
   });
-  $('q-none').addEventListener('click', () => { ['scan', 'lint', 'postgres', 'redis', 'hpa'].forEach(k => S[k] = false); syncForm(); window.ppRender(); });
+  // Clears every add-on tile, so nothing stays on that this view doesn't show.
+  $('q-none').addEventListener('click', () => { ['scan', 'lint', 'strict', 'postgres', 'redis', 'ingress', 'hpa'].forEach(k => S[k] = false); syncForm(); window.ppRender(); });
   ['app', 'host'].forEach(k => $('e-' + k).addEventListener('input', e => { S[k] = e.target.value; syncForm(); window.ppRender(); }));
   $('r-copy').addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(oneLiner()); $('r-copied').textContent = runMode === 'dry' ? 'Copied. Paste it in your project folder: it lists every change and makes none.' : 'Copied. Open a terminal in your project folder and paste it.'; }
