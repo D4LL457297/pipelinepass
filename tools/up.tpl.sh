@@ -95,10 +95,11 @@ grep -q '"start"' package.json 2>/dev/null || [ -f server.js ] || warn "The cont
 [ -f requirements.txt ] || die "No requirements.txt here. Create one (pip freeze > requirements.txt) and run this again."
 #@if pyserver
 if grep -qi '^@PYSERVER@' requirements.txt; then ok "@PYSERVER@ is in requirements.txt"
-else
-  if [ "$DRY" = 1 ]; then would 'add @PYSERVER@ to requirements.txt\n'; else pp_track requirements.txt; printf '\n@PYSERVER@\n' >> requirements.txt; pp_written requirements.txt; fi
+elif [ "$DRY" = 1 ]; then would 'add @PYSERVER@ to requirements.txt (asks first)\n'
+elif confirm "Add @PYSERVER@ to requirements.txt? Your app's container starts with it. Nothing else in the file changes."; then
+  pp_track requirements.txt; printf '\n@PYSERVER@\n' >> requirements.txt; pp_written requirements.txt
   ok "Added @PYSERVER@ to requirements.txt (it starts your app in the container)"
-fi
+else todo "Add @PYSERVER@ to requirements.txt: the container starts your app with it."; fi
 #@end
 ok "requirements.txt is there"
 #@end
@@ -927,25 +928,76 @@ todo "Check that the Jenkins agent has Docker@JKHELM@ (docker version@JKHELMCMD@
 #@end
 
 # ------------------------------------------------------------------ 5. ship it
-step "First push"
 FILES=(@FILES@)
-# Only PipelinePass's files (and the requirements.txt / package-lock.json it may have touched) go in the commit:
-# anything else you have staged stays staged and out of it.
-PP_PATHS=(); for f in "${FILES[@]}" requirements.txt package-lock.json; do [ -e "$f" ] && PP_PATHS+=("$f"); done
+# What goes in the commit: PipelinePass's files, a package-lock.json it may have created, and of requirements.txt
+# only the line it adds. The commit is built in a separate index, so your working files and anything you have
+# staged stay exactly as they are, and a change of yours in requirements.txt is never committed for you.
+PP_PATHS=(); PP_REQ=0
+if [ "$DRY" = 0 ] && git rev-parse --git-dir >/dev/null 2>&1; then
+  # package-lock.json only if it isn't in git yet: one you already track keeps your own changes out of this commit.
+  PP_CAND=("${FILES[@]}"); git cat-file -e HEAD:package-lock.json 2>/dev/null || PP_CAND+=(package-lock.json)
+  for f in "${PP_CAND[@]}"; do
+    { [ -e "$f" ] || [ -L "$f" ]; } && ! git check-ignore -q -- "$f" && [ -n "$(git status --porcelain -- "$f")" ] && PP_PATHS+=("$f")
+  done
+#@if pyserver
+  if grep -qi '^@PYSERVER@' requirements.txt 2>/dev/null; then
+    if git cat-file -e HEAD:requirements.txt 2>/dev/null; then grep -qi '^@PYSERVER@' < <(git show HEAD:requirements.txt) || PP_REQ=1
+    elif ! git check-ignore -q requirements.txt; then PP_REQ=2; fi
+  fi
+#@end
+fi
+pp_commit() {
+  local idx="$TMP/index" old p blob mode had_head=0
+  old="$(git rev-parse -q --verify HEAD || true)"; [ -n "$old" ] && had_head=1
+  if [ "$had_head" = 1 ]; then GIT_INDEX_FILE="$idx" git read-tree HEAD; else GIT_INDEX_FILE="$idx" git read-tree --empty; fi
+  [ "${#PP_PATHS[@]}" -eq 0 ] || GIT_INDEX_FILE="$idx" git add -A -- "${PP_PATHS[@]}"
+#@if pyserver
+  if [ "$PP_REQ" = 1 ]; then
+    mode="$(git ls-tree HEAD -- requirements.txt | cut -d' ' -f1)"
+    blob="$({ git show HEAD:requirements.txt; printf '\n%s\n' '@PYSERVER@'; } | git hash-object -w --stdin)"
+    GIT_INDEX_FILE="$idx" git update-index --cacheinfo "$mode,$blob,requirements.txt"
+  elif [ "$PP_REQ" = 2 ]; then GIT_INDEX_FILE="$idx" git add -- requirements.txt; fi
+#@end
+  GIT_INDEX_FILE="$idx" git commit -q -m "Add PipelinePass pipeline" || return 1
+  # Your index: a path you hadn't staged anything for now matches the new commit; one you had keeps what you staged.
+  for p in ${PP_PATHS[@]+"${PP_PATHS[@]}"} $([ "$PP_REQ" != 0 ] && echo requirements.txt); do
+    if [ "$(git ls-files -s -- "$p" | awk '{print $1, $2}')" = "$([ "$had_head" = 1 ] && git ls-tree "$old" -- "$p" | awk '{print $1, $3}')" ]; then git reset -q -- "$p" 2>/dev/null || git rm -q --cached -- "$p"
+    else
+#@if pyserver
+      if [ "$p" = requirements.txt ] && ! grep -qi '^@PYSERVER@' < <(git show ":requirements.txt"); then
+        blob="$({ git show ":requirements.txt"; printf '\n%s\n' '@PYSERVER@'; } | git hash-object -w --stdin)"
+        git update-index --cacheinfo "$(git ls-files -s -- requirements.txt | cut -d' ' -f1),$blob,requirements.txt"
+      fi
+#@end
+      ok "What you had staged in $p is still staged"
+    fi
+  done
+}
+step "First push"
 if [ "$DRY" = 1 ]; then would 'offer to commit and push the PipelinePass files (only those)\n'
 elif ! git rev-parse --git-dir >/dev/null 2>&1; then todo "This folder isn't a git repository yet. Commit the files and push to @BRANCH@."
-elif [ -z "$(git status --porcelain -- "${PP_PATHS[@]}" 2>/dev/null)" ]; then ok "Files are already committed"
+elif [ "${#PP_PATHS[@]}" -eq 0 ] && [ "$PP_REQ" = 0 ]; then ok "Files are already committed"
 else
-  BR="$(git rev-parse --abbrev-ref HEAD)"
+  BR="$(git symbolic-ref --short -q HEAD || git rev-parse --abbrev-ref HEAD)"
+  git rev-parse -q --verify HEAD >/dev/null || warn "This repository has no commits yet, so your own code isn't in git: only the files listed below go in this first commit. Commit your app as well, or the first pipeline has nothing to build."
   AHEAD="$(git rev-list --count HEAD --not --remotes 2>/dev/null || echo 0)"
-  OTHER="$(git diff --cached --name-only 2>/dev/null | grep -vxF -f <(printf '%s\n' "${PP_PATHS[@]}") || true)"
-  [ -n "$OTHER" ] && ok "Your other staged changes stay staged and won't be part of this commit"
+  OTHER="$({ git diff --cached --name-only; git diff --name-only; git ls-files --others --exclude-standard; } 2>/dev/null | grep -vxF -f <(printf '%s\n' ${PP_PATHS[@]+"${PP_PATHS[@]}"} requirements.txt) | sort -u || true)"
+  printf '  The commit holds these, and nothing else:\n'
+  for f in ${PP_PATHS[@]+"${PP_PATHS[@]}"}; do printf '    %s\n' "$f"; done
+#@if pyserver
+  [ "$PP_REQ" = 1 ] && printf '    requirements.txt (only the @PYSERVER@ line)\n'
+  [ "$PP_REQ" = 2 ] && printf '    requirements.txt (not in git yet, and your app needs it)\n'
+#@end
+  [ -n "$OTHER" ] && ok "Your other changes, staged or not, stay as they are and won't be part of this commit"
   [ "${AHEAD:-0}" -gt 0 ] && warn "$BR has $AHEAD earlier commit(s) that aren't on origin yet: pushing sends them too"
-  if confirm "Commit only the PipelinePass files and push $BR now? This starts your first pipeline$([ "$PROD_BLOCKED" = 1 ] && printf ' (staging deploys, production stays blocked)')."; then
-    git add -- "${PP_PATHS[@]}"
-    git commit -m "Add PipelinePass pipeline" --only -- "${PP_PATHS[@]}" >/dev/null && ok "Committed ${#PP_PATHS[@]} files, nothing else"
-    git push -u origin HEAD && ok "Pushed $BR"
-    [ "$BR" = "@BRANCH@" ] || todo "You pushed $BR. Deploys only run from @BRANCH@: merge it there when you're ready."
+  if confirm "Commit these and push $BR now? This starts your first pipeline$([ "$PROD_BLOCKED" = 1 ] && printf ' (staging deploys, production stays blocked)')."; then
+    if ! pp_commit; then todo "The commit didn't go through (see above), so nothing was committed or pushed. Fix that, then run ./pipelinepass-up.sh again."
+    else
+      ok "Committed only the files listed"
+      if git push -u origin HEAD; then ok "Pushed $BR"
+        [ "$BR" = "@BRANCH@" ] || todo "You pushed $BR. Deploys only run from @BRANCH@: merge it there when you're ready."
+      else todo "The push failed (see above), so no pipeline ran. Your commit is safe locally: once you can push to origin, run git push -u origin $BR"; fi
+    fi
   else todo "Commit the files and push to @BRANCH@ when you're ready."; fi
 fi
 

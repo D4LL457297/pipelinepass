@@ -49,6 +49,8 @@ jobs:
         run: tests/install-dry-run.sh
       - name: Existing files are only replaced when you say so, and undo puts them back (a real git repository)
         run: tests/existing-files.sh
+      - name: "Your project's own files: 12 scenarios end to end (Dockerfile, CI, Helm chart, .env, uncommitted and staged work, interrupted, twice, undo, dry run, declining, permissions)"
+        run: tests/file-safety.sh
       - name: Validate every stack (YAML, shell syntax, rendered chart)
         run: |
           cd tools
@@ -113,7 +115,7 @@ jobs:
           docker run --rm -v /var/run/docker.sock:/var/run/docker.sock "aquasec/trivy:$TRIVY_VERSION" image $TRIVY_FLAGS kg-sample
       - name: Create a throwaway Kubernetes cluster (kind)
         run: tools/kind-up.sh kg
-      - uses: azure/setup-helm@v4
+      - uses: azure/setup-helm@v5
         with:
           version: v3.16.2
       - name: Deploy the generated Helm chart (Ingress + autoscaling on) and call the app
@@ -180,7 +182,7 @@ jobs:
           docker build --pull -t kg-sample:ci examples/node
       - name: Create a throwaway Kubernetes cluster (kind)
         run: tools/kind-up.sh kg
-      - uses: azure/setup-helm@v4
+      - uses: azure/setup-helm@v5
         with:
           version: v3.16.2
       - name: Run pipelinepass-up.sh, then deploy with the kubeconfig it uploaded

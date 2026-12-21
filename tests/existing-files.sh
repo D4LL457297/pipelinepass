@@ -71,7 +71,7 @@ pass "replace: yours saved, a symlink replaced (not written through), backup ign
 (cd "$W/repo" && PATH="$STUB:$PATH" PP_YES=1 PP_UNDO_DIR="$W/repo/$B" bash ./pipelinepass-up.sh </dev/null > "$W/out.txt" 2>&1) || fail "helper failed"
 grep -q '^gunicorn$' "$W/repo/requirements.txt" || fail "helper: gunicorn not added"
 grep -q "main has 1 earlier commit(s) that aren't on origin yet: pushing sends them too" "$W/out.txt" || fail "helper: no warning about the earlier unpushed commit"
-grep -q "Your other staged changes stay staged and won't be part of this commit" "$W/out.txt" || fail "helper: didn't say other staged changes stay out"
+grep -q "Your other changes, staged or not, stay as they are and won.t be part of this commit" "$W/out.txt" || fail "helper: didn't say other staged changes stay out"
 (cd "$W/repo" && git show --name-only --format= HEAD) > "$W/committed"
 grep -qx TODO.md "$W/committed" && fail "helper: committed your unrelated staged file"
 grep -qx .github/workflows/ci.yml "$W/committed" && grep -qx requirements.txt "$W/committed" || fail "helper: PipelinePass files or requirements.txt not committed"

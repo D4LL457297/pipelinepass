@@ -4,6 +4,38 @@ Versions follow `MAJOR.MINOR.PATCH`. While PipelinePass is in beta the major ver
 new features bump the middle number, fixes bump the last one. Every release is a git tag and a
 GitHub Release; the live site shows its version in the footer.
 
+## Unreleased
+
+- **Your project's files, tested in twelve scenarios.** A new check (`tests/file-safety.sh`, on every change)
+  runs the install and the setup helper for real against projects that already have a Dockerfile, a CI
+  workflow, a Helm chart, `.env` files, uncommitted and staged work, and answers the questions through a real
+  terminal. It found and this release fixes:
+  - **Your uncommitted edits to requirements.txt could be committed.** The helper committed the whole file
+    when it added gunicorn. It now builds the commit separately: only the gunicorn line goes in, and your own
+    changes, staged or not, stay exactly as they were. It lists what the commit holds before asking, and asks
+    before it adds gunicorn at all.
+  - **A rejected commit could still push.** If a commit hook rejected the commit, the helper pushed anyway,
+    sending any earlier unpushed commits. Now nothing is pushed. A push that fails (no access) is reported
+    with the command to push later, instead of ending in "All set".
+  - **An interrupted install left no undo.** `undo.sh` was written after the files; it's now written, with
+    the backup, before the first file changes. An interrupted install says how to recover, and the next run
+    says it's finishing one.
+  - **Two installs in the same second shared a backup folder**, so the second could overwrite the first's
+    record and saved files. Each install now gets its own.
+  - **Your own templates in `chart/` would have been deployed with PipelinePass's chart.** They're now listed
+    as conflicts, and replacing moves them to the backup (undo puts them back). Your other workflows and
+    charts are left alone, and it says so.
+  - **A folder it couldn't write to could stop it half way.** It now checks first, names the folder and the
+    fix, and changes nothing.
+  - **In a repository with no commits yet, the helper stopped at "First push"** (it asked git for a branch
+    name that doesn't exist until the first commit). It now commits PipelinePass's files and warns that your
+    own code isn't in git yet.
+  - **`.env.production` and other `.env.*` files could be copied into the image.** `.dockerignore` now
+    leaves out every `.env` file except `.env.example`.
+- **Actions on Node.js 24.** Generated pipelines use `azure/setup-helm@v5` and
+  `gradle/actions/setup-gradle@v5`, so they no longer warn that Node.js 20 is deprecated; the project's own
+  checks use `upload-artifact@v6` and `download-artifact@v7`.
+
 ## 0.12.0 (2026-12-21)
 
 - **Gradle projects get past the setup helper.** It checked every Java project for a `pom.xml` and stopped

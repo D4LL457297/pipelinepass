@@ -51,7 +51,7 @@ jobs:
           mkdir -p out && cp "$RUNNER_TEMP/rw/results.json" "out/${{ matrix.i }}.json" 2>/dev/null || true
           (cd "$RUNNER_TEMP/rw/run" && tar -czf "$GITHUB_WORKSPACE/out/${{ matrix.i }}-logs.tgz" ./*.logs) || true
       - if: always()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: rw-${{ matrix.i }}
           path: out/
@@ -63,14 +63,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - uses: actions/download-artifact@v5
+      - uses: actions/download-artifact@v7
         with:
           pattern: rw-*
           merge-multiple: true
           path: out
       - name: Summary
         run: node tests/realworld/summary.mjs out | tee -a "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         with:
           name: rw-all
           path: out/*.json
