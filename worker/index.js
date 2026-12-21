@@ -50,7 +50,7 @@ function table(title, cols, rows) {
 
 function page(inner) {
   return new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex">' +
-    '<title>PipelinePass installs</title><link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml"><style>' +
+    '<title>PipelinePass installs</title><link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml"><style>' +
     'body{margin:0;padding:24px;background:#0d1116;color:#e6edf3;font:15px/1.5 Inter,system-ui,sans-serif}main{max-width:900px;margin:auto}' +
     'h1{font-size:24px}h2{font-size:16px;margin:28px 0 8px;color:#22c55e}table{width:100%;border-collapse:collapse;background:#121820;border:1px solid #263342}' +
     'th,td{padding:7px 10px;border-bottom:1px solid #263342;text-align:left}th{color:#8b98a8;font-weight:600}td:last-child,th:last-child{text-align:right}' +

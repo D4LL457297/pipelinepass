@@ -24,7 +24,7 @@ ul.list{padding-left:20px}ul.list li{margin:6px 0}ul.plain li{margin:8px 0}code{
 footer{background:var(--panel);border-top:1px solid var(--line);padding:20px 0;font-size:14px;color:var(--mute)}
 @media(max-width:560px){header nav a:not(:first-child){display:none}}`;
 
-const logo = '<svg width="32" height="34" viewBox="0 0 32 34" aria-hidden="true"><defs><linearGradient id="pp-l" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b3170e"/><stop offset="1" stop-color="#7a0e08"/></linearGradient><linearGradient id="pp-r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5f4f"/><stop offset="1" stop-color="#e8251a"/></linearGradient><linearGradient id="pp-t" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#ff7d70"/><stop offset="1" stop-color="#ffb0a7"/></linearGradient><radialGradient id="pp-s"><stop offset="0" stop-color="#000" stop-opacity=".35"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs><ellipse cx="16" cy="31" rx="13" ry="2.6" fill="url(#pp-s)"/><polygon points="16,2 29,9 16,16 3,9" fill="url(#pp-t)"/><polygon points="3,9 16,16 16,30 3,23" fill="url(#pp-l)"/><polygon points="16,16 29,9 29,23 16,30" fill="url(#pp-r)"/><path d="M16,16 16,30" stroke="#5c0a06" stroke-opacity=".35" stroke-width=".8"/><g transform="matrix(1.3,0.7,0,1,3,9)"><path d="M2.6 11.2 V2.8 H5.2 a2.4 2.4 0 0 1 0 4.8 H2.6" fill="none" stroke="#fff" stroke-width="1.9" stroke-linejoin="round"/></g><path d="M18.4,20.4 21.3,23.5 26.6,15" fill="none" stroke="#0b0d0e" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const logo = '<svg width="160" height="32" viewBox="0 0 160 32" aria-hidden="true"><path fill="#ff493d" d="M14 0 28 8v16l-14 8L0 24V8Z"/><path fill="#ff8976" d="M0 8 14 0l14 8-14 8Z"/><path fill="#c42032" d="M0 8l14 8v16L0 24Z"/><path transform="matrix(1 .5714 0 1 0 8)" fill="white" fill-rule="evenodd" d="M2.5 13.5v-11H8a3.75 3.75 0 0 1 0 7.5H5.4v3.5Zm2.9-6H8a1.25 1.25 0 0 0 0-2.5H5.4Z"/><path stroke="#14191f" stroke-width="2.8" fill="none" d="m16.4 21.3 3.3 3.1 6-10"/><text x="36" y="23" textLength="123" lengthAdjust="spacingAndGlyphs" font-family="Inter,Helvetica Neue,Arial,sans-serif" font-weight="750" font-size="21" letter-spacing="-.7" fill="#f3f6fa">Pipeline<tspan fill="#ff5449">Pass</tspan></text></svg>';
 
 function page({ title, desc, url, body, foot }) {
   return `<!DOCTYPE html>
@@ -41,15 +41,15 @@ function page({ title, desc, url, body, foot }) {
 <meta property="og:description" content="${esc(desc)}">
 <meta property="og:image" content="${SITE}/og.png">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="/favicon.ico?v=2" sizes="48x48">
-<link rel="icon" href="/favicon.svg?v=2" type="image/svg+xml">
-<link rel="icon" href="/favicon-32.png?v=2" type="image/png" sizes="32x32">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2">
+<link rel="icon" href="/favicon.ico?v=3" sizes="48x48">
+<link rel="icon" href="/favicon.svg?v=3" type="image/svg+xml">
+<link rel="icon" href="/favicon-32.png?v=3" type="image/png" sizes="32x32">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png?v=3">
 <link rel="stylesheet" href="/assets/fonts/fonts.css">
 <style>${css}</style>
 </head>
 <body>
-<header><div class="wrap"><a class="logo" href="/">${logo}<span>Pipeline<b style="color:var(--red)">Pass</b></span></a><nav><a href="/#start">Generator</a><a href="/#fix">Fix an error</a><a href="/docs">Docs</a><a href="/security">Security</a><a href="https://github.com/D4LL457297/pipelinepass">GitHub</a></nav></div></header>
+<header><div class="wrap"><a class="logo" href="/" aria-label="PipelinePass">${logo}</a><nav><a href="/#start">Generator</a><a href="/#fix">Fix an error</a><a href="/docs">Docs</a><a href="/security">Security</a><a href="https://github.com/D4LL457297/pipelinepass">GitHub</a></nav></div></header>
 <main><div class="wrap">
 ${body}
 </div></main>

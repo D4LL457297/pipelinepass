@@ -17,6 +17,8 @@ GitHub Release; the live site shows its version in the footer.
   steps ran: the cluster tool downloaded `kubectl` once, with no retry, and that connection was dropped after
   60 seconds, so no cluster was created (1 failure in 89 runs). The cluster is now set up by our own script,
   with pinned versions, checksums and retries.
+- **New logo** in the site header on every page, the browser tab icon (SVG, with PNG and ICO fallbacks and an
+  Apple touch icon), the link preview image, and Organization markup that tells Google which logo to show.
 
 ## 0.10.1 (2026-12-21)
 
