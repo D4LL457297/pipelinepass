@@ -30,8 +30,6 @@ GitHub Release; the live site shows its version in the footer.
   - **In a repository with no commits yet, the helper stopped at "First push"** (it asked git for a branch
     name that doesn't exist until the first commit). It now commits PipelinePass's files and warns that your
     own code isn't in git yet.
-  - **`.env.production` and other `.env.*` files could be copied into the image.** `.dockerignore` now
-    leaves out every `.env` file except `.env.example`.
 - **A holdout batch of 20 repositories** (`tests/realworld/holdout.json`) the detection rules weren't
   written from: 6 Python, 6 Node.js, 4 Go, 4 Java, with the expected answers written down first. Its first
   run, with the generator frozen, is kept as it was in `tests/realworld/results/holdout-1-initial.md`:
@@ -48,6 +46,30 @@ GitHub Release; the live site shows its version in the footer.
 - **Actions on Node.js 24.** Generated pipelines use `azure/setup-helm@v5` and
   `gradle/actions/setup-gradle@v5`, so they no longer warn that Node.js 20 is deprecated; the project's own
   checks use `upload-artifact@v6` and `download-artifact@v7`.
+
+## 0.12.4 (2026-12-21)
+
+- **Environment files stay out of your image.** The generated `.dockerignore` excluded only `.env`, so with the
+  generated `COPY . .`, files such as `.env.production`, `.env.local` and `.env.development` could be copied into
+  the Docker image along with the secrets in them. It now excludes `.env`, `.env.*` and the same files in any
+  folder, and keeps the empty template `.env.example`. This covers the page's ZIP and the one-line install.
+- **Your own `.dockerignore` is kept.** The one-line install no longer offers to replace it: it adds only the
+  missing rules after your lines, asks first like for any other file, and undo puts yours back. If you keep
+  yours or stop, it warns and prints the lines to add.
+- **A new release requirement:** `tests/image-secrets.sh` builds real images for every language with dummy
+  credentials in every kind of environment file, and searches every layer, the image config and its history
+  for them; it also checks what the build context receives. Nothing is published unless it passes.
+- **Projects set up earlier:** [KNOWN_ISSUES.md](KNOWN_ISSUES.md#upgrade-projects-set-up-before-0124) has the
+  lines to add and a command to check.
+- **A separate security warning** beside the install command: add `.env.*` to your `.dockerignore` before
+  building. It stays until the fix has been verified independently.
+
+## 0.12.3 (2026-12-21)
+
+- **Known issues have severity levels**, so you can judge your own risk: 🔴 Critical (credentials could be
+  exposed, or files overwritten), 🟠 High (an unintended commit, a half-done install, a failed deploy) and
+  🟡 Compatibility (a setup that isn't supported yet). The warning beside the install command says how many are
+  critical. The generator is unchanged.
 
 ## 0.12.2 (2026-12-21)
 

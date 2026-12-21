@@ -643,8 +643,13 @@
     }
   }
 
+  // Environment files hold secrets: none of them may reach the image, wherever they are in the project. Docker
+  // applies .dockerignore before files enter the build context, so excluded files are never sent to the build.
+  // The template .env.example holds no values and stays in. Kept last: the ! lines must come after the excludes.
+  const ENV_IGNORE = ['.env', '.env.*', '**/.env', '**/.env.*', '!.env.example', '!**/.env.example'];
+
   function dockerignore(c) {
-    const common = ['.git', '.env', '.env.*', '!.env.example', '*.log', 'chart/', 'docker-compose.yml', 'PREFLIGHT.md', '.cache', '.go', '.m2'];
+    const common = ['.git', '*.log', 'chart/', 'docker-compose.yml', 'PREFLIGHT.md', '.cache', '.go', '.m2'];
     if (c.deploy !== 'helm' && c.deploy !== 'none') common.push('deploy/', '.flyctl/', 'ecs/', 'fly.toml');
     if (oidc(c) && c.deploy === 'cloudrun') common.push('gha-creds-*.json');
     const extra = {
@@ -655,7 +660,7 @@
     }[c.lang];
     if (c.fw === 'next') extra.push('.next');
     if (c.fw === 'nest') extra.push('dist');
-    return common.concat(extra).join('\n') + '\n';
+    return common.concat(extra, ENV_IGNORE).join('\n') + '\n';
   }
 
   // ---------------------------------------------------------------- Helm
@@ -2341,6 +2346,24 @@ fi
       lines.push("cat > \"$OUT/" + p + "\" <<'KG_EOF'", body.replace(/\n$/, ''), 'KG_EOF', '');
     });
     lines.push('chmod +x "$OUT/pipelinepass-up.sh"',
+      "# Your own .dockerignore is kept: PipelinePass only adds the rules that keep environment files (and the secrets",
+      "# in them) out of the image, after your lines. Nothing of yours is removed.",
+      "PP_DI_ADD=\"\"",
+      "if [ -f .dockerignore ] && [ ! -L .dockerignore ]; then",
+      "  cp .dockerignore \"$OUT/.dockerignore\"",
+      "  for r in " + ENV_IGNORE.map(r => "'" + r + "'").join(' ') + "; do grep -qxF -- \"$r\" .dockerignore || PP_DI_ADD=\"$PP_DI_ADD$r\"$'\\n'; done",
+      "  if [ -n \"$PP_DI_ADD\" ]; then",
+      "    [ -z \"$(tail -c1 .dockerignore)\" ] || echo >> \"$OUT/.dockerignore\"",
+      "    printf '# Added by PipelinePass: keep environment files (and the secrets in them) out of the image\\n%s' \"$PP_DI_ADD\" >> \"$OUT/.dockerignore\"",
+      "  fi",
+      "fi",
+      "pp_di_note() { if [ \"$1\" = .dockerignore ] && [ -n \"$PP_DI_ADD\" ]; then printf '; it only adds rules that keep .env files out of the image, nothing of yours is removed'; fi; }",
+      "pp_di_warn() {",
+      "  [ -n \"$PP_DI_ADD\" ] || return 0",
+      "  echo \"Warning: your .dockerignore still lets environment files such as .env.production into your Docker image.\" >&2",
+      "  echo \"  Before you build an image, add these lines to the end of .dockerignore:\" >&2",
+      "  printf '%s' \"$PP_DI_ADD\" | sed 's/^/    /' >&2",
+      "}",
       '# Compare with what is already here',
       'PP_NEW=(); PP_DIFF=(); PP_MOVE=(); PP_SAME=0',
       'pp_ours() { local x; for x in "${PP_FILES[@]}"; do [ "$x" = "$1" ] && return 0; done; return 1; }',
@@ -2368,7 +2391,7 @@ fi
       '  for f in "${PP_FILES[@]}"; do',
       '    if [ ! -e "$f" ] && [ ! -L "$f" ]; then echo "  + $f (new)"',
       '    elif [ ! -L "$f" ] && cmp -s "$f" "$OUT/$f"; then echo "  = $f (unchanged)"',
-      '    else echo "  ~ $f (already here and different: $(pp_diffstat "$f"); you would be asked before it is replaced)"; fi',
+      '    else echo "  ~ $f (already here and different: $(pp_diffstat "$f")$(pp_di_note "$f"); you would be asked before it is replaced)"; fi',
       '  done',
       '  for f in ${PP_MOVE[@]+"${PP_MOVE[@]}"}; do echo "  ! $f (yours, in PipelinePass\'s chart folder, so it would be deployed with it; you would be asked before it is moved to the backup)"; done',
       '  [ "${#PP_RO[@]}" -eq 0 ] || { echo; pp_ro_msg; }',
@@ -2385,7 +2408,7 @@ fi
       'PP_TTY=0; { : </dev/tty; } 2>/dev/null && PP_TTY=1',
       'if [ "${#PP_DIFF[@]}" -gt 0 ] || [ "${#PP_MOVE[@]}" -gt 0 ]; then',
       '  echo "These files are already in your project and differ from PipelinePass\'s:"',
-      '  for f in ${PP_DIFF[@]+"${PP_DIFF[@]}"}; do echo "  ~ $f ($(pp_diffstat "$f"))"; done',
+      '  for f in ${PP_DIFF[@]+"${PP_DIFF[@]}"}; do echo "  ~ $f ($(pp_diffstat "$f")$(pp_di_note "$f"))"; done',
       '  for f in ${PP_MOVE[@]+"${PP_MOVE[@]}"}; do echo "  ! $f (yours, in PipelinePass\'s chart folder: it would be deployed with it, so replacing moves it to the backup)"; done',
       '  a="${PP_EXISTING:-}"',
       '  if [ -z "$a" ] && [ "$PP_TTY" = 1 ]; then',
@@ -2401,10 +2424,12 @@ fi
       '      rm -rf .pipelinepass-new && mkdir -p .pipelinepass-new && cp -R "$OUT/." .pipelinepass-new/ && printf \'*\\n\' > .pipelinepass-new/.gitignore',
       '      echo "Nothing in your project changed. PipelinePass\'s files are in .pipelinepass-new/ (git ignores that folder)."',
       '      echo "Compare with: diff -ru . .pipelinepass-new | less    Run the setup helper only once its files are in place."',
+      '      pp_di_warn',
       '      exit 0 ;;',
       '    *)',
       '      if [ -z "${PP_EXISTING:-}" ] && [ "$PP_TTY" = 0 ]; then echo "Stopped: no terminal to ask whether to replace them. Nothing was changed. Set PP_EXISTING=replace or PP_EXISTING=keep to choose." >&2',
       '      else echo "Stopped. Nothing was changed. See the differences first with: ... | bash -s -- --dry-run" >&2; fi',
+      '      pp_di_warn',
       '      exit 1 ;;',
       '  esac',
       'fi',
