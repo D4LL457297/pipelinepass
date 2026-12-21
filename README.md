@@ -85,3 +85,8 @@ Open an issue with the stack you picked and the error. Every fix becomes another
   release. Cloudflare Workers Builds deploys this branch as production (Settings → Build → Branch control).
 - Versions are `0.x.y` while in beta: new features bump the minor number, fixes bump the patch number.
 
+## License
+
+[MIT](LICENSE). The files PipelinePass generates into your project (pipelines, Dockerfiles, Helm charts, deploy scripts) are yours: use, change and share them with no conditions, no notice needed.
+
+To report a security problem, see [SECURITY.md](SECURITY.md).
