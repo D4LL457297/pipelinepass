@@ -56,6 +56,16 @@ secret() {
   printf '\n' >&2
   printf -v "$var" '%s' "$a"
 }
+# Started by the one-line installer, PP_UNDO_DIR is its undo record: changes to your files are added to it,
+# so its undo.sh puts them back too. pp_track before changing or creating a file, pp_written after.
+pp_undo() { [ "$DRY" = 0 ] && [ -n "${PP_UNDO_DIR:-}" ] && [ -f "$PP_UNDO_DIR/manifest" ]; }
+pp_track() {
+  pp_undo || return 0
+  if grep -qxF "new $1" "$PP_UNDO_DIR/manifest" || grep -qxF "replaced $1" "$PP_UNDO_DIR/manifest"; then return 0; fi
+  if [ -e "$1" ]; then mkdir -p "$PP_UNDO_DIR/files/$(dirname "$1")"; cp -P -p "$1" "$PP_UNDO_DIR/files/$1"; echo "replaced $1" >> "$PP_UNDO_DIR/manifest"
+  else echo "new $1" >> "$PP_UNDO_DIR/manifest"; fi
+}
+pp_written() { pp_undo && [ -e "$1" ] || return 0; mkdir -p "$PP_UNDO_DIR/written/$(dirname "$1")"; cp -p "$1" "$PP_UNDO_DIR/written/$1"; }
 jesc() { local s="$1"; s="${s//\\/\\\\}"; s="${s//\"/\\\"}"; printf '%s' "$s"; }
 confirm() {
   local a
@@ -76,7 +86,8 @@ step "Checking your project"
 if [ -f package-lock.json ]; then ok "package-lock.json is there"
 else
   need npm "Install Node.js 24 from https://nodejs.org"
-  run npm install --package-lock-only --no-audit --no-fund >/dev/null && ok "Created package-lock.json"
+  pp_track package-lock.json
+  run npm install --package-lock-only --no-audit --no-fund >/dev/null && pp_written package-lock.json && ok "Created package-lock.json"
 fi
 grep -q '"start"' package.json 2>/dev/null || [ -f server.js ] || warn "The container starts your app with \"@START@\". Check that file exists, or change the start command on pipelinepass.com."
 #@end
@@ -85,7 +96,7 @@ grep -q '"start"' package.json 2>/dev/null || [ -f server.js ] || warn "The cont
 #@if gunicorn
 if grep -qi '^gunicorn' requirements.txt; then ok "gunicorn is in requirements.txt"
 else
-  if [ "$DRY" = 1 ]; then would 'add gunicorn to requirements.txt\n'; else printf '\ngunicorn\n' >> requirements.txt; fi
+  if [ "$DRY" = 1 ]; then would 'add gunicorn to requirements.txt\n'; else pp_track requirements.txt; printf '\ngunicorn\n' >> requirements.txt; pp_written requirements.txt; fi
   ok "Added gunicorn to requirements.txt (it starts your app in the container)"
 fi
 #@end
@@ -868,7 +879,9 @@ jcred @JCRED@ "$TMP/str.xml"
 #@end
 jset() {  # jset KEY VALUE: sets KEY = '...' in the Jenkinsfile's environment block
   if [ "$DRY" = 1 ]; then would 'set %s in Jenkinsfile\n' "$1"; return; fi
+  pp_track Jenkinsfile
   sed "s#^\(    $1 *= \)'[^']*'#\1'$2'#" Jenkinsfile > "$TMP/Jenkinsfile" && cat "$TMP/Jenkinsfile" > Jenkinsfile
+  pp_written Jenkinsfile
 }
 jset REGISTRY "$PP_REGISTRY"
 jset IMAGE "$PP_REGISTRY_IMAGE"
@@ -912,17 +925,25 @@ todo "Check that the Jenkins agent has Docker@JKHELM@ (docker version@JKHELMCMD@
 # ------------------------------------------------------------------ 5. ship it
 step "First push"
 FILES=(@FILES@)
-if [ "$DRY" = 1 ]; then would 'offer to commit and push the PipelinePass files\n'
+# Only PipelinePass's files (and the requirements.txt / package-lock.json it may have touched) go in the commit:
+# anything else you have staged stays staged and out of it.
+PP_PATHS=(); for f in "${FILES[@]}" requirements.txt package-lock.json; do [ -e "$f" ] && PP_PATHS+=("$f"); done
+if [ "$DRY" = 1 ]; then would 'offer to commit and push the PipelinePass files (only those)\n'
 elif ! git rev-parse --git-dir >/dev/null 2>&1; then todo "This folder isn't a git repository yet. Commit the files and push to @BRANCH@."
-elif [ -z "$(git status --porcelain -- "${FILES[@]}" requirements.txt package-lock.json Jenkinsfile 2>/dev/null)" ]; then ok "Files are already committed"
-elif confirm "Commit the PipelinePass files and push now? This starts your first pipeline$([ "$PROD_BLOCKED" = 1 ] && printf ' (staging deploys, production stays blocked)')."; then
-  git add -- "${FILES[@]}" 2>/dev/null || true
-  git add -- requirements.txt package-lock.json 2>/dev/null || true
-  git commit -m "Add PipelinePass pipeline" >/dev/null && ok "Committed"
+elif [ -z "$(git status --porcelain -- "${PP_PATHS[@]}" 2>/dev/null)" ]; then ok "Files are already committed"
+else
   BR="$(git rev-parse --abbrev-ref HEAD)"
-  git push -u origin HEAD && ok "Pushed $BR"
-  [ "$BR" = "@BRANCH@" ] || todo "You pushed $BR. Deploys only run from @BRANCH@: merge it there when you're ready."
-else todo "Commit the files and push to @BRANCH@ when you're ready."; fi
+  AHEAD="$(git rev-list --count HEAD --not --remotes 2>/dev/null || echo 0)"
+  OTHER="$(git diff --cached --name-only 2>/dev/null | grep -vxF -f <(printf '%s\n' "${PP_PATHS[@]}") || true)"
+  [ -n "$OTHER" ] && ok "Your other staged changes stay staged and won't be part of this commit"
+  [ "${AHEAD:-0}" -gt 0 ] && warn "$BR has $AHEAD earlier commit(s) that aren't on origin yet: pushing sends them too"
+  if confirm "Commit only the PipelinePass files and push $BR now? This starts your first pipeline$([ "$PROD_BLOCKED" = 1 ] && printf ' (staging deploys, production stays blocked)')."; then
+    git add -- "${PP_PATHS[@]}"
+    git commit -m "Add PipelinePass pipeline" --only -- "${PP_PATHS[@]}" >/dev/null && ok "Committed ${#PP_PATHS[@]} files, nothing else"
+    git push -u origin HEAD && ok "Pushed $BR"
+    [ "$BR" = "@BRANCH@" ] || todo "You pushed $BR. Deploys only run from @BRANCH@: merge it there when you're ready."
+  else todo "Commit the files and push to @BRANCH@ when you're ready."; fi
+fi
 
 #@if ecs
 for u in ${URLS[@]+"${URLS[@]}"}; do ok "After the first deploy: $u"; done

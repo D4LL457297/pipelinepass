@@ -36,7 +36,7 @@ git add -A && git commit -qm "sample app"
 
 CFG="{ci:'github',lang:'node',app:'kg-sample',deploy:'helm',envs:'staging',ingress:true,hpa:true,host:'kg.example.com'}"
 node -e "const K=require('$ROOT/gen.js');process.stdout.write(K.install(K.generate($CFG)))" > "$W/install.sh"
-PP_NO_RUN=1 bash "$W/install.sh"
+PP_NO_RUN=1 PP_EXISTING=replace bash "$W/install.sh"
 
 run_helper() {
   PATH="$STUB:$PATH" PP_YES=1 PP_GHCR_TOKEN=dummy-read-token PP_EMAIL=ci@example.com PP_LB_TRIES=2 \

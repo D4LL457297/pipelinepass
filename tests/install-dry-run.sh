@@ -58,7 +58,7 @@ for CFG in "ci:'github',deploy:'none'" "ci:'github',deploy:'ecs',envs:'staging'"
   [ "$(snap)" = "$BEFORE" ] || fail "$CFG: the dry run changed the folder"
   [ ! -e "$W/repo/.pipelinepass-backup" ] || fail "$CFG: the dry run made a backup folder"
   grep -q '^  + .github/workflows/ci.yml (new)$' "$W/out.txt" || fail "$CFG: new file not listed"
-  grep -q "^  ~ Dockerfile (replaced: +[0-9]* -2 lines; yours is saved to .pipelinepass-backup/ first)$" "$W/out.txt" || fail "$CFG: replaced file not listed with its backup"
+  grep -q "^  ~ Dockerfile (already here and different: +[0-9]* -2 lines; you would be asked before it is replaced)$" "$W/out.txt" || fail "$CFG: existing different file not listed"
   grep -q 'Dry run: nothing will be changed' "$W/out.txt" || fail "$CFG: the setup helper's dry run didn't run"
   grep -q 'To do it for real, run the same command without' "$W/out.txt" || fail "$CFG: the dry run didn't finish"
   # Anything but reading is a change: gh secret/variable set, gh api -X PUT/POST, aws create/put/update/delete...
@@ -69,7 +69,10 @@ for CFG in "ci:'github',deploy:'none'" "ci:'github',deploy:'ecs',envs:'staging'"
   pass "dry run for {$CFG}: folder unchanged, files listed, the helper's dry run ran, no changes made"
 done
 
-# Without --dry-run, the same script writes the files (and backs up yours).
-(cd "$W/repo" && PP_NO_RUN=1 bash < "$W/install.sh" > "$W/out.txt" 2>&1) || fail "the real run failed"
-[ -f "$W/repo/.github/workflows/ci.yml" ] && ls "$W/repo/.pipelinepass-backup/"*/Dockerfile >/dev/null 2>&1 || fail "the real run didn't write the files and back up Dockerfile"
-pass "without --dry-run the same script writes the files and backs up yours"
+# Without --dry-run (and with no terminal to ask), a file that differs is never replaced: it stops, unchanged.
+# tests/existing-files.sh covers replace, keep and undo.
+BEFORE="$(snap)"
+(cd "$W/repo" && PP_NO_RUN=1 setsid bash < "$W/install.sh" > "$W/out.txt" 2>&1) && fail "the real run without a terminal replaced files instead of stopping"
+[ "$(snap)" = "$BEFORE" ] || fail "the real run without a terminal changed the folder"
+grep -q 'Stopped: no terminal to ask whether to replace them. Nothing was changed.' "$W/out.txt" || fail "the stop isn't explained"
+pass "without --dry-run and no terminal, an existing different file stops it: nothing changed"

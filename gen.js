@@ -1166,6 +1166,16 @@ secret() {
   printf '\n' >&2
   printf -v "$var" '%s' "$a"
 }
+# Started by the one-line installer, PP_UNDO_DIR is its undo record: changes to your files are added to it,
+# so its undo.sh puts them back too. pp_track before changing or creating a file, pp_written after.
+pp_undo() { [ "$DRY" = 0 ] && [ -n "$\{PP_UNDO_DIR:-}" ] && [ -f "$PP_UNDO_DIR/manifest" ]; }
+pp_track() {
+  pp_undo || return 0
+  if grep -qxF "new $1" "$PP_UNDO_DIR/manifest" || grep -qxF "replaced $1" "$PP_UNDO_DIR/manifest"; then return 0; fi
+  if [ -e "$1" ]; then mkdir -p "$PP_UNDO_DIR/files/$(dirname "$1")"; cp -P -p "$1" "$PP_UNDO_DIR/files/$1"; echo "replaced $1" >> "$PP_UNDO_DIR/manifest"
+  else echo "new $1" >> "$PP_UNDO_DIR/manifest"; fi
+}
+pp_written() { pp_undo && [ -e "$1" ] || return 0; mkdir -p "$PP_UNDO_DIR/written/$(dirname "$1")"; cp -p "$1" "$PP_UNDO_DIR/written/$1"; }
 jesc() { local s="$1"; s="$\{s//\\/\\\\}"; s="$\{s//\"/\\\"}"; printf '%s' "$s"; }
 confirm() {
   local a
@@ -1186,7 +1196,8 @@ step "Checking your project"
 if [ -f package-lock.json ]; then ok "package-lock.json is there"
 else
   need npm "Install Node.js 24 from https://nodejs.org"
-  run npm install --package-lock-only --no-audit --no-fund >/dev/null && ok "Created package-lock.json"
+  pp_track package-lock.json
+  run npm install --package-lock-only --no-audit --no-fund >/dev/null && pp_written package-lock.json && ok "Created package-lock.json"
 fi
 grep -q '"start"' package.json 2>/dev/null || [ -f server.js ] || warn "The container starts your app with \"@START@\". Check that file exists, or change the start command on pipelinepass.com."
 #@end
@@ -1195,7 +1206,7 @@ grep -q '"start"' package.json 2>/dev/null || [ -f server.js ] || warn "The cont
 #@if gunicorn
 if grep -qi '^gunicorn' requirements.txt; then ok "gunicorn is in requirements.txt"
 else
-  if [ "$DRY" = 1 ]; then would 'add gunicorn to requirements.txt\n'; else printf '\ngunicorn\n' >> requirements.txt; fi
+  if [ "$DRY" = 1 ]; then would 'add gunicorn to requirements.txt\n'; else pp_track requirements.txt; printf '\ngunicorn\n' >> requirements.txt; pp_written requirements.txt; fi
   ok "Added gunicorn to requirements.txt (it starts your app in the container)"
 fi
 #@end
@@ -1978,7 +1989,9 @@ jcred @JCRED@ "$TMP/str.xml"
 #@end
 jset() {  # jset KEY VALUE: sets KEY = '...' in the Jenkinsfile's environment block
   if [ "$DRY" = 1 ]; then would 'set %s in Jenkinsfile\n' "$1"; return; fi
+  pp_track Jenkinsfile
   sed "s#^\(    $1 *= \)'[^']*'#\1'$2'#" Jenkinsfile > "$TMP/Jenkinsfile" && cat "$TMP/Jenkinsfile" > Jenkinsfile
+  pp_written Jenkinsfile
 }
 jset REGISTRY "$PP_REGISTRY"
 jset IMAGE "$PP_REGISTRY_IMAGE"
@@ -2022,17 +2035,25 @@ todo "Check that the Jenkins agent has Docker@JKHELM@ (docker version@JKHELMCMD@
 # ------------------------------------------------------------------ 5. ship it
 step "First push"
 FILES=(@FILES@)
-if [ "$DRY" = 1 ]; then would 'offer to commit and push the PipelinePass files\n'
+# Only PipelinePass's files (and the requirements.txt / package-lock.json it may have touched) go in the commit:
+# anything else you have staged stays staged and out of it.
+PP_PATHS=(); for f in "$\{FILES[@]}" requirements.txt package-lock.json; do [ -e "$f" ] && PP_PATHS+=("$f"); done
+if [ "$DRY" = 1 ]; then would 'offer to commit and push the PipelinePass files (only those)\n'
 elif ! git rev-parse --git-dir >/dev/null 2>&1; then todo "This folder isn't a git repository yet. Commit the files and push to @BRANCH@."
-elif [ -z "$(git status --porcelain -- "$\{FILES[@]}" requirements.txt package-lock.json Jenkinsfile 2>/dev/null)" ]; then ok "Files are already committed"
-elif confirm "Commit the PipelinePass files and push now? This starts your first pipeline$([ "$PROD_BLOCKED" = 1 ] && printf ' (staging deploys, production stays blocked)')."; then
-  git add -- "$\{FILES[@]}" 2>/dev/null || true
-  git add -- requirements.txt package-lock.json 2>/dev/null || true
-  git commit -m "Add PipelinePass pipeline" >/dev/null && ok "Committed"
+elif [ -z "$(git status --porcelain -- "$\{PP_PATHS[@]}" 2>/dev/null)" ]; then ok "Files are already committed"
+else
   BR="$(git rev-parse --abbrev-ref HEAD)"
-  git push -u origin HEAD && ok "Pushed $BR"
-  [ "$BR" = "@BRANCH@" ] || todo "You pushed $BR. Deploys only run from @BRANCH@: merge it there when you're ready."
-else todo "Commit the files and push to @BRANCH@ when you're ready."; fi
+  AHEAD="$(git rev-list --count HEAD --not --remotes 2>/dev/null || echo 0)"
+  OTHER="$(git diff --cached --name-only 2>/dev/null | grep -vxF -f <(printf '%s\n' "$\{PP_PATHS[@]}") || true)"
+  [ -n "$OTHER" ] && ok "Your other staged changes stay staged and won't be part of this commit"
+  [ "$\{AHEAD:-0}" -gt 0 ] && warn "$BR has $AHEAD earlier commit(s) that aren't on origin yet: pushing sends them too"
+  if confirm "Commit only the PipelinePass files and push $BR now? This starts your first pipeline$([ "$PROD_BLOCKED" = 1 ] && printf ' (staging deploys, production stays blocked)')."; then
+    git add -- "$\{PP_PATHS[@]}"
+    git commit -m "Add PipelinePass pipeline" --only -- "$\{PP_PATHS[@]}" >/dev/null && ok "Committed $\{#PP_PATHS[@]} files, nothing else"
+    git push -u origin HEAD && ok "Pushed $BR"
+    [ "$BR" = "@BRANCH@" ] || todo "You pushed $BR. Deploys only run from @BRANCH@: merge it there when you're ready."
+  else todo "Commit the files and push to @BRANCH@ when you're ready."; fi
+fi
 
 #@if ecs
 for u in $\{URLS[@]+"$\{URLS[@]}"}; do ok "After the first deploy: $u"; done
@@ -2079,46 +2100,70 @@ fi
 
   const PLATNAME = { helm: 'your cluster', ecs: 'your AWS account', cloudrun: 'your Google Cloud project', fly: 'Fly.io', render: 'Render', ssh: 'your VM' };
   // One paste: writes every file, then offers to run the setup helper.
+  // The one-line installer. Files go to a temporary folder first and are compared with the project:
+  // new files are added, identical ones left alone, and files that differ are only replaced after you say so
+  // (yours are saved, and .pipelinepass-backup/<time>/undo.sh puts everything back). Without a terminal to ask,
+  // it changes nothing unless PP_EXISTING=replace or PP_EXISTING=keep says what to do.
+  const UNDO = [
+    '#!/usr/bin/env bash',
+    '# Undoes one PipelinePass install: restores the files it replaced and removes the files it added.',
+    '# A file you changed after PipelinePass wrote it is left alone (and listed), so your later work is never lost.',
+    '# This puts files back only. It does not undo a commit or push, or settings made in your CI or cloud.',
+    '#   bash undo.sh             undo',
+    '#   bash undo.sh --dry-run   only show what it would do',
+    'set -euo pipefail',
+    'D="$(cd "$(dirname "$0")" && pwd)"; cd "$D/../.."',
+    'DRY=0; [ "${1:-}" = "--dry-run" ] && DRY=1',
+    'do_() { if [ "$DRY" = 1 ]; then echo "  would $*"; else "$@"; fi; }',
+    'kept=0',
+    'while read -r kind f; do',
+    '  if [ -e "$f" ] || [ -L "$f" ]; then',
+    '    if ! cmp -s "$f" "$D/written/$f"; then echo "  kept $f: it changed after PipelinePass wrote it"; kept=1; continue; fi',
+    '    do_ rm -f "$f"',
+    '  fi',
+    '  if [ "$kind" = replaced ]; then do_ mkdir -p "$(dirname "$f")"; do_ cp -P -p "$D/files/$f" "$f"; echo "  restored $f"',
+    '  else echo "  removed $f"; [ "$DRY" = 1 ] || rmdir -p "$(dirname "$f")" 2>/dev/null || true; fi',
+    'done < <(sort -r "$D/manifest")',
+    'if [ "$DRY" = 1 ]; then echo "Dry run: nothing was changed."',
+    'elif [ "$kept" = 1 ]; then echo "Undone, except the files listed as kept. Their earlier versions are in $D/files/."',
+    'else echo "Undone. Your files are as they were before PipelinePass."; fi'
+  ];
   function install(g) {
     const names = Object.keys(g.files), plat = PLATNAME[g.config.deploy] ? ' and ' + PLATNAME[g.config.deploy] : '';
     const lines = ['#!/usr/bin/env bash', '# PipelinePass setup for ' + g.config.app + ' - run from your repository root',
-      '#   ... | bash                    writes the files below, then asks before it runs the setup helper',
+      '#   ... | bash                    adds the files below. If any already exist and differ, it shows them and asks',
+      '#                                 first: replace them (yours are saved, and one command undoes it), keep yours,',
+      '#                                 or stop. Then it asks before it runs the setup helper.',
       '#   ... | bash -s -- --dry-run    changes nothing: shows which files it would add or replace, then the',
       '#                                 setup helper\'s own dry run of everything it would set up',
+      '# Without a terminal it never replaces a file unless PP_EXISTING=replace (or PP_EXISTING=keep) is set.',
       'set -euo pipefail',
       'PP_DRY=0; [ "${1:-}" = "--dry-run" ] && PP_DRY=1',
       'PP_FILES=(' + names.map(n => "'" + n + "'").join(' ') + ')',
-      'if [ "$PP_DRY" = 1 ]; then',
-      '  # The files go to a temporary folder, deleted at the end. Nothing here is written.',
-      '  OUT="$(mktemp -d)"; trap \'rm -rf "$OUT"\' EXIT',
-      '  echo "PipelinePass dry run: nothing in this folder will change."',
-      'else',
-      '  OUT=.',
-      '  # Files this would replace are saved first, unless git can already restore them (tracked and unchanged).',
-      '  PP_BAK=".pipelinepass-backup/$(date +%Y%m%d-%H%M%S)"',
-      '  for f in "${PP_FILES[@]}"; do',
-      '    [ -e "$f" ] || continue',
-      '    if command -v git >/dev/null 2>&1 && git ls-files --error-unmatch -- "$f" >/dev/null 2>&1 && git diff --quiet HEAD -- "$f" 2>/dev/null; then continue; fi',
-      '    mkdir -p "$PP_BAK/$(dirname "$f")" && cp -p "$f" "$PP_BAK/$f"',
-      '  done',
-      '  [ -d "$PP_BAK" ] && echo "PipelinePass: your existing versions of files it replaces are saved in $PP_BAK"',
-      'fi',
+      '# Everything is written to a temporary folder first, deleted at the end.',
+      'OUT="$(mktemp -d)"; trap \'rm -rf "$OUT"\' EXIT',
+      '[ "$PP_DRY" = 1 ] && echo "PipelinePass dry run: nothing in this folder will change."',
       ''];
     Object.entries(g.files).forEach(([p, body]) => {
       if (p.includes('/')) lines.push("mkdir -p \"$OUT/" + p.slice(0, p.lastIndexOf('/')) + '"');
       lines.push("cat > \"$OUT/" + p + "\" <<'KG_EOF'", body.replace(/\n$/, ''), 'KG_EOF', '');
     });
     lines.push('chmod +x "$OUT/pipelinepass-up.sh"',
+      '# Compare with what is already here',
+      'PP_NEW=(); PP_DIFF=(); PP_SAME=0',
+      'for f in "${PP_FILES[@]}"; do',
+      '  if [ -d "$f" ] && [ ! -L "$f" ]; then echo "PipelinePass: $f is a folder here, but PipelinePass needs a file with that name. Nothing was changed." >&2; exit 1',
+      '  elif [ ! -e "$f" ] && [ ! -L "$f" ]; then PP_NEW+=("$f")',
+      '  elif [ ! -L "$f" ] && cmp -s "$f" "$OUT/$f"; then PP_SAME=$((PP_SAME + 1))',
+      '  else PP_DIFF+=("$f"); fi',
+      'done',
+      'pp_diffstat() { local a d; a="$(diff "$1" "$OUT/$1" 2>/dev/null | grep -c \'^>\' || true)"; d="$(diff "$1" "$OUT/$1" 2>/dev/null | grep -c \'^<\' || true)"; printf \'+%s -%s lines\' "$a" "$d"; }',
       'if [ "$PP_DRY" = 1 ]; then',
       '  echo "Files it would write (' + names.length + '):"',
       '  for f in "${PP_FILES[@]}"; do',
-      '    if [ ! -e "$f" ]; then echo "  + $f (new)"',
-      '    elif cmp -s "$f" "$OUT/$f"; then echo "  = $f (unchanged)"',
-      '    else',
-      '      a="$(diff "$f" "$OUT/$f" | grep -c \'^>\' || true)"; d="$(diff "$f" "$OUT/$f" | grep -c \'^<\' || true)"',
-      '      if command -v git >/dev/null 2>&1 && git ls-files --error-unmatch -- "$f" >/dev/null 2>&1 && git diff --quiet HEAD -- "$f" 2>/dev/null; then w="git can restore yours"; else w="yours is saved to .pipelinepass-backup/ first"; fi',
-      '      echo "  ~ $f (replaced: +$a -$d lines; $w)"',
-      '    fi',
+      '    if [ ! -e "$f" ] && [ ! -L "$f" ]; then echo "  + $f (new)"',
+      '    elif [ ! -L "$f" ] && cmp -s "$f" "$OUT/$f"; then echo "  = $f (unchanged)"',
+      '    else echo "  ~ $f (already here and different: $(pp_diffstat "$f"); you would be asked before it is replaced)"; fi',
       '  done',
       '  echo',
       '  echo "What the setup helper would do in ' + CIS[g.config.ci].label + plat.replace(/^ and /, ' and ') + ' (dry run, it changes nothing):"',
@@ -2127,8 +2172,53 @@ fi
       '  echo "To do it for real, run the same command without -s -- --dry-run."',
       '  exit 0',
       'fi',
-      'echo "PipelinePass: ' + names.length + ' files written."',
-      'if [ -z "${PP_NO_RUN:-}" ] && { : </dev/tty; } 2>/dev/null; then',
+      'PP_TTY=0; { : </dev/tty; } 2>/dev/null && PP_TTY=1',
+      'if [ "${#PP_DIFF[@]}" -gt 0 ]; then',
+      '  echo "These files are already in your project and differ from PipelinePass\'s:"',
+      '  for f in "${PP_DIFF[@]}"; do echo "  ~ $f ($(pp_diffstat "$f"))"; done',
+      '  a="${PP_EXISTING:-}"',
+      '  if [ -z "$a" ] && [ "$PP_TTY" = 1 ]; then',
+      '    echo "  r  replace them: yours are saved first, and one command undoes it"',
+      '    echo "  k  keep yours: PipelinePass\'s files go to .pipelinepass-new/ for you to compare, nothing else changes"',
+      '    echo "  s  stop: change nothing"',
+      "    printf 'Replace, keep or stop? [r/k/S] ' >&2",
+      '    read -r a </dev/tty || a=s',
+      '  fi',
+      '  case "$a" in',
+      '    r|R|replace) ;;',
+      '    k|K|keep)',
+      '      rm -rf .pipelinepass-new && mkdir -p .pipelinepass-new && cp -R "$OUT/." .pipelinepass-new/ && printf \'*\\n\' > .pipelinepass-new/.gitignore',
+      '      echo "Nothing in your project changed. PipelinePass\'s files are in .pipelinepass-new/ (git ignores that folder)."',
+      '      echo "Compare with: diff -ru . .pipelinepass-new | less    Run the setup helper only once its files are in place."',
+      '      exit 0 ;;',
+      '    *)',
+      '      if [ -z "${PP_EXISTING:-}" ] && [ "$PP_TTY" = 0 ]; then echo "Stopped: no terminal to ask whether to replace them. Nothing was changed. Set PP_EXISTING=replace or PP_EXISTING=keep to choose." >&2',
+      '      else echo "Stopped. Nothing was changed. See the differences first with: ... | bash -s -- --dry-run" >&2; fi',
+      '      exit 1 ;;',
+      '  esac',
+      'fi',
+      'if [ "${#PP_NEW[@]}" -eq 0 ] && [ "${#PP_DIFF[@]}" -eq 0 ]; then',
+      '  echo "PipelinePass: all ' + names.length + ' files are already here and up to date. Nothing was changed."',
+      'else',
+      '  # Undo record: what was replaced (saved in files/), what was added, and what was written (in written/), so',
+      '  # undo.sh puts back exactly this and leaves alone anything you change afterwards. Git ignores the folder.',
+      '  PP_BAK=".pipelinepass-backup/$(date +%Y%m%d-%H%M%S)"',
+      '  mkdir -p "$PP_BAK/files" "$PP_BAK/written"',
+      '  [ -f .pipelinepass-backup/.gitignore ] || printf \'*\\n\' > .pipelinepass-backup/.gitignore',
+      '  : > "$PP_BAK/manifest"',
+      '  for f in ${PP_DIFF[@]+"${PP_DIFF[@]}"}; do mkdir -p "$PP_BAK/files/$(dirname "$f")"; cp -P -p "$f" "$PP_BAK/files/$f"; echo "replaced $f" >> "$PP_BAK/manifest"; done',
+      '  for f in ${PP_NEW[@]+"${PP_NEW[@]}"}; do echo "new $f" >> "$PP_BAK/manifest"; done',
+      '  for f in ${PP_DIFF[@]+"${PP_DIFF[@]}"} ${PP_NEW[@]+"${PP_NEW[@]}"}; do',
+      '    mkdir -p "$(dirname "$f")" "$PP_BAK/written/$(dirname "$f")"',
+      '    rm -f "$f"  # a link is replaced, never written through',
+      '    cp -p "$OUT/$f" "$f"; cp -p "$OUT/$f" "$PP_BAK/written/$f"',
+      '  done',
+      "  cat > \"$PP_BAK/undo.sh\" <<'KG_EOF'", ...UNDO, 'KG_EOF',
+      '  echo "PipelinePass: ${#PP_NEW[@]} files added, ${#PP_DIFF[@]} replaced, $PP_SAME already up to date."',
+      '  echo "To undo: bash $PP_BAK/undo.sh  (add --dry-run to see what it would do first)"',
+      '  export PP_UNDO_DIR="$PWD/$PP_BAK"',
+      'fi',
+      'if [ -z "${PP_NO_RUN:-}" ] && [ "$PP_TTY" = 1 ]; then',
       "  printf 'Run the setup helper now? It connects your CI' >&2",
       "  printf '%s and tells you what is left. [Y/n] ' '" + plat + "' >&2",
       '  read -r a </dev/tty || a=n',
@@ -2209,6 +2299,7 @@ fi
     if (c.deploy === 'ssh') add('real', 'Deploy over SSH', 'Deployed over real SSH with Docker Compose to a container standing in for the VM: the app answers, a version that crashes is rolled back and fails the pipeline, and an unknown host key is refused.');
     if (c.ci === 'github' && ['none', 'ecs', 'cloudrun'].includes(c.deploy)) add('standin', 'Dry run changes nothing', 'The one-line command\'s dry run runs on every change against stand-ins for gh' + (c.deploy === 'none' ? '' : ' and ' + (c.deploy === 'ecs' ? 'aws' : 'gcloud')) + ': your folder is byte for byte the same afterwards, and no command that changes anything is sent.');
     else add('checked', 'Dry run', 'The dry run is tested on every change for GitHub stacks (image only, ECS and Cloud Run). This stack uses the same code, but its dry run isn\'t run in CI.');
+    add('real', 'Your existing files, and undo', 'In a throwaway git repository, for real: a file that differs is only replaced after you choose to, a symlink is never written through, undo.sh restores everything (including the setup helper\'s edits) but keeps a file you changed later, and the helper\'s commit holds only PipelinePass\'s files. Run with a GitHub + Python stack; the same install code serves every stack.');
     add('checked', 'All ' + combos().length.toLocaleString('en-US') + ' stacks', 'Every combination the generator can produce is parsed, syntax-checked and (for Helm) rendered on every change, and Require tests on every CI and language.');
     return v;
   }

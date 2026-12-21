@@ -4,6 +4,20 @@ Versions follow `MAJOR.MINOR.PATCH`. While PipelinePass is in beta the major ver
 new features bump the middle number, fixes bump the last one. Every release is a git tag and a
 GitHub Release; the live site shows its version in the footer.
 
+## Unreleased
+
+- **Your existing files are safe.** The one-line install writes to a temporary folder first and compares: new
+  files are added, identical ones left alone, and if any of yours differ it lists them and asks: replace them,
+  keep yours (its files go to `.pipelinepass-new/` to compare), or stop. Without a terminal it stops, unless
+  `PP_EXISTING=replace` or `PP_EXISTING=keep` is set. Before, it replaced them and only kept a backup.
+- **One command undoes an install:** `bash .pipelinepass-backup/<time>/undo.sh` (or `--dry-run` first) restores
+  the files it replaced and removes the ones it added, including the setup helper's own edits (gunicorn in
+  requirements.txt, a new package-lock.json, Jenkinsfile settings). A file you changed afterwards is kept. Git
+  ignores the backup folder. A symlink is replaced, never written through.
+- **The setup helper's commit holds only PipelinePass's files.** Anything else you had staged stays staged and
+  out of the commit, and it says so; it warns before pushing earlier commits that weren't pushed yet. Fixed: a
+  Python project's requirements.txt change could be left out of the commit.
+
 ## 0.8.1 (2026-12-20)
 
 - The release check under "How this stack is tested" works on the live site: each GitHub Release now carries

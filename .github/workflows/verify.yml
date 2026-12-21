@@ -43,6 +43,8 @@ jobs:
           tests/approval-gate.sh
       - name: The one-line command's dry run changes nothing (folder, GitHub, cloud), against stand-in CLIs
         run: tests/install-dry-run.sh
+      - name: Existing files are only replaced when you say so, and undo puts them back (a real git repository)
+        run: tests/existing-files.sh
       - name: Validate every stack (YAML, shell syntax, rendered chart)
         run: |
           cd tools

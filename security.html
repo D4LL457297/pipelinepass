@@ -53,9 +53,10 @@ footer{background:var(--panel);border-top:1px solid var(--line);padding:20px 0;f
 <p>The script:</p>
 <ul class="list plain">
 <li>writes the pipeline files into the folder you run it in, and nothing outside it</li>
-<li>first copies any of those files you already have, and git can't restore, to <code>.pipelinepass-backup/</code></li>
+<li>adds the files you don't have, and leaves identical ones alone. If any are already there and different, it lists them and asks first: <em>replace</em> (yours are saved to <code>.pipelinepass-backup/</code>, which git ignores), <em>keep yours</em> (its files go to <code>.pipelinepass-new/</code> for you to compare, nothing else changes) or <em>stop</em>. With no terminal to ask (in a script or CI), it stops unless <code>PP_EXISTING=replace</code> or <code>PP_EXISTING=keep</code> is set.</li>
+<li>leaves an undo: <code>bash .pipelinepass-backup/&lt;time&gt;/undo.sh</code> restores the files it replaced and removes the ones it added, including the setup helper's own edits (like adding gunicorn to requirements.txt). A file you changed afterwards is left alone. Undo puts files back; it doesn't undo a commit or push, or settings made in your CI or cloud.</li>
 <li>asks before it runs the setup helper (below). Answer no and nothing else happens.</li>
-<li>with <code>| bash -s -- --dry-run</code> on the end, writes nothing at all. It lists each file it would add or replace (with how many lines change, and whether yours would be backed up), then runs the setup helper's dry run: every command it would run against your CI and cloud, with the policies it would create, and none of them run.</li>
+<li>with <code>| bash -s -- --dry-run</code> on the end, writes nothing at all. It lists each file it would add, leave alone or ask to replace (with how many lines change), then runs the setup helper's dry run: every command it would run against your CI and cloud, with the policies it would create, and none of them run.</li>
 <li>doesn't use sudo and doesn't install anything</li>
 </ul>
 <p><strong>Read it before you run it:</strong> on the <a href="/#easy">Quick start</a>, the command starts as a dry run (switch to <em>Run it</em> for the real one), or pick <em>Read the script</em> to see the exact script, a download-read-run version of the command, and its SHA-256 so you can check that what you downloaded is what you read.</p>
@@ -99,7 +100,7 @@ footer{background:var(--panel);border-top:1px solid var(--line);padding:20px 0;f
 <li>The deploy account's token doesn't expire. To replace it, delete the secret <code>pipelinepass-deployer-token</code> in your app's namespace and run the helper again.</li>
 <li>With GitLab, Jenkins or Bitbucket, the AWS access key and the Google Cloud key don't expire (on GitHub there are none), nor does the VM deploy key. Running the helper again replaces them (and the CI secrets) with new ones.</li>
 <li>On ECS, each environment gets its own Application Load Balancer, which AWS bills by the hour.</li>
-<li>Backups only cover files git can't restore. Files that are committed and unchanged come back with <code>git checkout</code>.</li>
+<li>When the setup helper commits, the commit holds only PipelinePass's files (and the requirements.txt or package-lock.json it touched). Anything else you had staged stays staged and out of it. If your branch has earlier commits that aren't pushed yet, it says so before pushing them along.</li>
 </ul>
 
 <h2>Checked on every change</h2>

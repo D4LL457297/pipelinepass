@@ -434,7 +434,7 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
     <p>pipelinepass.com builds this script from the choices in your link, with the same open-source generator that runs on this page (<a href="https://github.com/D4LL457297/pipelinepass/blob/main/gen.js">gen.js on GitHub</a>). It:</p>
     <ul>
       <li id="sv-files"></li>
-      <li>first saves any of those files you already have, and git can't restore, to <code>.pipelinepass-backup/</code></li>
+      <li>adds the files you don't have. If any are already there and different, it lists them and asks first: replace them (yours are saved, and one command, <code>bash .pipelinepass-backup/&lt;time&gt;/undo.sh</code>, puts everything back), keep yours, or stop. Without a terminal to ask, it stops.</li>
       <li>then asks before it runs <code>pipelinepass-up.sh</code>, the setup helper.</li>
       <li>with <code>--dry-run</code>, writes nothing at all: it lists the files it would add or replace, then shows every command the setup helper would run, with the policies it would create.</li>
     </ul>
