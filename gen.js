@@ -2565,7 +2565,257 @@ fi
   }
   const strategyOf = c => c.deploy === 'none' ? 'none' : c.envs;
 
-  const api = { generate, install, normalize, combos, verification, query, choose, strategyOf, DEFAULTS, ADDONS, LANGS, FWS, CIS, DEPLOYS, REGS, VERSIONS: V, TRIVY_FLAGS };
+
+  // ---------------------------------------------------------------- Deployment readiness
+  // What a dropped project needs before its first deploy can work, read from its files in the browser:
+  // services it connects to, settings it reads from the environment (names only: values are never kept),
+  // and what PipelinePass can't build yet. Pure: the page and the tests hand it the same scan.
+  //   cfg:  the settings (lang, fw, start, ...) after detection; det: { lang, mono, startFound }
+  //   scan: { files: { path: text }, paths: [every path walked], truncated }
+  // Returns { verdict: 'ready' | 'config' | 'unsupported', checks: [...], env: [...], services: [...], actions: [...] }
+  // Each check: { group, label, status: 'ready' | 'config' | 'missing' | 'unsupported' | 'info', detail }.
+  const RD_SKIP = /^(PORT|HOST|NODE_ENV|DEBUG|HOME|PATH|PWD|USER|SHELL|TERM|TZ|LANG|CI|HOSTNAME|PYTHONPATH|PYTHONUNBUFFERED|PYTHONDONTWRITEBYTECODE|GOPATH|GOOS|GOARCH|JAVA_HOME|FLASK_APP|FLASK_ENV|FLASK_DEBUG|FLASK_RUN_PORT|DJANGO_SETTINGS_MODULE|NODE_OPTIONS|NODE_DEBUG|TESTING|PYTEST_\w+|npm_\w+|GITHUB_\w+|GITLAB_\w+|VERCEL\w*|RENDER\w*|HEROKU_\w+|FLY_\w+|RAILWAY_\w+|K_SERVICE|K_REVISION|K_CONFIGURATION|DYNO|WEB_CONCURRENCY|SERVER_PORT|NEXT_RUNTIME|TEST\w*|\w+_TEST)$/;
+  const RD_APPSECRET = /^((DJANGO|FLASK|APP|RAILS)_)?SECRET_KEY$|^(SESSION|COOKIE|AUTH|NEXTAUTH|JWT|APP|TOKEN|ENCRYPTION)_SECRET(_KEY)?$|^SECRET_KEY_BASE$|^APP_KEY$|^SECRET$/;
+  const RD_SECRET = /SECRET|PASSWORD|PASSWD|_PASS$|TOKEN|PRIVATE|API_?KEY|ACCESS_KEY|_KEY$|^KEY$|CREDENTIAL|SALT|_DSN$|^DSN$|^(DATABASE|DB|MONGO\w*|REDIS|AMQP|RMQ|RABBIT\w*|NATS|BROKER|CELERY_BROKER|PG|POSTGRES\w*|MYSQL|SPRING_DATASOURCE)_(URL|URI)$/;
+  const RD_NOTSECRET = /(_EXPIRY|_EXPIRES?(_IN)?|_TTL|_TIMEOUT|_ENABLED|_MODEL|_ID|_NAME|_PORT|_HOST|_VERSION|_LIFETIME|_LENGTH|_SIZE)$/;
+  // Settings without which the app usually can't start or keep users safe: its secret and its services' addresses
+  const RD_ESSENTIAL = /^(DATABASE|DB|MONGO\w*|REDIS|AMQP|RMQ|RABBIT\w*|NATS|BROKER|CELERY_BROKER|PG|POSTGRES\w*|MYSQL|SPRING_DATASOURCE|KAFKA\w*)_(URL|URI|DSN|BROKERS|HOST)$|^(DB|PG|POSTGRES|MYSQL)_(PASSWORD|USER|NAME|DATABASE)$|^MONGODB_URI$|^DATABASE_URL$/;
+  const RD_PUBLIC = /^(REACT_APP_|VITE_|NEXT_PUBLIC_|PUBLIC_|EXPO_PUBLIC_|NUXT_PUBLIC_|GATSBY_)/;
+  const RD_SERVICES = [
+    { id: 'postgres', label: 'PostgreSQL', env: 'DATABASE_URL',
+      deps: { python: ['psycopg2', 'psycopg2-binary', 'psycopg', 'psycopg-binary', 'asyncpg', 'pg8000'], node: ['pg', 'postgres', 'pg-promise', '@neondatabase/serverless', '@vercel/postgres'], go: ['github.com/lib/pq', 'github.com/jackc/pgx', 'gorm.io/driver/postgres'], java: ['org.postgresql:postgresql', 'postgresql'] },
+      image: /^(postgres|postgis\/postgis|bitnami\/postgresql)\b/, addon: /postgres/, jdbc: /jdbc:postgresql:/, prisma: /postgres/ },
+    { id: 'mysql', label: 'MySQL', env: 'DATABASE_URL',
+      deps: { python: ['mysqlclient', 'pymysql', 'mysql-connector-python', 'aiomysql'], node: ['mysql', 'mysql2'], go: ['github.com/go-sql-driver/mysql', 'gorm.io/driver/mysql'], java: ['com.mysql:mysql-connector-j', 'mysql:mysql-connector-java', 'mysql-connector-j', 'mysql-connector-java', 'org.mariadb.jdbc:mariadb-java-client', 'mariadb-java-client'] },
+      image: /^(mysql|mariadb|bitnami\/mysql)\b/, addon: /mysql|jawsdb|cleardb/, jdbc: /jdbc:(mysql|mariadb):/, prisma: /mysql/ },
+    { id: 'mongo', label: 'MongoDB', env: 'MONGODB_URI',
+      deps: { python: ['pymongo', 'motor', 'mongoengine', 'beanie'], node: ['mongoose', 'mongodb'], go: ['go.mongodb.org/mongo-driver'], java: ['spring-boot-starter-data-mongodb', 'mongodb-driver-sync'] },
+      image: /^(mongo|bitnami\/mongodb)\b/, addon: /mongo/, prisma: /mongodb/ },
+    { id: 'redis', label: 'Redis', env: 'REDIS_URL',
+      deps: { python: ['redis', 'django-redis', 'rq', 'celery[redis]'], node: ['redis', 'ioredis', 'bullmq', 'bull'], go: ['github.com/redis/go-redis', 'github.com/go-redis/redis', 'github.com/gomodule/redigo'], java: ['spring-boot-starter-data-redis'] },
+      image: /^(redis|valkey\/valkey|bitnami\/redis)\b/, addon: /redis/ },
+    { id: 'rabbitmq', label: 'RabbitMQ', env: 'AMQP_URL',
+      deps: { python: ['pika', 'aio-pika', 'kombu'], node: ['amqplib', 'amqp-connection-manager'], go: ['github.com/rabbitmq/amqp091-go', 'github.com/streadway/amqp'], java: ['spring-boot-starter-amqp'] },
+      image: /^(rabbitmq|bitnami\/rabbitmq)\b/, addon: /rabbit|cloudamqp/ },
+    { id: 'kafka', label: 'Kafka', env: 'KAFKA_BROKERS',
+      deps: { python: ['kafka-python', 'confluent-kafka', 'aiokafka'], node: ['kafkajs'], go: ['github.com/segmentio/kafka-go', 'github.com/IBM/sarama', 'github.com/Shopify/sarama'], java: ['spring-kafka'] },
+      image: /^(bitnami\/kafka|confluentinc\/cp-kafka|apache\/kafka)\b/, addon: /kafka/ }
+  ];
+  function readiness(cfg, det, scan) {
+    const c = normalize(cfg), files = scan.files || {}, paths = scan.paths || Object.keys(files);
+    const has = p => paths.includes(p) || files[p] != null, txt = p => files[p] || '';
+    const checks = [], actions = [];
+    const add = (group, label, status, detail) => checks.push({ group, label, status, detail });
+    const act = (id, text) => { if (!actions.some(a => a.id === id)) actions.push({ id, text }); };
+    const L = LANGS[c.lang], lang = det.lang ? c.lang : null;
+
+    // ---- the project itself
+    if (det.mono) add('Project', 'One app per folder', 'unsupported', 'This folder holds several apps (' + det.mono + '). Drop the folder of the app to deploy.');
+    else if (!lang) add('Project', 'Language', 'unsupported', 'No Node.js, Python, Go or Java project found at the top of this folder.');
+    else {
+      add('Project', L.label.replace(/ \(.*\)/, '') + ' detected', 'ready', '');
+      const fw = FWS[c.lang][c.fw];
+      if (fw) add('Project', fw.label === 'Other' ? 'No framework (built as plain ' + L.label.replace(/ [\d.]+.*$/, '') + ')' : fw.label + ' detected', 'ready', c.gomain && c.gomain !== '.' ? 'Builds ' + c.gomain : '');
+      if (c.lang === 'node' || c.lang === 'python') add('Project', 'Startup command', det.startFound === false ? 'config' : 'ready',
+        det.startFound === false ? 'Not found in your project: PipelinePass assumes `' + c.start + '`. Check it, or set it under Customize.' : '`' + c.start + '`');
+    }
+
+    // ---- what PipelinePass can't build (yet), before anything is installed
+    const no = (label, detail, fix) => { add('Project', label, 'unsupported', detail); if (fix) act('unsupported', fix); };
+    const warn = (label, detail) => add('Project', label, 'config', detail);
+    let pj = null; try { pj = has('package.json') ? JSON.parse(txt('package.json')) : null; } catch (x) { pj = null; }
+    const pdeps = pj ? Object.assign({}, pj.dependencies, pj.devDependencies) : {};
+    if (lang === 'node') {
+      const eng = String((pj && pj.engines && pj.engines.node) || txt('.nvmrc') || txt('.node-version')).match(/(\d+)/);
+      const want = eng ? +eng[1] : 0;
+      if (want > 24) no('Node.js ' + want, 'Your project asks for Node.js ' + want + ' (' + (pj && pj.engines && pj.engines.node ? 'engines in package.json' : '.nvmrc') + '); PipelinePass builds with Node.js 24.', 'Allow Node.js 24 in engines, or wait for a newer Node.js in PipelinePass.');
+      else if (want && want < 18) warn('Node.js ' + want, 'Your project asks for Node.js ' + want + '; PipelinePass builds with Node.js 24. Old dependencies can fail to install there.');
+      if (has('pnpm-workspace.yaml')) no('pnpm workspace', 'pnpm workspaces aren\'t supported: drop the folder of one app.', 'Drop the folder of the app inside the workspace.');
+      else if (!has('package-lock.json') && (has('pnpm-lock.yaml') || has('yarn.lock') || has('bun.lockb') || has('bun.lock'))) warn('npm, not ' + (has('pnpm-lock.yaml') ? 'pnpm' : has('yarn.lock') ? 'Yarn' : 'Bun'), 'PipelinePass installs with npm. The setup helper creates package-lock.json from package.json, which can pick other versions than your lockfile (and can fail where peer dependencies conflict).');
+      const meta = ['@remix-run/node', '@remix-run/serve', '@sveltejs/kit', 'nuxt', 'astro', 'gatsby', '@react-router/serve', 'solid-start', '@solidjs/start'].find(d => pdeps[d]);
+      const server = ['express', 'next', '@nestjs/core', 'fastify', 'koa', '@hapi/hapi', 'hono'].some(d => pdeps[d]);
+      if (pdeps['@sveltejs/kit'] && !pdeps['@sveltejs/adapter-node']) no('SvelteKit without adapter-node', 'SvelteKit runs as a server only with @sveltejs/adapter-node; ' + (pdeps['@sveltejs/adapter-auto'] ? 'adapter-auto' : 'this adapter') + ' builds for a hosting platform instead.', 'Install @sveltejs/adapter-node and use it in svelte.config.js, then start with node build.');
+      else if (meta) warn('No PipelinePass framework for ' + meta.replace(/^@|\/.*$/g, '').replace(/^remix-run$/, 'Remix').replace(/^sveltejs$/, 'SvelteKit'), 'Built as "Other": npm run build, then npm start. Check that npm start runs the production server and listens on PORT.');
+      else if (!server && (pdeps['react-scripts'] || pdeps.vite || pdeps['@angular/core'] || pdeps['@vue/cli-service']) && !(pj && pj.scripts && /\bnode\b/.test(pj.scripts.start || '')))
+        no('A static front end', 'This looks like a front end that builds to static files (' + ['react-scripts', 'vite', '@angular/core', '@vue/cli-service'].filter(d => pdeps[d]).join(', ') + '), with no server. PipelinePass deploys server apps.', 'Serve the built files from a server app (Express, say), or use a static host.');
+    }
+    if (lang === 'python') {
+      if (!has('requirements.txt')) {
+        const tool = /\[tool\.poetry\]/.test(txt('pyproject.toml')) ? ['Poetry', 'poetry export -f requirements.txt --output requirements.txt --without-hashes']
+          : has('uv.lock') ? ['uv', 'uv export --no-hashes --format requirements-txt -o requirements.txt']
+          : has('Pipfile') ? ['Pipenv', 'pipenv requirements > requirements.txt']
+          : ['pyproject.toml', 'pip-compile pyproject.toml -o requirements.txt'];
+        no('requirements.txt', 'PipelinePass installs from requirements.txt, and this project has only ' + (tool[0] === 'Pipenv' ? 'a Pipfile' : tool[0] === 'pyproject.toml' ? 'pyproject.toml' : tool[0] + ' files') + '. Generate one and commit it: ' + tool[1], 'Generate requirements.txt: ' + tool[1]);
+      }
+      const pv = ((txt('runtime.txt').match(/python-(\d+\.\d+)/) || [])[1]) || ((txt('.python-version').match(/^(\d+\.\d+)/m) || [])[1]) || ((txt('Dockerfile').match(/^FROM\s+python:(\d+\.\d+)/mi) || [])[1]);
+      if (pv) {
+        const m = +pv.split('.')[1];
+        const where = txt('runtime.txt').includes(pv) ? 'runtime.txt' : txt('.python-version').startsWith(pv) ? '.python-version' : 'your Dockerfile';
+        if (m < 9) no('Python ' + pv, 'Your project targets Python ' + pv + ' (' + where + '); PipelinePass builds with Python 3.12, where packages pinned for ' + pv + ' usually don\'t install.', 'Update the pinned packages for Python 3.12, or wait for a Python version choice in PipelinePass.');
+        else if (m !== 12) warn('Python ' + pv, 'Your project targets Python ' + pv + ' (' + where + '); PipelinePass builds with Python 3.12. Check that your pinned packages install there.');
+      }
+    }
+    if (lang === 'java' || c.lang === 'java') {
+      const pom = txt('pom.xml');
+      if (/<packaging>\s*pom\s*<\/packaging>/.test(pom) && /<modules>/.test(pom)) no('Multi-module Maven', 'This pom.xml builds several modules (' + (pom.match(/<module>([^<]+)<\/module>/g) || []).map(x => x.replace(/<\/?module>/g, '')).slice(0, 4).join(', ') + '). PipelinePass builds a single-module project.', 'Drop the folder of the module that runs (if it builds on its own), or wait for multi-module support.');
+      if (/<packaging>\s*war\s*<\/packaging>/.test(pom)) no('WAR packaging', 'This project builds a .war; the PipelinePass image runs a .jar (java -jar).', 'Package as a jar (Spring Boot builds an executable jar by default).');
+      const jv = +((pom.match(/<(?:java\.version|maven\.compiler\.release|maven\.compiler\.target)>\s*(\d+)/) || [])[1] || (txt('build.gradle') + txt('build.gradle.kts')).match(/(?:sourceCompatibility\s*=\s*(?:JavaVersion\.VERSION_)?['"]?|languageVersion(?:\.set\()?\s*=?\s*JavaLanguageVersion\.of\()(\d+)/)?.[1] || 0);
+      if (jv > 21) no('Java ' + jv, 'Your build targets Java ' + jv + '; PipelinePass builds with Java 21.', 'Target Java 21, or wait for a newer Java in PipelinePass.');
+      const gw = (txt('gradle/wrapper/gradle-wrapper.properties').match(/gradle-(\d+)\.(\d+)/) || []);
+      if (gw[1] && (+gw[1] < 8 || (+gw[1] === 8 && +gw[2] < 5))) no('Gradle ' + gw[1] + '.' + gw[2], 'Your Gradle wrapper is ' + gw[1] + '.' + gw[2] + ', which can\'t run on Java 21 (it needs Gradle 8.5 or newer).', 'Upgrade the wrapper: ./gradlew wrapper --gradle-version 8.14');
+    }
+
+    // ---- services it connects to
+    const depNames = new Set();
+    if (lang === 'python') {
+      let req = txt('requirements.txt');
+      for (const m of req.matchAll(/^\s*(?:-r|--requirement)\s+(\S+)/gm)) req += '\n' + txt(m[1].replace(/^\.\//, ''));
+      for (const p of paths) if (/^requirements\/[\w.-]+\.txt$/.test(p)) req += '\n' + txt(p);
+      req += '\n' + txt('pyproject.toml') + '\n' + txt('Pipfile');
+      for (const m of req.toLowerCase().matchAll(/^\s*["']?([a-z0-9][a-z0-9._-]*(?:\[[a-z0-9,]+\])?)/gm)) depNames.add(m[1]);
+      for (const m of req.toLowerCase().matchAll(/["']([a-z0-9][a-z0-9._-]*)\s*(?:[<>=~!;\[]|["'])/g)) depNames.add(m[1]);
+    }
+    if (lang === 'node') Object.keys(pdeps).forEach(d => depNames.add(d));
+    // go.mod: direct requirements only (an "// indirect" one comes with a library, a migration tool's drivers say)
+    if (lang === 'go') for (const m of txt('go.mod').matchAll(/^\s*(?:require\s+)?([\w.\-]+\.[a-z]+\/[\w.\-/]+)\s+v\S+[ \t]*(\/\/\s*indirect)?/gm)) if (!m[2]) depNames.add(m[1].replace(/\/v\d+$/, ''));
+    if (c.lang === 'java') {
+      for (const m of txt('pom.xml').matchAll(/<artifactId>([\w.-]+)<\/artifactId>/g)) depNames.add(m[1]);
+      for (const m of (txt('build.gradle') + txt('build.gradle.kts')).matchAll(/["']([\w.-]+):([\w.-]+)(?::[\w.-]+)?["']/g)) { depNames.add(m[1] + ':' + m[2]); depNames.add(m[2]); }
+    }
+    const compose = paths.filter(p => /^(docker-)?compose(\.[\w-]+)?\.ya?ml$/.test(p)).map(txt).join('\n');
+    const images = [...compose.matchAll(/^\s*image:\s*["']?([\w./-]+)/gm)].map(m => m[1]);
+    let appjson = {}; try { appjson = has('app.json') ? JSON.parse(txt('app.json')) : {}; } catch (x) { appjson = {}; }
+    const addons = (appjson.addons || []).map(a => (typeof a === 'string' ? a : a.plan || '').toLowerCase());
+    const spring = paths.filter(p => /(^|\/)src\/main\/resources\/application\.(properties|ya?ml)$/.test(p)).map(txt).join('\n');
+    const prisma = paths.filter(p => /schema\.prisma$/.test(p)).map(txt).join('\n').match(/datasource\s+\w+\s*\{[^}]*provider\s*=\s*"(\w+)"/);
+    const services = [];
+    for (const s of RD_SERVICES) {
+      const why = [];
+      const dep = (s.deps[c.lang] || []).find(d => depNames.has(d) || [...depNames].some(n => n.startsWith(d + '/')));
+      if (dep) why.push(dep + ' in ' + ({ python: has('requirements.txt') ? 'requirements.txt' : has('pyproject.toml') ? 'pyproject.toml' : 'Pipfile', node: 'package.json', go: 'go.mod', java: has('pom.xml') ? 'pom.xml' : 'build.gradle' })[c.lang]);
+      if (s.jdbc && s.jdbc.test(spring)) why.push('a ' + s.label + ' URL in application settings');
+      if (s.prisma && prisma && s.prisma.test(prisma[1])) why.push('Prisma\'s datasource');
+      const img = images.find(i => s.image.test(i)); if (img) why.push('your compose file runs ' + img);
+      if (addons.some(a => s.addon.test(a))) why.push('an add-on in app.json');
+      if (why.length) services.push({ id: s.id, label: s.label, env: s.env, why });
+    }
+    // Java apps often ship drivers for optional profiles while their default settings use an in-memory database
+    // (H2, HSQLDB): then there is nothing to connect for a first deploy.
+    const inMem = c.lang === 'java' && ['h2', 'hsqldb', 'derby', 'com.h2database:h2', 'org.hsqldb:hsqldb'].some(d => depNames.has(d)) && !/jdbc:(postgresql|mysql|mariadb):/.test(spring);
+    if (inMem) {
+      const opt = services.filter(s => s.id === 'postgres' || s.id === 'mysql');
+      if (opt.length) add('Services', 'In-memory database by default', 'info', 'Drivers for ' + opt.map(s => s.label).join(' and ') + ' are included, but your default settings use an in-memory database, so a first deploy needs nothing connected. Its data is lost on every restart: connect a database server for production.');
+      opt.forEach(s => services.splice(services.indexOf(s), 1));
+    }
+    if (prisma && prisma[1] === 'sqlite' || ['sqlite3', 'better-sqlite3', 'github.com/mattn/go-sqlite3', 'modernc.org/sqlite', 'sqlite-jdbc'].some(d => depNames.has(d)))
+      add('Services', 'SQLite', 'config', 'Your app keeps data in a SQLite file. In a container that file is lost on every deploy unless it lives on a volume; for production, connect a database server.');
+
+    // ---- settings it reads from the environment (names only)
+    const env = new Map();
+    // cond: read only on some path (inside an if, or in a settings module for one platform), so it may not be needed
+    const note = (name, file, def, how, cond) => {
+      if (!/^[A-Z][A-Z0-9_]{1,63}$/.test(name) || RD_SKIP.test(name)) return;
+      const e = env.get(name) || { name, files: [], def: true, how: new Set(), cond: true };
+      if (!e.files.includes(file) && e.files.length < 3) e.files.push(file);
+      // a default in the code wins over a listing in .env.example or app.json
+      e.def = how === 'code' && def ? (e.codeDef = true) : !e.codeDef && e.def && def; e.how.add(how); if (!def) e.cond = e.cond && !!cond; env.set(name, e);
+    };
+    const src = paths.filter(p => files[p] != null && !/(^|\/)(tests?|__tests__|spec|e2e|cypress|testdata|fixtures|docs?|examples?|_example|migrations|scripts)\//.test(p) && !/(_test\.go|\.test\.[jt]sx?|\.spec\.[jt]sx?|test_[\w]+\.py|_tests?\.py|conftest\.py)$/.test(p));
+    for (const p of src) {
+      const t = files[p];
+      if (/\.py$/.test(p)) {
+        // In a settings file an indented line is inside an if; a settings module for one platform is used only there
+        const settings = /settings/.test(p), alt = /(^|\/)(settings\/(?!base|common|__init__|settings|default)\w+|production|prod|deployment|azure|heroku|aws|gcp)\.py$/.test(p);
+        // conditional: any enclosing block (the lines above with less indentation) is an if/elif/else/except
+        const cnd = i => {
+          if (alt) return true;
+          if (!settings) return false;
+          const lines = t.slice(0, i).split('\n'); let ind = lines.pop().match(/^\s*/)[0].length;
+          for (let k = lines.length - 1; k >= 0 && ind > 0; k--) {
+            const l = lines[k], n = l.match(/^\s*/)[0].length;
+            if (!l.trim() || l.trim().startsWith('#') || n >= ind) continue;
+            if (/^\s*(if|elif|else|except)\b/.test(l)) return true;
+            ind = n;
+          }
+          return false;
+        };
+        for (const m of t.matchAll(/\bos\.environ\s*\[\s*['"]([A-Z][A-Z0-9_]*)['"]\s*\]/g)) note(m[1], p, false, 'code', cnd(m.index));
+        for (const m of t.matchAll(/\bos\.(?:environ\.get|getenv)\(\s*['"]([A-Z][A-Z0-9_]*)['"]\s*(,\s*(?!None\s*\))[^)\s])?/g)) note(m[1], p, !!m[2], 'code', cnd(m.index));
+        for (const m of t.matchAll(/\b(?:env|config)(?:\.(?:str|bool|int|float|list|json|url|db|db_url|cache|cache_url))?\(\s*['"]([A-Z][A-Z0-9_]*)['"]\s*(,\s*(?:default\s*=|cast\s*=[^,)]*,\s*default\s*=))?/g)) note(m[1], p, !!m[2], 'code', cnd(m.index));
+        // A default pointing at a database on localhost doesn't exist in a container: the address is still needed
+        for (const m of t.matchAll(/dj_database_url\.(config|parse)\(([^)]*)\)/g)) if (m[1] === 'config' && !( /default\s*=/.test(m[2]) && !/default\s*=\s*f?['"](postgres(ql)?|mysql|mariadb):\/\/[^'"]*@(localhost|127\.0\.0\.1|db|postgres|mysql)\b/.test(m[2]))) note((m[2].match(/env\s*=\s*['"](\w+)/) || [, 'DATABASE_URL'])[1], p, false, 'code', cnd(m.index));
+        // The app stops when it's missing (if not os.getenv("X"): raise ...): needed, whatever block it's in
+        for (const m of t.matchAll(/\bif\s+(?:not\s+)?os\.(?:getenv|environ\.get)\(\s*['"]([A-Z][A-Z0-9_]*)['"][^\n]*:\s*\n\s*raise\b/g)) note(m[1], p, false, 'code', false);
+        if (/^\s*SECRET_KEY\s*=\s*['"][^'"]+['"]/m.test(t) && /settings/.test(p)) add('Settings', 'Django SECRET_KEY is written in settings.py', 'config', 'A secret key in the code is the same for everyone who can read it. Read it from the environment in production: SECRET_KEY = os.environ["SECRET_KEY"].');
+      } else if (/\.(m?[jt]sx?|cjs)$/.test(p)) {
+        for (const m of t.matchAll(/\bprocess\.env\.([A-Z][A-Z0-9_]*)\b(\s*(?:\|\||\?\?|!==?\s*undefined\s*\?))?/g)) note(m[1], p, !!m[2], 'code');
+        for (const m of t.matchAll(/\bprocess\.env\[\s*['"]([A-Z][A-Z0-9_]*)['"]\s*\](\s*(?:\|\||\?\?))?/g)) note(m[1], p, !!m[2], 'code');
+        for (const m of t.matchAll(/\{([^{}]{1,400})\}\s*=\s*process\.env\b/g)) for (const part of m[1].split(',')) { const x = part.trim().match(/^([A-Z][A-Z0-9_]*)\s*(=)?/); if (x) note(x[1], p, !!x[2], 'code'); }
+      } else if (/\.go$/.test(p)) {
+        for (const m of t.matchAll(/\bos\.(?:Getenv|LookupEnv)\(\s*"([A-Z][A-Z0-9_]*)"\s*\)/g)) note(m[1], p, true, 'go');
+        for (const m of t.matchAll(/`[^`]*\benv:"([A-Z][A-Z0-9_]*)((?:,\w+)*)"[^`]*`/g)) note(m[1], p, !(/required/.test(m[2]) || /\brequired:"true"/.test(m[0])) || /(envDefault|default):"/.test(m[0]), /\brequired:"true"|,required/.test(m[0]) ? 'code' : 'go');
+      } else if (/\.(java|kt)$/.test(p)) {
+        for (const m of t.matchAll(/\bSystem\.getenv\(\s*"([A-Z][A-Z0-9_]*)"\s*\)/g)) note(m[1], p, true, 'go');
+      } else if (/application\.(properties|ya?ml)$/.test(p)) {
+        for (const m of t.matchAll(/\$\{([A-Z][A-Z0-9_]*)(:[^}]*)?\}/g)) note(m[1], p, !!m[2], 'code');
+      }
+    }
+    for (const p of paths.filter(p => /^(\.env(\.[\w-]+)*\.(example|sample|template|dist|defaults)|env\.example|example\.env|\.env\.[\w-]*sample)$/.test(p)))
+      for (const m of txt(p).matchAll(/^\s*(?:export\s+)?([A-Z][A-Z0-9_]*)\s*=/gm)) note(m[1], p, false, 'example');
+    for (const [k, v] of Object.entries(appjson.env || {})) note(k, 'app.json', !(v && (v.required || v.generator)) && !(typeof v === 'string'), 'example');
+
+    // A service is configured through its settings: show what the code reads for it, or the usual name.
+    for (const s of services.slice()) {
+      const re = { postgres: /^(DATABASE_URL|POSTGRES_\w+|PG(HOST|USER|PASSWORD|DATABASE)|DB_\w+|SPRING_DATASOURCE_URL)$/, mysql: /^(DATABASE_URL|MYSQL_\w+|DB_\w+|SPRING_DATASOURCE_URL|JAWSDB_URL)$/, mongo: /^MONGO\w*$/, redis: /^REDIS\w*$/, rabbitmq: /^(AMQP\w*|RABBIT\w*|CLOUDAMQP_URL|BROKER_URL|CELERY_BROKER_URL)$/, kafka: /^KAFKA\w*$/ }[s.id];
+      s.settings = [...env.keys()].filter(k => re.test(k));
+      // The code reads its address with a fallback (DATABASE_URL defaulting to SQLite, say): nothing to connect first
+      if (s.settings.length && s.settings.every(k => env.get(k).def || env.get(k).cond)) {
+        add('Services', s.label + ' when configured', 'info', 'Your app can use ' + s.label + ' (' + s.why[0] + '), but reads its address (' + s.settings.slice(0, 3).join(', ') + ') with a fallback or only in some settings, so a first deploy can run without it.');
+        services.splice(services.indexOf(s), 1); continue;
+      }
+      add('Services', s.label + ' connection', 'config', 'Your app connects to ' + s.label + ' (' + s.why.slice(0, 2).join('; ') + '). Connect an existing ' + s.label + ' and give the app its address' + (s.settings.length ? ' (' + s.settings.slice(0, 4).join(', ') + ')' : ' (usually ' + s.env + ')') + '.');
+      act('service', 'Connect your existing ' + s.label + ': the app needs its address as a setting, set where it runs.');
+      if (s.id === 'postgres' || s.id === 'redis') act('local-' + s.id, 'Add ' + s.label + ' for local development: docker-compose.yml starts one next to your app.');
+    }
+    const svcSettings = new Set(services.flatMap(s => s.settings));
+    const list = [...env.values()].map(e => Object.assign(e, { how: [...e.how], secret: RD_SECRET.test(e.name) && !RD_NOTSECRET.test(e.name), appSecret: RD_APPSECRET.test(e.name) }));
+    const required = list.filter(e => !e.def && !RD_PUBLIC.test(e.name)), optional = list.filter(e => e.def || RD_PUBLIC.test(e.name));
+    const essential = required.filter(e => !e.cond && (e.appSecret || RD_ESSENTIAL.test(e.name) || svcSettings.has(e.name))), review = required.filter(e => !essential.includes(e));
+    const whereFrom = e => e.how.includes('code') ? 'Read from the environment with no default (' + e.files[0] + ')' : 'Listed in ' + e.files[0];
+    for (const e of essential.filter(e => e.appSecret)) add('Settings', 'Application secret: ' + e.name, 'missing', whereFrom(e) + '. Generate a long random value and set it where the app runs, never in git.');
+    for (const e of essential.filter(e => !e.appSecret)) add('Settings', e.name, 'missing', whereFrom(e) + (e.secret ? '. It holds a password: treat it as a secret.' : '.'));
+    if (review.length) add('Settings', (essential.length ? review.length + ' more' : review.length) + ' setting' + (review.length > 1 ? 's' : '') + ' to review', 'config',
+      review.slice(0, 12).map(e => e.name + (e.secret ? ' (secret)' : '')).join(', ') + (review.length > 12 ? ' and ' + (review.length - 12) + ' more' : '') + ': read with no default, only in some settings, or listed as needed. Often these are for optional features (sign-in providers, email, payments) or one platform: set the ones your app needs to start.');
+    if (optional.length) add('Settings', optional.length + ' optional setting' + (optional.length > 1 ? 's' : ''), 'info', optional.slice(0, 8).map(e => e.name).join(', ') + (optional.length > 8 ? ', ...' : '') + (optional.some(e => e.how.includes('go')) ? ': read from the environment; whether each has a default isn\'t visible here, so check them.' : ': read from the environment, with a default in the code (or built into the front end).'));
+    const need = essential;
+    if (need.length) act('settings', 'Set ' + need.slice(0, 5).map(e => e.name).join(', ') + (need.length > 5 ? ' and ' + (need.length - 5) + ' more' : '') + ' where the app runs. Secret values never go through this page.');
+    if (review.length) act('review', 'Review the other settings your app reads, and set the ones it needs to start.');
+
+    if (lang) add('Build', 'Dockerfile generated', 'ready', has('Dockerfile') ? 'You have one already: it\'s replaced only if you agree, and saved first.' : '');
+    // unsupported: PipelinePass can't build it yet. config: a setting or service it needs is missing.
+    // review: nothing known to be missing, but something to check. ready: nothing to check.
+    const verdict = checks.some(x => x.status === 'unsupported') ? 'unsupported' : checks.some(x => x.status === 'missing' || (x.status === 'config' && x.group === 'Services' && x.label.endsWith('connection'))) ? 'config' : checks.some(x => x.status === 'config') ? 'review' : 'ready';
+    add('Deploy', 'Deployment', { ready: 'ready', review: 'ready', config: 'config', unsupported: 'unsupported' }[verdict],
+      { ready: 'Ready: nothing missing that PipelinePass can see.', review: 'Ready, once you\'ve checked the notes above: nothing is known to be missing.', config: 'Waiting for configuration: the first deploy can only work once the items above are set.', unsupported: 'Not supported yet: see above.' }[verdict]);
+    if (verdict !== 'unsupported') act('continue', verdict === 'config' ? 'Continue once these are in place: the files and pipeline can be set up now, and the first deploy works when the settings are.' : 'Continue: pick where it runs and copy the command.');
+    if (scan.truncated) add('Project', 'Large project', 'info', 'Only part of it was read: there may be settings this list doesn\'t show.');
+    return { verdict, checks, env: list.map(e => ({ name: e.name, required: !e.def, secret: e.secret, appSecret: e.appSecret, files: e.files })), services: services.map(s => ({ id: s.id, label: s.label, why: s.why, settings: s.settings })), actions };
+  }
+  // Which files readiness() wants, for the page's folder walk: manifests and config, and source to scan.
+  const RD_LIMITS = { depth: 8, paths: 5000, files: 700, bytes: 8 << 20 };
+  const RD_PRUNE = /^(node_modules|\.git|vendor|venv|\.venv|env|__pycache__|dist|build|target|out|\.next|\.nuxt|\.svelte-kit|coverage|\.gradle|\.mvn|\.idea|\.vscode|bin|obj|tmp|log|logs|\.cache|\.pytest_cache|\.tox|site-packages|static|staticfiles|media|uploads|assets|public)$/;
+  function readinessWants(p, size) {
+    if (/(^|\/)\.env$/.test(p) || /(^|\/)\.env\.(local|production|prod|development|dev)$/.test(p)) return false;  // real values: never read
+    if (size > 262144) return false;
+    const base = p.split('/').pop(), depth = p.split('/').length;
+    if (/^(package\.json|requirements[\w.-]*\.txt|pyproject\.toml|Pipfile|uv\.lock|go\.mod|pom\.xml|build\.gradle(\.kts)?|gradle-wrapper\.properties|runtime\.txt|\.python-version|\.nvmrc|\.node-version|Dockerfile|app\.json|schema\.prisma|Procfile)$/.test(base) && depth <= 3) return true;
+    if (/^(docker-)?compose(\.[\w-]+)?\.ya?ml$/.test(base) && depth === 1) return true;
+    if (/^(\.env(\.[\w-]+)*\.(example|sample|template|dist|defaults)|env\.example|example\.env|\.env\.[\w-]*sample)$/.test(base) && depth <= 2) return true;
+    if (/application\.(properties|ya?ml)$/.test(base)) return true;
+    return /\.(py|m?[jt]sx?|cjs|go|java|kt)$/.test(base) && !/\.(min|d)\.[jt]s$/.test(base);
+  }
+
+  const api = { readiness, readinessWants, RD_PRUNE, RD_LIMITS, generate, install, normalize, combos, verification, query, choose, strategyOf, DEFAULTS, ADDONS, LANGS, FWS, CIS, DEPLOYS, REGS, VERSIONS: V, TRIVY_FLAGS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PipelinePass = api;
 })(this);
