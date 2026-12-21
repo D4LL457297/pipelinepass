@@ -4,6 +4,13 @@ Versions follow `MAJOR.MINOR.PATCH`. While PipelinePass is in beta the major ver
 new features bump the middle number, fixes bump the last one. Every release is a git tag and a
 GitHub Release; the live site shows its version in the footer.
 
+## 0.12.3 (2026-12-21)
+
+- **Known issues have severity levels**, so you can judge your own risk: 🔴 Critical (credentials could be
+  exposed, or files overwritten), 🟠 High (an unintended commit, a half-done install, a failed deploy) and
+  🟡 Compatibility (a setup that isn't supported yet). The warning beside the install command says how many are
+  critical. The generator is unchanged.
+
 ## 0.12.2 (2026-12-21)
 
 - **A known-issues warning beside the install command.** It says what isn't fully protected yet and what the
