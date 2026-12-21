@@ -49,6 +49,11 @@ GitHub Release; the live site shows its version in the footer.
   `gradle/actions/setup-gradle@v5`, so they no longer warn that Node.js 20 is deprecated; the project's own
   checks use `upload-artifact@v6` and `download-artifact@v7`.
 
+## 0.12.2 (2026-12-21)
+
+- **A known-issues warning beside the install command.** It says what isn't fully protected yet and what the
+  first deploy doesn't set up, and links to [KNOWN_ISSUES.md](KNOWN_ISSUES.md). The generator is unchanged.
+
 ## 0.12.1 (2026-12-21)
 
 Documentation only: the generator and the site work as in 0.12.0.
