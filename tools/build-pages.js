@@ -201,7 +201,7 @@ fs.writeFileSync(path.join(ROOT, 'docs.html'), page({
 <h2 id="start">Getting started</h2>
 <ol class="list plain">
 <li>On the <a href="/#start">generator</a>, pick your CI provider, your application (language and framework), where it runs, and how it deploys: build only, straight to production, or staging then production after your approval.</li>
-<li>Check <strong>Your configuration</strong> and <strong>Planned changes</strong> under the command. Drop your project folder on the page to see which of your files already exist.</li>
+<li>Check your configuration, then the planned changes, before you copy the command. Each assumed value is marked: <strong>Detected</strong> (found in your project), <strong>Default</strong> (PipelinePass's assumption: check it) or <strong>Custom</strong> (set by you). Drop your project folder on the page to see which of your files already exist.</li>
 <li>Paste the command in your project folder. <strong>Dry run first</strong> (the default) shows every change and makes none. <strong>Run it</strong> writes the files, asking before it replaces any of yours, then starts the setup helper, which asks before it changes anything in your CI or cloud.</li>
 </ol>
 

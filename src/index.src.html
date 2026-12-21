@@ -308,6 +308,12 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 .runas button[aria-pressed=true]{background:var(--ink);color:var(--bg)}.runas button[aria-pressed=true] small{color:inherit;opacity:.8}
 .look{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;font-size:13.5px;color:var(--mute)}
 .look span{flex:1 1 100%;font-weight:600}
+.czrun{padding:8px 0 48px}.czrun h2{margin:0 0 14px}
+.czsteps{display:grid;gap:18px;max-width:880px}
+.cz-next{margin:10px 0 0;font-size:14px;color:var(--mute)}.cz-next a{color:var(--info)}
+.cfgsum .tag{display:inline-block;margin-left:6px;font-size:11px;font-weight:600;padding:0 5px;border:1px solid;vertical-align:1px;white-space:nowrap}
+.tag.detected{color:var(--ok)}.tag.default{color:var(--warn)}.tag.custom{color:var(--info)}
+.cfgsum .legend{margin:8px 0 0;font-size:12px;color:var(--mute)}
 .cfgsum{margin-top:14px;border:1px solid var(--line);background:var(--panel);padding:10px 14px}
 .cfgsum h4,.plan summary b{margin:0 0 6px;font:700 13px "Inter Tight",sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--mute)}
 .cfgsum dl{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:6px 18px}
@@ -327,7 +333,7 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 .plan td small{display:block;color:var(--mute);font-size:12px}
 .plan td:last-child{white-space:nowrap;width:1%}
 .plan td span{font-size:12px;font-weight:600;padding:2px 6px;border:1px solid}
-.act-create{color:var(--ok)}.act-modify{color:var(--warn)}.act-configure{color:var(--info)}.act-confirm{color:var(--err)}.act-same{color:var(--mute)}
+.act-create{color:var(--ok)}.act-modify{color:var(--warn)}.act-configure{color:var(--info)}.act-confirm{color:var(--err)}.act-same{color:var(--mute)}.act-createif,.act-modifyif{color:var(--warn)}
 .fwrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:10px}
 .fwrow>span,.fwpath>span{font-size:13px;font-weight:600;color:var(--mute)}
 .fwrow .seg{display:flex;flex-wrap:wrap;border:1px solid var(--line);border-right:0;border-bottom:0}
@@ -434,21 +440,27 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
   <aside class="ready" aria-live="polite">
     <div class="ready-h"><b>✓ Ready</b><span id="r-label"></span></div>
     <div class="ready-b">
-      <div class="st"><i>1</i><h4>Paste this in your project folder</h4><div>
+      <div class="st"><i>1</i><h4>Check your configuration</h4><div>
+        <div class="cfgsum" id="r-sum"></div>
+        <div class="fld2"><label>App name<input id="e-app" data-k="app" maxlength="40" placeholder="my-app"></label><label id="e-hostw">Your domain<input id="e-host" data-k="host" maxlength="100" inputmode="url" placeholder="app.example.com"></label></div>
+      </div></div>
+      <div class="st"><i>2</i><h4>Review the planned changes</h4><div>
+        <details class="plan" id="r-plan" open><summary></summary><div class="plan-b"></div></details>
+        <div class="look"><span>Read them first:</span><button type="button" id="r-view"><i data-icon="file" data-size="18"></i>Read the script</button><button type="button" id="r-zip" hidden><i data-icon="download" data-size="18"></i>Download the files</button><button type="button" id="r-files">See the files</button></div>
+        <a class="vb" id="vb" href="#tested"><b>✓</b><span>How this stack is tested<small id="vb-s"></small></span></a>
+      </div></div>
+      <div class="st"><i>3</i><h4 class="r-cmdh">Copy the dry-run command</h4><div>
         <div class="runas" role="group" aria-label="How to run it"><button type="button" data-run="dry">Dry run first<small>shows every change, makes none</small></button><button type="button" data-run="real">Run it<small>writes the files, asks before setup</small></button></div>
         <div class="one"><code id="r-one"></code><button type="button" id="r-copy">Copy</button></div>
         <div class="copied" id="r-copied"></div>
         <ul class="assure"><li>Existing files protected</li><li>Automatic backups</li><li>Reversible local file changes</li></ul><p class="assure-n"><b>Undo restores files in this folder only.</b> It doesn't undo commits or pushes, CI settings and secrets, or cloud resources the setup helper creates.</p>
-        <div class="cfgsum" id="r-sum"></div><details class="plan" id="r-plan"><summary></summary><div class="plan-b"></div></details>
-        <div class="look"><span>Look before you run it:</span><button type="button" id="r-view"><i data-icon="file" data-size="18"></i>Read the script</button><button type="button" id="r-zip" hidden><i data-icon="download" data-size="18"></i>Download the files</button><button type="button" id="r-files">See the files</button></div>
-        <a class="vb" id="vb" href="#tested"><b>✓</b><span>How this stack is tested<small id="vb-s"></small></span></a>
-        <div class="fld2"><label>App name<input id="e-app" data-k="app" maxlength="40" placeholder="my-app"></label><label id="e-hostw">Your domain<input id="e-host" data-k="host" maxlength="100" inputmode="url" placeholder="app.example.com"></label></div>
       </div></div>
-      <div class="st"><i>2</i><h4>Answer a few questions</h4><div>
+      <div class="st"><i>4</i><h4>Run the installation</h4><div>
+        <p class="r-runp">When the dry run shows what you expect, pick <b>Run it</b> above and paste that command.</p>
         <p id="r-asks"></p>
         <ul class="does" id="r-does"></ul>
       </div></div>
-      <div class="st"><i>3</i><h4>That's it</h4><div>
+      <div class="st"><i>5</i><h4>That's it</h4><div>
         <p id="r-end"></p>
         <p style="margin-top:8px">Needs on your computer:</p><div class="needs" id="r-needs"></div>
       </div></div>
@@ -474,9 +486,8 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
   </div>
 </dialog>
 <section class="gen" id="generator"><div class="wrap">
-  <div class="cz-intro"><h2>Customize</h2><p>Same result as Quick start: change any detail on the left, read the files on the right, then use the command below.</p>
-    <div class="runas" role="group" aria-label="How to run it"><button type="button" data-run="dry">Dry run first<small>shows every change, makes none</small></button><button type="button" data-run="real">Run it<small>writes the files, asks before setup</small></button></div>
-    <div class="one"><code id="c-one"></code><button type="button" id="c-copy">Copy</button></div><div class="copied" id="c-copied"></div><ul class="assure"><li>Existing files protected</li><li>Automatic backups</li><li>Reversible local file changes</li></ul><p class="assure-n"><b>Undo restores files in this folder only.</b> It doesn't undo commits or pushes, CI settings and secrets, or cloud resources the setup helper creates.</p><div class="cfgsum" id="c-sum"></div><details class="plan" id="c-plan"><summary></summary><div class="plan-b"></div></details></div>
+  <div class="cz-intro"><h2>Customize</h2><p>Same result as Quick start: change any detail on the left and read the files on the right.</p>
+    <p class="cz-next">Then review your configuration and the planned changes, and copy the command: <a href="#czrun">below the files</a>.</p></div>
   <form class="cfg" id="cfg" autocomplete="off"><details id="stackbox" open>
     <summary><h2>Settings</h2><span class="chg" aria-hidden="true"></span><span id="stacksum"></span></summary>
     <div class="cfg-body">
@@ -558,6 +569,19 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
     <div id="v-files" role="tabpanel" hidden>
       <div class="fv"><div class="fl" id="fl"></div><div class="code"><div class="h"><span id="fname"></span><button type="button" id="b-copy">Copy</button></div><pre id="src"></pre></div></div>
     </div>
+  </div>
+</div></section>
+<section class="czrun pro-only" id="czrun"><div class="wrap">
+  <h2>Review, then run it</h2>
+  <div class="czsteps">
+    <div class="st"><i>1</i><h4>Check your configuration</h4><div><div class="cfgsum" id="c-sum"></div></div></div>
+    <div class="st"><i>2</i><h4>Review the planned changes</h4><div><details class="plan" id="c-plan" open><summary></summary><div class="plan-b"></div></details></div></div>
+    <div class="st"><i>3</i><h4 class="r-cmdh">Copy the dry-run command</h4><div>
+      <div class="runas" role="group" aria-label="How to run it"><button type="button" data-run="dry">Dry run first<small>shows every change, makes none</small></button><button type="button" data-run="real">Run it<small>writes the files, asks before setup</small></button></div>
+      <div class="one"><code id="c-one"></code><button type="button" id="c-copy">Copy</button></div><div class="copied" id="c-copied"></div>
+      <ul class="assure"><li>Existing files protected</li><li>Automatic backups</li><li>Reversible local file changes</li></ul><p class="assure-n"><b>Undo restores files in this folder only.</b> It doesn't undo commits or pushes, CI settings and secrets, or cloud resources the setup helper creates.</p>
+    </div></div>
+    <div class="st"><i>4</i><h4>Run the installation</h4><div><p class="r-runp">When the dry run shows what you expect, pick <b>Run it</b> above and paste that command. It writes the files, asking before it replaces any of yours, then starts the setup helper, which asks before it changes anything in your CI or cloud.</p></div></div>
   </div>
 </div></section>
 
@@ -692,9 +716,11 @@ footer{background:var(--panel);border-top:1px solid var(--line);padding:22px 0;f
 <script>
 {
 const K = window.PipelinePass;
-const D = {ci:'gitlab',lang:'node',fw:'',gomain:'',registry:'builtin',deploy:'helm',envs:'prod',ingress:false,hpa:false,host:'',scan:true,lint:true,strict:false,postgres:false,redis:false,app:'my-app',port:'',branch:'main',namespace:'',start:''};
+const D = Object.assign({}, K.DEFAULTS);
 const store = {get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let S = Object.assign({}, D, store.get('kg.cfg') || {});
+// Where each value came from: a value found in the dropped folder is kept here until it's changed.
+const prov = store.get('kg.prov') || {};
 let ui = {view:'files', file:null, done: store.get('kg.done') || {}};
 let G = null, dl = null;
 const $ = id => document.getElementById(id);
@@ -709,14 +735,10 @@ const SEGS = [
 ];
 // Deployment strategy is deploy + envs: Build only is deploy "none". The target picked before Build only is kept
 // here (not in the config), so switching back restores it.
-let lastTarget = store.get('kg.target') || 'helm';
-const strategyOf = c => c.deploy === 'none' ? 'none' : c.envs;
-function setStrategy(v) {
-  if (v === 'none') { if (S.deploy !== 'none') lastTarget = S.deploy; S.deploy = 'none'; }
-  else { if (S.deploy === 'none') S.deploy = lastTarget; S.envs = v; }
-  store.set('kg.target', lastTarget);
-}
-function setTarget(v) { S.deploy = v; lastTarget = v; store.set('kg.target', v); }
+const mem = { lastTarget: store.get('kg.target') || 'helm' };
+const strategyOf = K.strategyOf;
+// Every choice goes through K.choose, the rules tools/test-transitions.mjs checks.
+function pick(k, v) { K.choose(S, k, v, mem); store.set('kg.target', mem.lastTarget); if (prov[k] !== undefined && prov[k] !== S[k]) delete prov[k]; store.set('kg.prov', prov); }
 // Frameworks of the chosen language, as segmented buttons. Default "" = the language's first framework.
 const fwOf = c => c.fw;
 const appLabel = c => K.LANGS[c.lang].label.replace(/ \(.*\)/, '') + ' · ' + K.FWS[c.lang][c.fw].label;
@@ -774,7 +796,7 @@ function render() {
   $('l-ingress').hidden = !(k8s || c.deploy === 'ssh'); $('l-hpa').hidden = !k8s;
   $('w-host').hidden = !c.ingress; $('f-host').placeholder = c.host;
   $('envnote').textContent = c.deploy === 'none' ? 'Tests, builds' + (c.scan ? ', scans' : '') + ' and pushes the image. Nothing is deployed, so the target above isn\'t used.' : c.envs === 'staging' ? 'Staging deploys automatically; production waits for an approval and gets the same image.' : 'Every push to ' + c.branch + ' deploys straight to production.';
-  SEGS[3].opts.forEach(([v]) => $('s-deploy-' + v).classList.toggle('idle', c.deploy === 'none' && v === lastTarget));
+  SEGS[3].opts.forEach(([v]) => $('s-deploy-' + v).classList.toggle('idle', c.deploy === 'none' && v === mem.lastTarget));
 
   ['preflight','files'].forEach(v => { $('t-' + v).setAttribute('aria-selected', String(ui.view === v)); $('v-' + v).hidden = ui.view !== v; });
 
@@ -820,15 +842,11 @@ async function copy(text, what) {
 $('segs').addEventListener('click', e => {
   const b = e.target.closest('button[data-k]'); if (!b || b.disabled) return;
   const k = b.dataset.k, v = b.dataset.v;
-  if (k === 'lang' && S.lang !== v) { S.port = ''; S.start = ''; S.fw = ''; S.gomain = ''; }
-  if (k === 'fw' && S.fw !== v) S.start = '';
-  if (k === 'strategy') setStrategy(v);
-  else if (k === 'deploy') setTarget(v);
-  else S[k] = v;
+  pick(k, v);
   syncForm(); render();
 });
-$('tgs').addEventListener('change', e => { const k = e.target.dataset.k; if (k) { S[k] = e.target.checked; render(); } });
-$('cfg').addEventListener('input', e => { const k = e.target.dataset.k; if (k && e.target.type !== 'checkbox') { S[k] = e.target.value; render(); } });
+$('tgs').addEventListener('change', e => { const k = e.target.dataset.k; if (k) { pick(k, e.target.checked); render(); } });
+$('cfg').addEventListener('input', e => { const k = e.target.dataset.k; if (k && e.target.type !== 'checkbox') { pick(k, e.target.value); render(); } });
 $('cfg').addEventListener('submit', e => e.preventDefault());
 const narrow = window.matchMedia('(max-width: 760px)');
 const fitBox = () => { $('stackbox').open = !narrow.matches; };
@@ -1563,42 +1581,53 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
 
   // What's on, in words, and what the install would change: files (checked against the folder, when one was
   // picked), the project files the helper edits, and what it configures in CI and the cloud.
-  const ACT = { create: 'Create', modify: 'Modify', configure: 'Configure', confirm: 'Requires confirmation', same: 'No change' };
+  const ACT = { create: 'Create', createif: 'Create if missing', modifyif: 'Modify if missing', configure: 'Configure', confirm: 'Requires confirmation', same: 'No change' };
+  // Detected: found in the dropped folder (and not changed since). Default: PipelinePass's assumption. Custom: entered or picked by you.
+  const tagOf = (k, always) => prov[k] !== undefined && prov[k] === S[k] ? 'detected' : (S[k] === '' || S[k] == null || S[k] === D[k]) ? 'default' : always ? 'custom' : null;
+  const TAG = { detected: 'Detected', default: 'Default', custom: 'Custom' };
   let folder = null, seen = { key: '', map: null };
   function summaryRows(c) {
     const reg = K.REGS[c.registry] ? K.REGS[c.registry].replace(/^the /, '') : c.registry === 'builtin' ? K.CIS[c.ci].builtin : 'Your registry (it asks for a login)';
     const F = [['scan', 'Trivy scan'], ['lint', 'Lint'], ['strict', 'Require tests'], ['postgres', 'Postgres'], ['redis', 'Redis'], ['ingress', 'HTTPS domain'], ['hpa', 'Autoscaling']]
       .filter(([k]) => k !== 'ingress' || c.deploy === 'helm' || c.deploy === 'ssh').filter(([k]) => k !== 'hpa' || c.deploy === 'helm');
-    const L = K.LANGS[c.lang];
-    return [
-      ['CI provider', K.CIS[c.ci].label],
-      ['Application', appLabel(c) + ', port ' + c.port],
-      [L.hasStart ? 'Start command' : 'Build', L.hasStart ? c.start : c.lang === 'go' ? 'go build ' + c.gomain : c.fw === 'gradle' ? 'Gradle, java -jar' : 'Maven, java -jar'],
-      ['Deployment target', c.deploy === 'none' ? 'None (build only)' : K.DEPLOYS[c.deploy].head + (c.ingress ? ', ' + c.host : '')],
-      ['Deployment strategy', { none: 'Build only: test, build, push the image', prod: 'Production: every push to ' + c.branch + ' deploys', staging: 'Staging, then production after your approval' }[strategyOf(c)]],
-      ['Image registry', reg],
-      ['On', F.filter(([k]) => c[k]).map(x => x[1]).join(', ') || 'No optional features'],
-      ['Off', F.filter(([k]) => !c[k]).map(x => x[1]).join(', ') || 'Nothing']
+    const L = K.LANGS[c.lang], det = k => prov[k] !== undefined && prov[k] === S[k] ? 'detected' : null;
+    const rows = [
+      ['CI provider', K.CIS[c.ci].label, det('ci')],
+      ['Language', L.label, det('lang')],
+      ['Framework', K.FWS[c.lang][c.fw].label, tagOf('fw', true)]
     ];
+    if (L.hasStart) rows.push(['Start command', c.start, tagOf('start', true)]);
+    else if (c.lang === 'go') rows.push(['Build path', c.gomain, c.fw === 'custom' ? tagOf('gomain', true) : 'default']);
+    else rows.push(['Build', c.fw === 'gradle' ? 'Gradle, then java -jar' : 'Maven, then java -jar', null]);
+    if (c.fw === 'django') rows.push(['Django module', c.start.split(' ').pop(), tagOf('start', true)]);
+    rows.push(['Port', String(c.port), tagOf('port', true)], ['App name', c.app, tagOf('app', true)],
+      ['Deployment target', c.deploy === 'none' ? 'None (build only)' : K.DEPLOYS[c.deploy].head + (c.ingress ? ', ' + c.host : ''), det('deploy')],
+      ['Deployment strategy', { none: 'Build only: test, build, push the image', prod: 'Production: every push to ' + c.branch + ' deploys', staging: 'Staging, then production after your approval' }[strategyOf(c)], null],
+      ['Image registry', reg, null],
+      ['On', F.filter(([k]) => c[k]).map(x => x[1]).join(', ') || 'No optional features', null],
+      ['Off', F.filter(([k]) => !c[k]).map(x => x[1]).join(', ') || 'Nothing', null]);
+    return rows;
   }
   function planRows(c, map) {
     const rows = Object.keys(G.files).map(p => {
       const st = map ? map.get(p) : null;
-      return [p, st === 'differs' ? 'confirm' : st === 'same' ? 'same' : 'create', st === 'differs' ? 'Yours is different: it asks to replace (backed up first), keep or stop' : st === 'same' ? 'Already the same' : ''];
+      return [p, st === 'differs' ? 'confirm' : st === 'same' ? 'same' : 'create', st === 'differs' ? 'Yours is different: it asks to replace (backed up first), keep or stop' : st === 'same' ? 'Already the same' : st === 'new' ? 'Not in your folder' : ''];
     });
     if (rows.some(r => r[1] === 'confirm')) rows.push(['.pipelinepass-backup/', 'create', 'Copies of the files it replaces, and undo.sh']);
     G.checklist.filter(i => i.auto && i.area !== 'Local').forEach(i => {
       const t = short(i, c); if (!t) return;
-      const act = i.area === 'Code' ? (/^Creates/.test(t) ? 'create' : 'modify') : /^(Checks|Uses)/.test(t) ? null : 'configure';
-      if (act) rows.push([t, act, i.area === 'Code' ? 'Only if missing; undo covers it' : i.area === 'CI' ? 'In ' + K.CIS[c.ci].label : 'In ' + i.area + ': undo doesn\'t remove it']);
+      const act = i.area === 'Code' ? (/^Creates/.test(t) ? 'createif' : 'modifyif') : /^(Checks|Uses)/.test(t) ? null : 'configure';
+      if (act) rows.push([t.replace(/ if missing$/, ''), act, i.area === 'Code' ? 'Only if it isn\'t there already; undo covers it' : i.area === 'CI' ? 'In ' + K.CIS[c.ci].label + ': undo doesn\'t remove it' : 'In ' + i.area + ': undo doesn\'t remove it']);
     });
     rows.push(['Commit the PipelinePass files and push ' + c.branch, 'confirm', 'Only those files; it asks first']);
     return rows;
   }
   function planRender(c, map) {
     const rows = planRows(c, map), n = a => rows.filter(r => r[1] === a).length;
-    const head = ['create', 'modify', 'configure', 'confirm'].filter(a => n(a)).map(a => n(a) + ' ' + ACT[a].toLowerCase()).join(' · ');
-    const where = folder ? (map ? 'Checked against your folder "' + esc(folder.name) + '"' : 'Checking your folder…') : 'Drop your project folder to check it for files that already exist';
+    const files = rows.filter(r => r[1] === 'create' && !/\s/.test(r[0])).length, cond = n('createif') + n('modifyif');
+    const head = [files ? files + ' file' + (files > 1 ? 's' : '') + ' to create' : '', cond ? cond + ' only if missing' : '', n('configure') ? n('configure') + ' to configure' : '',
+      n('confirm') ? n('confirm') + ' to confirm' : '', n('same') ? n('same') + ' unchanged' : ''].filter(Boolean).join(' · ');
+    const where = folder ? (map ? 'Checked against your folder "' + esc(folder.name) + '"' : 'Checking your folder…') : 'Not checked against your project yet: drop your folder on the page to see which files already exist. If one of yours is different, it asks before replacing it';
     ['r', 'c'].forEach(x => {
       const d = $(x + '-plan');
       d.querySelector('summary').innerHTML = '<b>Planned changes</b><span>' + head + '</span>';
@@ -1620,8 +1649,9 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
     catch (x) { return null; }
   }
   function renderSummary(c) {
-    const h = summaryRows(c).map(([k, v]) => '<div><dt>' + k + '</dt><dd>' + esc(v) + '</dd></div>').join('');
-    $('r-sum').innerHTML = $('c-sum').innerHTML = '<h4>Your configuration</h4><dl>' + h + '</dl>';
+    const h = summaryRows(c).map(([k, v, t]) => '<div><dt>' + k + (t ? '<span class="tag ' + t + '">' + TAG[t] + '</span>' : '') + '</dt><dd>' + esc(v) + '</dd></div>').join('');
+    $('r-sum').innerHTML = $('c-sum').innerHTML = '<dl>' + h + '</dl><p class="legend"><span class="tag detected">Detected</span> found in your project · <span class="tag default">Default</span> PipelinePass\'s assumption: check it · <span class="tag custom">Custom</span> set by you</p>';
+    document.querySelectorAll('.r-cmdh').forEach(e => e.textContent = runMode === 'dry' ? 'Copy the dry-run command' : 'Copy the install command');
     checkFolder(c);
   }
 
@@ -1631,18 +1661,13 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
   document.querySelectorAll('.runas').forEach(g => g.addEventListener('click', e => { const b = e.target.closest('button[data-run]'); if (b) setRun(b.dataset.run); }));
   function oneLiner(mode) {
     const base = /pipelinepass\.com$/.test(location.hostname) ? location.origin : 'https://pipelinepass.com';
-    const q = new URLSearchParams();
-    for (const [k, v] of Object.entries(S)) {
-      if (v === D[k] || v === '' || v == null) continue;
-      q.set(k, typeof v === 'boolean' ? (v ? '1' : '0') : String(v));
-    }
-    const qs = q.toString();
+    const qs = new URLSearchParams(K.query(S)).toString();
     return 'curl -fsSL "' + base + '/i' + (qs ? '?' + qs : '') + '" | bash' + ((mode || runMode) === 'dry' ? ' -s -- --dry-run' : '');
   }
 
   function render() {
     const c = G.config, helm = c.deploy === 'helm', live = c.deploy !== 'none';
-    document.querySelectorAll('#easy .tile[data-k]').forEach(b => { b.setAttribute('aria-pressed', String(c[b.dataset.k] === b.dataset.v)); b.classList.toggle('idle', !live && b.dataset.k === 'deploy' && b.dataset.v === lastTarget); });
+    document.querySelectorAll('#easy .tile[data-k]').forEach(b => { b.setAttribute('aria-pressed', String(c[b.dataset.k] === b.dataset.v)); b.classList.toggle('idle', !live && b.dataset.k === 'deploy' && b.dataset.v === mem.lastTarget); });
     document.querySelectorAll('#easy .tile[data-s]').forEach(b => b.setAttribute('aria-pressed', String(strategyOf(c) === b.dataset.s)));
     $('q-fw').innerHTML = fwButtons(c, 'q');
     $('q-gomainw').hidden = c.fw !== 'custom'; $('q-gomain').placeholder = c.gomain;
@@ -1684,22 +1709,21 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
     if (!t || t.disabled) return;
     if (t.dataset.k) {
       const k = t.dataset.k, v = t.dataset.v;
-      if (k === 'lang' && S.lang !== v) { S.port = ''; S.start = ''; S.fw = ''; S.gomain = ''; }
       if (k === 'ci') S.registry = (v === 'gitlab' || v === 'github') ? 'builtin' : 'generic';
-      if (k === 'deploy') { setTarget(v); if (S.envs !== 'staging') S.envs = 'prod'; } else S[k] = v;
-    } else if (t.dataset.s) setStrategy(t.dataset.s);
-    else S[t.dataset.t] = !S[t.dataset.t];
+      pick(k, v);
+    } else if (t.dataset.s) pick('strategy', t.dataset.s);
+    else pick(t.dataset.t);
     syncForm(); window.ppRender();
   });
   $('q-fw').addEventListener('click', e => {
     const b = e.target.closest('button[data-q]'); if (!b) return;
-    if (S.fw !== b.dataset.v) { S.fw = b.dataset.v; S.start = ''; }
+    pick('fw', b.dataset.v);
     syncForm(); window.ppRender();
   });
-  $('q-gomain').addEventListener('input', e => { S.gomain = e.target.value; syncForm(); window.ppRender(); });
+  $('q-gomain').addEventListener('input', e => { pick('gomain', e.target.value); syncForm(); window.ppRender(); });
   // Clears every add-on tile, so nothing stays on that this view doesn't show.
-  $('q-none').addEventListener('click', () => { ['scan', 'lint', 'strict', 'postgres', 'redis', 'ingress', 'hpa'].forEach(k => S[k] = false); syncForm(); window.ppRender(); });
-  ['app', 'host'].forEach(k => $('e-' + k).addEventListener('input', e => { S[k] = e.target.value; syncForm(); window.ppRender(); }));
+  $('q-none').addEventListener('click', () => { pick('clear'); syncForm(); window.ppRender(); });
+  ['app', 'host'].forEach(k => $('e-' + k).addEventListener('input', e => { pick(k, e.target.value); syncForm(); window.ppRender(); }));
   $('r-copy').addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(oneLiner()); $('r-copied').textContent = runMode === 'dry' ? 'Copied. Paste it in your project folder: it lists every change and makes none.' : 'Copied. Open a terminal in your project folder and paste it.'; }
     catch (x) { $('r-copied').textContent = 'Copy was blocked here: select the command and copy it.'; }
@@ -1762,10 +1786,12 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
     setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
   });
 
-  // Folder detection: reads only top-level names, package.json/requirements.txt and .git/config, in the browser.
+  // Folder detection, in the browser: top-level names, package.json, requirements.txt, pyproject.toml, pom.xml,
+  // cmd/ (Go), <folder>/wsgi.py (Django) and .git/config. What it sets is recorded in prov, shown as Detected.
   async function detect(dir) {
-    const names = new Set(), found = [];
-    for await (const [n] of dir.entries()) names.add(n);
+    const names = new Set(), dirs = [], found = [];
+    for await (const [n, h] of dir.entries()) { names.add(n); if ((h.kind === 'directory' || h.isDirectory) && n[0] !== '.') dirs.push(n); }
+    const readP = dir.readPath || (p => readAt(dir, p));
     const read = async (n) => { try { return await (await (await dir.getFileHandle(n)).getFile()).text(); } catch (x) { return ''; } };
     let lang = names.has('package.json') ? 'node' : (names.has('requirements.txt') || names.has('pyproject.toml')) ? 'python' : names.has('go.mod') ? 'go' : names.has('pom.xml') ? 'java' : null;
     if (lang) { S.lang = lang; S.port = ''; S.start = ''; found.push(K.LANGS[lang].label.replace(/ \(.*\)/, '')); }
@@ -1780,6 +1806,9 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
     if (lang === 'python') {
       const req = ((await read('requirements.txt')) + '\n' + (await read('pyproject.toml'))).toLowerCase();
       S.fw = names.has('manage.py') || /^\s*["']?django\b/m.test(req) ? 'django' : /^\s*["']?fastapi\b/m.test(req) ? 'fastapi' : /^\s*["']?flask\b/m.test(req) ? 'flask' : '';
+      const port = K.LANGS.python.port;
+      if (S.fw === 'django') for (const d of dirs.slice(0, 40)) if (await readP(d + '/wsgi.py') != null) { S.start = 'gunicorn --bind 0.0.0.0:' + port + ' ' + d + '.wsgi'; break; }
+      if (S.fw === 'fastapi' && !names.has('main.py') && names.has('app.py')) S.start = 'uvicorn app:app --host 0.0.0.0 --port ' + port;
     }
     if (lang === 'java') S.fw = /spring-boot/.test(await read('pom.xml')) ? 'spring' : 'maven';
     if (!lang && (names.has('build.gradle') || names.has('build.gradle.kts') || names.has('gradlew'))) { lang = 'java'; S.lang = 'java'; S.port = ''; S.start = ''; S.fw = 'gradle'; found.push('Java'); }
@@ -1799,6 +1828,11 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
     else if (names.has('fly.toml')) { S.deploy = 'fly'; found.push('Fly.io'); }
     else if (names.has('render.yaml')) { S.deploy = 'render'; found.push('Render'); }
     S.app = dir.name; found.push('app "' + K.normalize(S).app + '"');
+    Object.keys(prov).forEach(k => delete prov[k]);
+    if (lang) ['lang', 'fw', 'start', 'gomain'].forEach(k => { if (S[k]) prov[k] = S[k]; });
+    if (ci) prov.ci = S.ci;
+    if (found.includes('Kubernetes') || found.includes('Fly.io') || found.includes('Render')) prov.deploy = S.deploy;
+    prov.app = S.app; store.set('kg.prov', prov);
     syncForm(); window.ppRender();
     $('found').textContent = lang || ci ? 'Picked: ' + found.join(', ') + '.' : 'No Node.js, Python, Go or Java project found in that folder.';
   }

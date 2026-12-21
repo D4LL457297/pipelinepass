@@ -2393,7 +2393,41 @@ fi
     return v;
   }
 
-  const api = { generate, install, normalize, combos, verification, LANGS, FWS, CIS, DEPLOYS, REGS, VERSIONS: V, TRIVY_FLAGS };
+  // The page's settings before anything is picked. "" means the language's own default (framework, port, start).
+  const DEFAULTS = { ci: 'gitlab', lang: 'node', fw: '', gomain: '', registry: 'builtin', deploy: 'helm', envs: 'prod', ingress: false, hpa: false, host: '',
+    scan: true, lint: true, strict: false, postgres: false, redis: false, app: 'my-app', port: '', branch: 'main', namespace: '', start: '' };
+  const ADDONS = ['scan', 'lint', 'strict', 'postgres', 'redis', 'ingress', 'hpa'];
+  // The one-line command's query: only settings that change what is generated. A setting is left out when it is
+  // the default, or when setting it back to the default generates the same (staging with Build only, a domain off
+  // Kubernetes and VMs, a build path without Custom build path, ...). Settings are dropped one at a time and each
+  // drop is checked against the whole config, so the query always generates exactly what the page shows.
+  function query(S) {
+    const want = JSON.stringify(normalize(S)), W = Object.assign({}, DEFAULTS, S);
+    for (const k of Object.keys(DEFAULTS)) {
+      if (W[k] === DEFAULTS[k]) continue;
+      const old = W[k]; W[k] = DEFAULTS[k];
+      if (JSON.stringify(normalize(W)) !== want) W[k] = old;
+    }
+    return Object.keys(DEFAULTS).filter(k => W[k] !== DEFAULTS[k] && W[k] !== '' && W[k] != null)
+      .map(k => [k, typeof W[k] === 'boolean' ? (W[k] ? '1' : '0') : String(W[k])]);
+  }
+  // A choice on the page, applied to the settings S. mem keeps what isn't a setting: the target picked before
+  // Build only, so choosing a deploying strategy again brings it back.
+  function choose(S, k, v, mem) {
+    if (k === 'lang') { if (S.lang !== v) Object.assign(S, { port: '', start: '', fw: '', gomain: '' }); S.lang = v; }
+    else if (k === 'fw') { if (S.fw !== v) S.start = ''; S.fw = v; }
+    else if (k === 'deploy') { S.deploy = v; mem.lastTarget = v; }
+    else if (k === 'strategy') {
+      if (v === 'none') { if (S.deploy !== 'none') mem.lastTarget = S.deploy; S.deploy = 'none'; }
+      else { if (S.deploy === 'none') S.deploy = mem.lastTarget || 'helm'; S.envs = v; }
+    } else if (k === 'clear') ADDONS.forEach(a => S[a] = false);
+    else if (ADDONS.includes(k)) S[k] = v === undefined ? !S[k] : !!v;
+    else S[k] = v;
+    return S;
+  }
+  const strategyOf = c => c.deploy === 'none' ? 'none' : c.envs;
+
+  const api = { generate, install, normalize, combos, verification, query, choose, strategyOf, DEFAULTS, ADDONS, LANGS, FWS, CIS, DEPLOYS, REGS, VERSIONS: V, TRIVY_FLAGS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PipelinePass = api;
 })(this);

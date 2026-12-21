@@ -31,6 +31,8 @@ jobs:
         run: node tools/test-errors.js
       - name: The script shown on the page is the script /i serves
         run: node tools/test-install-url.mjs
+      - name: Every switch between choices gives a minimal command that builds what the page shows
+        run: node tools/test-transitions.mjs
       - name: The release check on the page shows the deployed release's own run (or says it's unavailable)
         run: node tools/test-verified.mjs
       - name: ECS, Render and Cloud Run deploy scripts against stand-in CLIs

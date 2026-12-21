@@ -1,23 +1,13 @@
 // The page shows (and hashes) K.install(K.generate(S)); the one-line command fetches /i?<query> from the Worker.
 // For many random settings, build the query the way the page does and check the Worker returns the same script,
 // byte for byte, so the SHA-256 shown in "View the script" is the one people get.
-import fs from 'node:fs';
 import K from '../lib/gen.mjs';
 import worker from '../worker/index.js';
 
-const src = fs.readFileSync(new URL('../src/index.src.html', import.meta.url), 'utf8');
-const D = Function('return ' + src.match(/^const D = (\{.*\});$/m)[1])();
+const D = K.DEFAULTS;
 const pick = a => a[Math.floor(Math.random() * a.length)];
 const env = { ASSETS: { fetch: () => new Response('asset') } };
-
-function query(S) {   // same rules as oneLiner() in src/index.src.html
-  const q = new URLSearchParams();
-  for (const [k, v] of Object.entries(S)) {
-    if (v === D[k] || v === '' || v == null) continue;
-    q.set(k, typeof v === 'boolean' ? (v ? '1' : '0') : String(v));
-  }
-  return q.toString();
-}
+const query = S => new URLSearchParams(K.query(S)).toString();  // what oneLiner() in src/index.src.html sends
 
 let bad = 0, n = 0;
 for (let i = 0; i < 400; i++) {

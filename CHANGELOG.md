@@ -4,6 +4,20 @@ Versions follow `MAJOR.MINOR.PATCH`. While PipelinePass is in beta the major ver
 new features bump the middle number, fixes bump the last one. Every release is a git tag and a
 GitHub Release; the live site shows its version in the footer.
 
+## Unreleased
+
+- **Review before you copy.** Quick start and Customize now go in order: check your configuration, review
+  the planned changes, copy the dry-run command, then run the installation.
+- **The command carries only settings that matter.** Switching Staging → Build only no longer leaves
+  `envs=staging` in it; a build path without Custom build path, or a domain off Kubernetes and VMs, drop out
+  too. Every setting left is checked to change the result, and a new test walks thousands of random switches
+  between choices to keep it that way.
+- **Detected, Default or Custom** next to the framework, start command, Django module, build path, port and
+  app name, so you can see which values are assumptions to check. Dropping a Django project now finds its real
+  module (the folder with `wsgi.py`), and a FastAPI app in `app.py` starts from there.
+- **Precise counts:** planned changes say "13 files to create · 1 only if missing · 4 to configure · 1 to
+  confirm", with "Create if missing" and "Modify if missing" kept apart from definite changes.
+
 ## 0.10.0 (2026-12-21)
 
 - **Require tests is in Quick start.** It's a tile with the other add-ons, and Clear add-ons clears it. Before,
