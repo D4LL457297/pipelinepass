@@ -43,6 +43,8 @@ jobs:
         run: |
           (cd tools && npm install --no-audit --no-fund)
           tests/approval-gate.sh
+      - name: A release and the website update only happen after every check passed on main's head (stand-in gh, real git)
+        run: tests/release-gate.sh
       - name: The one-line command's dry run changes nothing (folder, GitHub, cloud), against stand-in CLIs
         run: tests/install-dry-run.sh
       - name: Existing files are only replaced when you say so, and undo puts them back (a real git repository)
@@ -205,18 +207,26 @@ jobs:
       - name: Deploy with ssh-deploy.sh, roll back a broken version, refuse an unknown host key
         run: tests/e2e-ssh.sh kg-sample:ci
 
-  # On main, the release's own result replaces the one copied from dev when it was released.
-  publish:
-    name: Attach this result to the release
+  # The only way anything is published: on a push to main, after every job above passed. It confirms the commit
+  # is still main's head, creates the GitHub Release with verification.json attached, then moves the production
+  # branch (what Cloudflare deploys to pipelinepass.com) to it. If any job failed, this job fails and nothing moves.
+  release:
+    name: Publish the verified release
     needs: [generator, runtime, frameworks, setup-helper, ssh-target]
     if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       contents: write
+      actions: read
+    concurrency:
+      group: release
+      cancel-in-progress: false
     steps:
       - uses: actions/checkout@v5
-      - name: Attach verification.json to the release of this commit
+        with:
+          fetch-depth: 0
+      - name: Every required check passed, the commit matches, then release and update the website
         env:
           GH_TOKEN: ${{ github.token }}
-          RESULT: ${{ contains(needs.*.result, 'failure') && 'failure' || contains(needs.*.result, 'cancelled') && 'cancelled' || 'success' }}
-        run: tools/publish-verification.sh "$RESULT" "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          NEEDS: ${{ toJSON(needs) }}
+        run: tools/release.sh

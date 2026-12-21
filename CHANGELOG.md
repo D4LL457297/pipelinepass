@@ -4,6 +4,16 @@ Versions follow `MAJOR.MINOR.PATCH`. While PipelinePass is in beta the major ver
 new features bump the middle number, fixes bump the last one. Every release is a git tag and a
 GitHub Release; the live site shows its version in the footer.
 
+## Unreleased
+
+- **Nothing is released or deployed without passing verification.** A push to `main` no longer publishes
+  anything by itself. The release is made by the last job of verify.yml, only after every required check on
+  that commit passed: it confirms the commit is still the head of `main`, creates the GitHub Release with its
+  verification result attached (as a draft, published once the file is on it), and only then moves the
+  `production` branch that pipelinepass.com is deployed from. If any check fails, there is no tag, no release
+  and no website update; the site stays on the last verified release. A new test runs this gate against a
+  stand-in GitHub and a real git remote.
+
 ## 0.10.1 (2026-12-21)
 
 - **Review before you copy.** Quick start and Customize now go in order: check your configuration, review

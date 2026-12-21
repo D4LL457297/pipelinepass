@@ -29,6 +29,7 @@ Everything runs in the browser. Nothing is uploaded.
 | `tests/install-dry-run.sh` | Runs the one-line command's `--dry-run` for a few stacks against stand-in `gh`, `aws` and `gcloud`: the folder stays byte for byte the same and no change reaches GitHub or the cloud |
 | `tests/existing-files.sh` | Runs the one-line install and the setup helper for real in a throwaway git repository: stop, keep and replace for files that already exist, symlinks never written through, undo restores everything but a file you edited, and the helper's commit holds only PipelinePass's files |
 | `tests/approval-gate.sh` | Runs the production job's approval check from generated GitHub workflows against a stand-in `gh`: production only goes ahead with a required reviewer, or with `PRODUCTION_WITHOUT_APPROVAL=true` |
+| `tests/release-gate.sh` | Runs `tools/release.sh` (the last job of verify.yml on `main`) against a stand-in `gh` and a real git remote: a release, its `verification.json` and the `production` branch only appear when every check passed on the head of `main` |
 | `tests/no-tests.sh` | Runs each language's and framework's generated test step for real on the sample app with its tests removed: a warning by default, a failure with Require tests, a pass with tests, a failure for a failing test |
 | `tools/test-verified.mjs` | Checks that the release check on the page shows the deployed release's own verify run, or says it's unavailable |
 | `tests/e2e-ssh.sh` | Deploys a generated stack to a stand-in VM over SSH (Docker Compose), rolls back a crashing image, and refuses a wrong host key |
@@ -82,8 +83,12 @@ Open an issue with the stack you picked and the error. Every fix becomes another
 
 - `dev`: all work lands here first. The verify workflow runs on every push, and Cloudflare builds a preview
   link for the branch, so changes can be checked before they reach pipelinepass.com.
-- `main`: production. A release is: bump `VERSION` and add its `CHANGELOG.md` section on `dev`, then merge `dev`
-  into `main` once it has been checked on the preview. The release workflow then tags `vX.Y.Z` and publishes the
-  GitHub Release with those notes.
+- `main`: releases. A release is: bump `VERSION` and add its `CHANGELOG.md` section on `dev`, then merge `dev`
+  into `main` once it has been checked on the preview. Nothing is published by the push itself: verify.yml runs
+  on `main`, and only if every job passed does its last job (`tools/release.sh`) confirm the commit is still the
+  head of `main`, tag `vX.Y.Z`, publish the GitHub Release with those notes and `verification.json`, and move
+  `production` to it.
+- `production`: what pipelinepass.com runs. Only `tools/release.sh` moves it, by fast-forward, to a verified
+  release. Cloudflare Workers Builds deploys this branch as production (Settings → Build → Branch control).
 - Versions are `0.x.y` while in beta: new features bump the minor number, fixes bump the patch number.
 

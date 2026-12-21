@@ -104,7 +104,7 @@ async function stats(env, q) {
 }
 
 // GET /verified -> the verify.yml result for the release this site is (VERSION), for "How this stack is tested".
-// First choice: verification.json attached to the GitHub Release vX.Y.Z by release.yml and verify.yml (a release
+// First choice: verification.json attached to the GitHub Release vX.Y.Z by tools/release.sh when it publishes (a release
 // download, so not subject to the API's low limit for anonymous callers, which Cloudflare's shared addresses hit).
 // Otherwise the API: the tag's commit and its newest finished verify.yml run. Asked at most every 10 minutes per
 // Cloudflare location, so visitors' browsers never contact GitHub. If none of it can be read, it says so
