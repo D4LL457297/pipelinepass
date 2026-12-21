@@ -87,7 +87,7 @@ if [ -f package-lock.json ]; then ok "package-lock.json is there"
 else
   need npm "Install Node.js 24 from https://nodejs.org"
   pp_track package-lock.json
-  run npm install --package-lock-only --no-audit --no-fund >/dev/null && pp_written package-lock.json && ok "Created package-lock.json"
+  run npm install --package-lock-only --ignore-scripts --no-audit --no-fund >/dev/null && pp_written package-lock.json && ok "Created package-lock.json"
 fi
 grep -q '"start"' package.json 2>/dev/null || [ -f server.js ] || warn "The container starts your app with \"@START@\". Check that file exists, or change the start command on pipelinepass.com."
 #@end

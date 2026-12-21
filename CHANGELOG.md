@@ -8,6 +8,23 @@ GitHub Release; the live site shows its version in the footer.
 
 - **Gradle projects get past the setup helper.** It checked every Java project for a `pom.xml` and stopped
   Gradle projects with "No pom.xml here"; it now checks for `build.gradle` or `build.gradle.kts` instead.
+- **Tested on 46 real public repositories.** A new check (`tests/realworld`, run on GitHub's runners) runs the
+  page's folder detection on each one, then its first deploy with nothing changed by hand: the generated test
+  step, image build, and an HTTP answer from the container. What it found is fixed below.
+- **Python lint no longer fails healthy projects.** Ruff's growing default rule set (import order, upgrade
+  hints) failed the first push of 10 of 12 real Python apps. The test step now uses the project's own Ruff
+  settings if it has them, and otherwise checks only for real errors (syntax errors, undefined names).
+- **Python images build packages that need a compiler** (psycopg2, packages without a wheel for this Python)
+  in a separate stage, and Django images collect their static files.
+- **Go:** a `go.mod` that asks for a newer Go gets it instead of failing; templates, static files and config go
+  in the image with the binary; SQLite apps (go-sqlite3) are linked statically.
+- **Node:** creating a missing `package-lock.json`, and the image's install, no longer run the project's own
+  `prepare` script (often husky, a dev tool). "Other" apps run their build script in the image, so TypeScript
+  apps start from their compiled code.
+- **Better folder detection:** Express apps without a start script start their real entry file; a
+  `package.json` that is only front-end tooling no longer hides a Python app; monorepo roots say to drop the
+  app's own folder; Flask and FastAPI apps named in the Procfile or `.flaskenv`, or in `app/main.py`, start
+  from there; Go servers in `cmd/<name>d` or another folder are found.
 
 ## 0.11.0 (2026-12-21)
 

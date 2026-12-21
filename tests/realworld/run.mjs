@@ -8,6 +8,7 @@
 //      setup helper does (package-lock.json, gunicorn/uvicorn), the generated Dockerfile and .dockerignore are
 //      written (replacing the repository's own, as "Replace" would), the generated test step runs in the
 //      generated CI image, the image is built, started with PORT set as the chart does, and must answer HTTP.
+// RW_DETECT_ONLY=1 stops after detection (seconds instead of an hour).
 // Writes WORKDIR/results.json and prints a table. Not part of verify.yml: it clones ~45 repositories and
 // builds their images, so it is run by hand (see tests/realworld/README.md).
 import { createRequire } from 'module';
@@ -81,7 +82,7 @@ async function deploy(c, st, dir, log) {
   const step = (name, r) => { fs.writeFileSync(path.join(log, name + '.log'), (r.stdout || '') + (r.stderr || '')); return r.status === 0; };
   // setup helper, step 1 (tools/up.tpl.sh): package-lock.json for Node, gunicorn/uvicorn in requirements.txt for Python
   if (n.lang === 'node' && !fs.existsSync(dir + '/package-lock.json')) {
-    const r = sh('docker', ['run', '--rm', '--network', 'host', ...proxyArgs(), ...caArgs(), '-v', dir + ':/src', '-w', '/src', 'node:24-alpine', 'npm', 'install', '--package-lock-only', '--no-audit', '--no-fund']);
+    const r = sh('docker', ['run', '--rm', '--network', 'host', ...proxyArgs(), ...caArgs(), '-v', dir + ':/src', '-w', '/src', 'node:24-alpine', 'npm', 'install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund']);
     if (!step('0-lockfile', r)) return { stage: 'prepare', why: 'npm install --package-lock-only failed', log: tail(r.stderr) };
   }
   if (n.lang === 'python') {
@@ -140,7 +141,9 @@ for (const c of cases) {
   sh('git', ['-C', dir, 'init', '-q']); sh('git', ['-C', dir, 'add', '-A']); sh('git', ['-C', dir, '-c', 'user.email=rw@x', '-c', 'user.name=rw', 'commit', '-qm', 'x']);
   const name = c.path ? path.basename(c.path) : c.repo.split('/')[1];
   const d = await detect(dir, name);
-  const e = c.expect, s = d.state, lang = /^No /.test(d.found) ? null : s.lang;
+  const e = c.expect, s = d.state;
+  // the language detection picked, if any: the page names it in what it found ("Picked: Python 3.12, ...")
+  const lang = /^Picked: /.test(d.found) && d.found.includes(K.LANGS[s.lang].label.replace(/ \(.*\)/, '')) ? s.lang : null;
   const miss = [];
   if (lang !== e.lang) miss.push('language ' + (lang || 'none') + ' (expected ' + (e.lang || 'none') + ')');
   if (e.lang && lang === e.lang) {
@@ -149,7 +152,7 @@ for (const c of cases) {
     if (e.gomain && s.gomain !== e.gomain) miss.push('build path ' + (s.gomain || 'none') + ' (expected ' + e.gomain + ')');
   }
   const res = { id: c.id, repo: c.repo, path: c.path || '', sha, expected: c.expect, layout: c.layout || 'standard', needs: c.needs || '', detected: { lang, fw: s.fw, start: s.start, gomain: s.gomain, port: s.port, found: d.found }, detectOk: miss.length === 0, miss, pageErrors: d.errors };
-  if (lang) { try { res.deploy = await deploy(c, s, dir, log); } catch (x) { res.deploy = { stage: 'harness', why: x.message }; } }
+  if (lang && !process.env.RW_DETECT_ONLY) { try { res.deploy = await deploy(c, s, dir, log); } catch (x) { res.deploy = { stage: 'harness', why: x.message }; } }
   results.push(res);
   console.log([c.id.padEnd(58), res.detectOk ? 'detect ok ' : 'DETECT ✗  ', res.deploy ? (res.deploy.stage === 'ok' ? 'deploy ok (HTTP ' + res.deploy.http + ')' : 'deploy ✗ ' + res.deploy.stage + ': ' + res.deploy.why) : '-', res.deploy && res.deploy.testCode != null ? ({ 0: '[tests pass]', 77: '[no tests: warning]' }[res.deploy.testCode] || '[tests failed]') : ''].join(' '), miss.join('; '));
   fs.writeFileSync(path.join(WORK, 'results.json'), JSON.stringify(results, null, 1));

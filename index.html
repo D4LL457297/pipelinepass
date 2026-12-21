@@ -1809,28 +1809,61 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
     for await (const [n, h] of dir.entries()) { names.add(n); if ((h.kind === 'directory' || h.isDirectory) && n[0] !== '.') dirs.push(n); }
     const readP = dir.readPath || (p => readAt(dir, p));
     const read = async (n) => { try { return await (await (await dir.getFileHandle(n)).getFile()).text(); } catch (x) { return ''; } };
-    let lang = names.has('package.json') ? 'node' : (names.has('requirements.txt') || names.has('pyproject.toml')) ? 'python' : names.has('go.mod') ? 'go' : names.has('pom.xml') ? 'java' : null;
+    let pj = null; try { pj = names.has('package.json') ? JSON.parse(await read('package.json')) : null; } catch (x) { pj = {}; }
+    const pdep = pj ? Object.assign({}, pj.dependencies, pj.devDependencies) : {};
+    const pyMark = names.has('requirements.txt') || names.has('pyproject.toml') || names.has('manage.py');
+    // A package.json only for front-end tooling (no start script, no server framework) next to a Python app
+    const nodeApp = pj && (pj.scripts?.start || pdep.express || pdep.next || pdep['@nestjs/core'] || !pyMark);
+    let lang = nodeApp ? 'node' : pyMark ? 'python' : names.has('go.mod') ? 'go' : names.has('pom.xml') ? 'java' : null;
+    // A monorepo root holds several apps: npm/Yarn/Bun workspaces, or Next.js with no app here (no app/ or pages/)
+    let mono = '';
+    if (pj && (Array.isArray(pj.workspaces) || pj.workspaces?.packages)) mono = (Array.isArray(pj.workspaces) ? pj.workspaces : pj.workspaces.packages).slice(0, 3).join(', ');
+    const uvw = (await read('pyproject.toml')).match(/^\[tool\.uv\.workspace\][^[]*?members\s*=\s*\[([^\]]*)\]/m);
+    if (uvw) mono = uvw[1].replace(/["'\s]/g, '').split(',').filter(Boolean).slice(0, 3).join(', ');
+    if (lang === 'node' && pdep.next && !['app', 'pages', 'src'].some(d => names.has(d))) mono = dirs.filter(d => !/^(node_modules|public|docs?)$/.test(d)).slice(0, 3).join(', ');
+    if (mono) lang = null;
     if (lang) { S.lang = lang; S.port = ''; S.start = ''; found.push(K.LANGS[lang].label.replace(/ \(.*\)/, '')); }
     S.fw = ''; S.gomain = '';
+    let hint = '';
     if (lang === 'node') {
-      try {
-        const pj = JSON.parse(await read('package.json')), dep = Object.assign({}, pj.dependencies, pj.devDependencies);
-        S.fw = dep.next ? 'next' : dep['@nestjs/core'] ? 'nest' : dep.express ? 'express' : pj.scripts?.start ? 'generic' : '';
-        if (S.fw === 'express' && pj.scripts?.start) S.start = 'npm start';
-      } catch (x) {}
+      const dep = pdep, sc = pj.scripts || {};
+      // TypeScript apps that compile with a build script run as "Other" (npm start after npm run build)
+      const ts = dep.typescript && sc.build;
+      S.fw = dep.next ? 'next' : dep['@nestjs/core'] ? 'nest' : dep.express && !ts ? 'express' : 'generic';
+      if (S.fw === 'express' && sc.start) S.start = 'npm start';
+      if (S.fw === 'express' && !sc.start) {
+        const cands = [pj.main, 'server.js', 'app.js', 'index.js', 'src/server.js', 'src/app.js', 'src/index.js'].filter(Boolean);
+        for (const f of cands) if (await readP(f.replace(/^\.\//, '')) != null) { S.start = 'node ' + f.replace(/^\.\//, ''); break; }
+        if (!S.start) hint = ' No start script or entry file found: set the start command.';
+      }
+      if (S.fw === 'generic' && !sc.start) hint = ' No start script in package.json: add one, or set the start command.';
     }
     if (lang === 'python') {
       const req = ((await read('requirements.txt')) + '\n' + (await read('pyproject.toml'))).toLowerCase();
       S.fw = names.has('manage.py') || /^\s*["']?django\b/m.test(req) ? 'django' : /^\s*["']?fastapi\b/m.test(req) ? 'fastapi' : /^\s*["']?flask\b/m.test(req) ? 'flask' : '';
       const port = K.LANGS.python.port;
       if (S.fw === 'django') for (const d of dirs.slice(0, 40)) if (await readP(d + '/wsgi.py') != null) { S.start = 'gunicorn --bind 0.0.0.0:' + port + ' ' + d + '.wsgi'; break; }
-      if (S.fw === 'fastapi' && !names.has('main.py') && names.has('app.py')) S.start = 'uvicorn app:app --host 0.0.0.0 --port ' + port;
+      // The app object: the Procfile's gunicorn/uvicorn line or .flaskenv's FLASK_APP when they name one,
+      // else main.py / app.py / app/main.py
+      const proc = (await read('Procfile')).match(/^web:.*?\b(?:gunicorn|uvicorn)\b.*?\s([\w.]+:[\w]+)/m);
+      const flaskApp = ((await read('.flaskenv')) + '\n' + (await read('.env'))).match(/^FLASK_APP=["']?([\w./]+?)(?:\.py)?(?::(\w+))?["']?\s*$/m);
+      let mod = proc ? proc[1] : flaskApp ? flaskApp[1].replace(/\//g, '.') + ':' + (flaskApp[2] || 'app') : '';
+      if (!mod && S.fw === 'fastapi') mod = names.has('main.py') ? '' : names.has('app.py') ? 'app:app' : (await readP('app/main.py')) != null ? 'app.main:app' : '';
+      if (mod && S.fw === 'fastapi') S.start = 'uvicorn ' + mod + ' --host 0.0.0.0 --port ' + port;
+      if (mod && S.fw === 'flask') S.start = 'gunicorn --bind 0.0.0.0:' + port + ' ' + mod;
     }
     if (lang === 'java') S.fw = /spring-boot/.test(await read('pom.xml')) ? 'spring' : 'maven';
-    if (!lang && (names.has('build.gradle') || names.has('build.gradle.kts') || names.has('gradlew'))) { lang = 'java'; S.lang = 'java'; S.port = ''; S.start = ''; S.fw = 'gradle'; found.push('Java'); }
-    if (lang === 'go' && !names.has('main.go') && names.has('cmd')) {
-      try { const cmds = []; for await (const [n, h] of (await dir.getDirectoryHandle('cmd')).entries()) if (h.kind !== 'file' && !h.isFile) cmds.push(n);
-        if (cmds.length) { S.fw = 'custom'; S.gomain = './cmd/' + (cmds.includes(dir.name) ? dir.name : cmds.sort()[0]); } } catch (x) {}
+    if (!lang && (names.has('build.gradle') || names.has('build.gradle.kts') || names.has('gradlew'))) { lang = 'java'; S.lang = 'java'; S.port = ''; S.start = ''; S.fw = 'gradle'; found.push(K.LANGS.java.label.replace(/ \(.*\)/, '')); }
+    if (lang === 'go' && !names.has('main.go')) {
+      let rootMain = false;
+      for (const n of [...names].filter(n => n.endsWith('.go') && !n.endsWith('_test.go')).slice(0, 30)) if (/^package main\b/m.test(await read(n))) { rootMain = true; break; }
+      if (!rootMain && names.has('cmd')) {
+        try { const cmds = []; for await (const [n, h] of (await dir.getDirectoryHandle('cmd')).entries()) if (h.kind !== 'file' && !h.isFile) cmds.push(n);
+          // the server among several commands: <name>d, <name>-server, server, api, web; then the folder's name
+          const nm = dir.name, pick = [nm + 'd', nm + '-server', nm + '-api', 'server', 'api', 'web', nm].find(x => cmds.includes(x)) || cmds.sort()[0];
+          if (pick) { S.fw = 'custom'; S.gomain = './cmd/' + pick; } } catch (x) {}
+      }
+      if (!rootMain && !S.gomain) for (const d of dirs.slice(0, 40)) if (/^package main\b/m.test((await readP(d + '/main.go')) || '')) { S.fw = 'custom'; S.gomain = './' + d; break; }
     }
     if (S.fw) found.push(K.FWS[S.lang][S.fw].label === 'Other' ? 'no framework' : K.FWS[S.lang][S.fw].label + (S.gomain ? ' (' + S.gomain + ')' : ''));
     folder = { name: dir.name, read: dir.readPath || (p => readAt(dir, p)) }; seen = { key: '', map: null };
@@ -1850,7 +1883,8 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
     if (found.includes('Kubernetes') || found.includes('Fly.io') || found.includes('Render')) prov.deploy = S.deploy;
     prov.app = S.app; store.set('kg.prov', prov);
     syncForm(); window.ppRender();
-    $('found').textContent = lang || ci ? 'Picked: ' + found.join(', ') + '.' : 'No Node.js, Python, Go or Java project found in that folder.';
+    $('found').textContent = mono ? 'This folder holds several apps (' + mono + '). Drop the folder of the app to deploy.'
+      : lang || ci ? 'Picked: ' + found.join(', ') + '.' + hint : 'No Node.js, Python, Go or Java project found in that folder.';
   }
   const drop = $('drop');
   drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });

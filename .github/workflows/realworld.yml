@@ -69,7 +69,7 @@ jobs:
           merge-multiple: true
           path: out
       - name: Summary
-        run: node tests/realworld/summary.mjs out >> "$GITHUB_STEP_SUMMARY"
+        run: node tests/realworld/summary.mjs out | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: rw-all

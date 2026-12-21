@@ -30,7 +30,7 @@
  {"repo": "fastapi/full-stack-fastapi-template", "path": "backend", "expect": {"lang": "python", "fw": "fastapi", "start": "app.main:app"}, "layout": "pyproject.toml only (uv), no requirements.txt", "needs": "PostgreSQL", "sha": "19245037d83a87900fa78a23940a315cc98c8cc4"},
  {"repo": "fastapi/full-stack-fastapi-template", "expect": {"lang": null}, "layout": "monorepo root: backend/ and frontend/, a package.json for tooling", "sha": "19245037d83a87900fa78a23940a315cc98c8cc4"},
  {"repo": "heroku/go-getting-started", "expect": {"lang": "go", "fw": "std"}, "sha": "3a914bfe0d79451d4f7506ef041d3fe0a94fd97c"},
- {"repo": "GoogleCloudPlatform/cloud-run-microservice-template-go", "expect": {"lang": "go", "fw": "std"}, "sha": "986e29b30f192e2687c15a094c10abd4734723bf"},
+ {"repo": "GoogleCloudPlatform/cloud-run-microservice-template-go", "expect": {"lang": "go", "fw": "std"}, "needs": "a Google Cloud project ID", "sha": "986e29b30f192e2687c15a094c10abd4734723bf"},
  {"repo": "render-examples/go-gin-web-server", "expect": {"lang": "go", "fw": "std"}, "sha": "1e659804e4f018166ffd70adc7581c171ee9c70f"},
  {"repo": "fly-apps/go-example", "expect": {"lang": "go", "fw": "std"}, "layout": "main package in app.go, no main.go", "sha": "590646a862c97091580f5c75bf4d5398ecf33308"},
  {"repo": "gothinkster/golang-gin-realworld-example-app", "expect": {"lang": "go", "fw": "std"}, "layout": "main package in hello.go", "sha": "de2be2ab883217c609a22b3872f200d9fad9cfb9"},
