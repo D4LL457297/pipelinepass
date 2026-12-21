@@ -1,6 +1,6 @@
 # Known issues
 
-What doesn't work yet in the live version (**0.12.1**), and what to do about it. **Fixed next** means the fix is
+What doesn't work yet in the live version (**0.12.2**), and what to do about it. **Fixed next** means the fix is
 done and tested, and ships in the next release. **Open** means it isn't fixed yet.
 
 Found something that isn't here? [Open an issue](https://github.com/D4LL457297/pipelinepass/issues). For a
