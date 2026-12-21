@@ -93,11 +93,11 @@ grep -q '"start"' package.json 2>/dev/null || [ -f server.js ] || warn "The cont
 #@end
 #@if python
 [ -f requirements.txt ] || die "No requirements.txt here. Create one (pip freeze > requirements.txt) and run this again."
-#@if gunicorn
-if grep -qi '^gunicorn' requirements.txt; then ok "gunicorn is in requirements.txt"
+#@if pyserver
+if grep -qi '^@PYSERVER@' requirements.txt; then ok "@PYSERVER@ is in requirements.txt"
 else
-  if [ "$DRY" = 1 ]; then would 'add gunicorn to requirements.txt\n'; else pp_track requirements.txt; printf '\ngunicorn\n' >> requirements.txt; pp_written requirements.txt; fi
-  ok "Added gunicorn to requirements.txt (it starts your app in the container)"
+  if [ "$DRY" = 1 ]; then would 'add @PYSERVER@ to requirements.txt\n'; else pp_track requirements.txt; printf '\n@PYSERVER@\n' >> requirements.txt; pp_written requirements.txt; fi
+  ok "Added @PYSERVER@ to requirements.txt (it starts your app in the container)"
 fi
 #@end
 ok "requirements.txt is there"

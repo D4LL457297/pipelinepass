@@ -11,6 +11,24 @@ GitHub Release; the live site shows its version in the footer.
 - **What undo covers, said plainly.** Under each command: existing files protected, automatic backups,
   reversible local file changes, and that undo restores files in the folder only: not commits, pushes, CI
   settings or secrets, or cloud resources. The installer and `undo.sh` say the same when they run.
+- **Frameworks.** Pick one under your language: Node.js (Express, Next.js, NestJS, other), Python (Flask,
+  FastAPI, Django, other), Java (Spring Boot, Maven, Gradle) and Go (standard, or a custom build path such as
+  `./cmd/server`). It sets the build and the start command: Next.js and NestJS build with `npm run build`,
+  FastAPI starts with uvicorn (and the helper adds uvicorn, not gunicorn), Django loads `<app>.wsgi`, Gradle
+  builds with your wrapper, Spring Boot gets `SERVER_PORT`. Dropping your folder picks the framework too. Each
+  framework has its own sample app whose tests and image run on every change. The default for each language
+  gives the same files as before.
+- **Deployment target and strategy are separate steps.** Pick where it runs, then Build only, Production, or
+  Staging → Production. Build only used to be the "Image only" target; switching back restores your target.
+- **Your configuration, in words,** under each command: CI, application, start or build, target, strategy,
+  registry, and which optional features are on and off.
+- **Planned changes before you run it:** every file it creates, what it modifies in your project, what it
+  configures in CI and the cloud, and what asks for your confirmation. Drop your project folder and it checks
+  which of the files already exist, and which of yours are different and would need your OK to replace.
+- **Simpler menu:** Generator · Fix an error · Docs · Security · GitHub. The new Docs page has how it works,
+  the frameworks table, what undo covers, how it's tested and the roadmap.
+- **Customize:** the files stay in view while you scroll the settings, and the file list and file scroll on
+  their own.
 
 ## 0.9.0 (2026-12-21)
 

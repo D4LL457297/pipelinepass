@@ -6,3 +6,13 @@ examples/*/Dockerfile
 examples/java/target/
 node_modules/
 out/
+# caches the sample apps' generated test steps write when run locally
+examples/*/.npm/
+examples/*/.gradle/
+examples/*/.pytest_cache/
+examples/*/.ruff_cache/
+examples/*/.cache/
+examples/*/.go/
+examples/*/.m2/
+examples/*/.next/
+examples/*/dist/

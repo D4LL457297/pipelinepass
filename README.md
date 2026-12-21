@@ -29,10 +29,10 @@ Everything runs in the browser. Nothing is uploaded.
 | `tests/install-dry-run.sh` | Runs the one-line command's `--dry-run` for a few stacks against stand-in `gh`, `aws` and `gcloud`: the folder stays byte for byte the same and no change reaches GitHub or the cloud |
 | `tests/existing-files.sh` | Runs the one-line install and the setup helper for real in a throwaway git repository: stop, keep and replace for files that already exist, symlinks never written through, undo restores everything but a file you edited, and the helper's commit holds only PipelinePass's files |
 | `tests/approval-gate.sh` | Runs the production job's approval check from generated GitHub workflows against a stand-in `gh`: production only goes ahead with a required reviewer, or with `PRODUCTION_WITHOUT_APPROVAL=true` |
-| `tests/no-tests.sh` | Runs each language's generated test step for real on the sample app with its tests removed: a warning by default, a failure with Require tests, a pass with tests, a failure for a failing test |
+| `tests/no-tests.sh` | Runs each language's and framework's generated test step for real on the sample app with its tests removed: a warning by default, a failure with Require tests, a pass with tests, a failure for a failing test |
 | `tools/test-verified.mjs` | Checks that the release check on the page shows the deployed release's own verify run, or says it's unavailable |
 | `tests/e2e-ssh.sh` | Deploys a generated stack to a stand-in VM over SSH (Docker Compose), rolls back a crashing image, and refuses a wrong host key |
-| `examples/` | Tiny sample apps (Node, Python, Go, Java) the checks build and run |
+| `examples/` | Tiny sample apps the checks build and run: one per language (Node, Python, Go, Java), and one per other framework (`node-next`, `node-nest`, `python-fastapi`, `python-django`, `python-generic`, `go-custom`, `java-gradle`; `node-generic` uses `examples/node`) |
 | `.github/workflows/verify.yml` | Runs all of the above on every push |
 
 ## Change the site

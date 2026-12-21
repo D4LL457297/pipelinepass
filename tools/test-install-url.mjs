@@ -22,12 +22,12 @@ function query(S) {   // same rules as oneLiner() in src/index.src.html
 let bad = 0, n = 0;
 for (let i = 0; i < 400; i++) {
   const S = Object.assign({}, D, {
-    ci: pick(Object.keys(K.CIS)), lang: pick(Object.keys(K.LANGS)), registry: pick(['builtin', 'generic']),
-    deploy: pick(['helm', 'none']), envs: pick(['prod', 'staging']),
+    ci: pick(Object.keys(K.CIS)), lang: pick(Object.keys(K.LANGS)), fw: pick(['', 'next', 'fastapi', 'django', 'custom', 'gradle', 'generic', 'nest']), gomain: pick(['', './cmd/api', 'svc/x']), registry: pick(['builtin', 'generic']),
+    deploy: pick(['helm', 'none', 'fly', 'ssh']), envs: pick(['prod', 'staging']),
     app: pick(['', 'my-app', 'Shop API', 'svc_2']), port: pick(['', '8080', '3000']), branch: pick(['main', 'master', 'release/1']),
     namespace: pick(['', 'prod-ns']), host: pick(['', 'app.example.com']), start: pick(['', 'node server.js --port $PORT'])
   });
-  for (const b of ['ingress', 'hpa', 'scan', 'lint', 'postgres', 'redis']) S[b] = Math.random() < 0.5;
+  for (const b of ['ingress', 'hpa', 'scan', 'lint', 'strict', 'postgres', 'redis']) S[b] = Math.random() < 0.5;
   const mine = K.install(K.generate(S));
   const r = await worker.fetch(new Request('https://pipelinepass.com/i?' + query(S)), env);
   const theirs = await r.text();

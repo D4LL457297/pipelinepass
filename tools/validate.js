@@ -21,7 +21,14 @@ const strictSamples = [];
 for (const ci of Object.keys(KG.CIS)) for (const lang of Object.keys(KG.LANGS)) for (const lint of [true, false])
   for (const d of [{ deploy: 'none' }, { deploy: 'helm', envs: 'staging' }, { deploy: 'ssh', envs: 'staging' }])
     strictSamples.push(Object.assign({ ci, lang, lint, registry: 'generic', scan: true, postgres: false, redis: false, strict: true }, d));
-for (const combo of KG.combos().concat(strictSamples)) {
+// Frameworks change the Dockerfile, start command and (Gradle) the test step: every framework other than the
+// default, on every CI, with and without deploys.
+const fwSamples = [];
+for (const ci of Object.keys(KG.CIS)) for (const lang of Object.keys(KG.LANGS)) for (const fw of Object.keys(KG.FWS[lang]).slice(1))
+  for (const d of [{ deploy: 'none' }, { deploy: 'helm', envs: 'staging', ingress: true }, { deploy: 'ssh', envs: 'prod' }, { deploy: 'cloudrun', envs: 'staging' }])
+    fwSamples.push(Object.assign({ ci, lang, fw, gomain: 'cmd/server', lint: true, registry: 'generic', scan: true, postgres: true, redis: false }, d));
+const extra = strictSamples.length + fwSamples.length;
+for (const combo of KG.combos().concat(strictSamples, fwSamples)) {
   const cfg = Object.assign({ app: 'My Cool_App!' }, combo);
   const { ci, deploy, postgres } = cfg;
   n++;
@@ -172,6 +179,6 @@ for (const combo of KG.combos().concat(strictSamples)) {
 }
 
 console.log('dir:', T);
-console.log('combinations:', n - strictSamples.length, '+ Require tests:', strictSamples.length, 'charts rendered:', chartN, 'other deploy targets:', platformN, 'failures:', fails.length);
+console.log('combinations:', n - extra, '+ Require tests:', strictSamples.length, '+ frameworks:', fwSamples.length, 'charts rendered:', chartN, 'other deploy targets:', platformN, 'failures:', fails.length);
 console.log([...new Set(fails.map(x => x.split(' :: ')[1]))].slice(0, 12).join('\n-----\n'));
 if (fails.length) process.exitCode = 1;

@@ -9,7 +9,7 @@
 // host name, branch or anything from the user's code is stored.
 import K, { VERSION } from '../lib/gen.mjs';
 
-const TEXT = ['ci', 'lang', 'registry', 'deploy', 'envs', 'app', 'port', 'branch', 'namespace', 'start', 'host'];
+const TEXT = ['ci', 'lang', 'fw', 'gomain', 'registry', 'deploy', 'envs', 'app', 'port', 'branch', 'namespace', 'start', 'host'];
 const BOOL = ['scan', 'lint', 'strict', 'postgres', 'redis', 'ingress', 'hpa'];
 const DATASET = 'pipelinepass_installs';
 

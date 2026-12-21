@@ -1,5 +1,7 @@
 // Writes generated files for the real-runner checks in .github/workflows/verify.yml.
-//   node tools/emit.js <node|python|go|java> <outdir>  -> Dockerfile + .dockerignore into examples/<lang>, test.sh + meta.env into <outdir>
+//   node tools/emit.js <sample> <outdir>  -> Dockerfile + .dockerignore into examples/<sample>, test.sh + meta.env into <outdir>
+//     <sample> is a language (node, python, go, java), or language-framework (node-next, java-gradle, ...) for the
+//     framework's sample app; node-generic uses examples/node.
 //   node tools/emit.js lint <outdir>                   -> generated workflows and Dockerfiles for actionlint / hadolint
 const KG = require('../gen.js');
 const fs = require('fs'), path = require('path');
@@ -11,7 +13,11 @@ if (what === 'lint') {
   fs.mkdirSync(path.join(out, 'docker'), { recursive: true });
   let i = 0;
   for (const lang of Object.keys(KG.LANGS)) {
-    fs.writeFileSync(path.join(out, 'docker', 'Dockerfile.' + lang), KG.generate({ ci: 'github', lang }).files['Dockerfile']);
+    for (const fw of Object.keys(KG.FWS[lang])) {
+      fs.writeFileSync(path.join(out, 'docker', 'Dockerfile.' + lang + '-' + fw), KG.generate({ ci: 'github', lang, fw }).files['Dockerfile']);
+      const g = KG.generate({ ci: 'github', lang, fw, deploy: 'helm', envs: 'staging' });
+      fs.writeFileSync(path.join(out, 'gh', `${++i}-${lang}-${fw}.yml`), g.files['.github/workflows/ci.yml']);
+    }
     for (const registry of ['builtin', 'generic']) for (const deploy of ['helm', 'none']) for (const scan of [true, false]) {
       const g = KG.generate({ ci: 'github', lang, registry, deploy, scan });
       fs.writeFileSync(path.join(out, 'gh', `${++i}-${lang}-${registry}-${deploy}-${scan ? 'scan' : 'noscan'}.yml`), g.files['.github/workflows/ci.yml']);
@@ -25,9 +31,12 @@ if (what === 'lint') {
   }
   console.log('wrote', i, 'workflows');
 } else {
-  const lang = what;
-  const g = KG.generate({ ci: 'gitlab', lang, app: 'kg-sample', deploy: 'helm', ingress: true, hpa: true });
-  const dir = path.join(__dirname, '..', 'examples', lang);
+  const [lang, fw] = what.split('-');
+  if (!KG.LANGS[lang] || (fw && !KG.FWS[lang][fw])) throw new Error('unknown sample ' + what);
+  const S = { app: 'kg-sample', fw };
+  const g = KG.generate(Object.assign({ ci: 'gitlab', lang, deploy: 'helm', ingress: true, hpa: true }, S));
+  let dir = path.join(__dirname, '..', 'examples', what);
+  if (!fs.existsSync(dir)) dir = path.join(__dirname, '..', 'examples', lang);
   fs.writeFileSync(path.join(dir, 'Dockerfile'), g.files['Dockerfile']);
   fs.writeFileSync(path.join(dir, '.dockerignore'), g.files['.dockerignore']);
   // Take the test commands straight from the generated .gitlab-ci.yml test job.
@@ -47,7 +56,7 @@ if (what === 'lint') {
   }
   fs.writeFileSync(path.join(out, 'test.sh'), 'set -e\n' + cmds.join('\n') + '\n');
   // The same test step with Require tests on, and as GitHub Actions runs it, for the "no tests found" checks.
-  const sl = KG.generate({ ci: 'gitlab', lang, app: 'kg-sample', strict: true }).files['.gitlab-ci.yml'].split('\n');
+  const sl = KG.generate(Object.assign({ ci: 'gitlab', lang, strict: true }, S)).files['.gitlab-ci.yml'].split('\n');
   const strict = [];
   let on = false;
   for (const l of sl.slice(sl.indexOf('test:') + 1)) {
@@ -56,11 +65,11 @@ if (what === 'lint') {
     if (on && l.startsWith('    - ')) strict.push(l.slice(6));
   }
   fs.writeFileSync(path.join(out, 'test-strict.sh'), 'set -e\n' + strict.join('\n') + '\n');
-  const gl = KG.generate({ ci: 'github', lang, app: 'kg-sample' }).files['.github/workflows/ci.yml'].split('\n');
+  const gl = KG.generate(Object.assign({ ci: 'github', lang }, S)).files['.github/workflows/ci.yml'].split('\n');
   const gcmds = gl.slice(gl.indexOf('  test:'), gl.indexOf('  build:')).filter(l => l.startsWith('      - run: ')).map(l => l.slice(13));
   fs.writeFileSync(path.join(out, 'test-github.sh'), 'set -e\n' + gcmds.join('\n') + '\n');
   fs.writeFileSync(path.join(out, 'meta.env'), [
-    'TEST_IMAGE=' + image, 'PORT=' + g.config.port,
+    'TEST_IMAGE=' + image, 'PORT=' + g.config.port, 'SAMPLE_DIR=' + path.relative(path.join(__dirname, '..'), dir),
     'TRIVY_VERSION=' + KG.VERSIONS.trivy, 'TRIVY_FLAGS="' + KG.TRIVY_FLAGS + '"', ''].join('\n'));
-  console.log(lang, '->', image, 'port', g.config.port, '\n' + cmds.join('\n'));
+  console.log(what, '->', image, 'port', g.config.port, '\n' + cmds.join('\n'));
 }

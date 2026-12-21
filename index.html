@@ -214,7 +214,7 @@ footer a{color:var(--ink)}
 <header class="top"><div class="wrap">
   <a class="logo" href="#generator"><svg width="32" height="34" viewBox="0 0 32 34" aria-hidden="true"><defs><linearGradient id="pp-l" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#b3170e"/><stop offset="1" stop-color="#7a0e08"/></linearGradient><linearGradient id="pp-r" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#ff5f4f"/><stop offset="1" stop-color="#e8251a"/></linearGradient><linearGradient id="pp-t" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#ff7d70"/><stop offset="1" stop-color="#ffb0a7"/></linearGradient><radialGradient id="pp-s"><stop offset="0" stop-color="#000" stop-opacity=".35"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs><ellipse cx="16" cy="31" rx="13" ry="2.6" fill="url(#pp-s)"/><polygon points="16,2 29,9 16,16 3,9" fill="url(#pp-t)"/><polygon points="3,9 16,16 16,30 3,23" fill="url(#pp-l)"/><polygon points="16,16 29,9 29,23 16,30" fill="url(#pp-r)"/><path d="M16,16 16,30" stroke="#5c0a06" stroke-opacity=".35" stroke-width=".8"/><g transform="matrix(1.3,0.7,0,1,3,9)"><path d="M2.6 11.2 V2.8 H5.2 a2.4 2.4 0 0 1 0 4.8 H2.6" fill="none" stroke="#fff" stroke-width="1.9" stroke-linejoin="round"/></g><path d="M18.4,20.4 21.3,23.5 26.6,15" fill="none" stroke="#0b0d0e" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"/></svg><span>Pipeline<b>Pass</b></span><span class="beta">Beta</span></a>
   <button type="button" class="burger" id="burger" aria-label="Menu" aria-expanded="false" aria-controls="menu"><span></span></button>
-  <nav id="menu"><a href="#easy" class="easy-only">Start</a><a href="#generator" class="pro-only">Customize</a><a href="#fix">Fix an error</a><a href="/errors/">Error library</a><a href="#handled">What's handled</a><a href="#tested">How it's tested</a><a href="/security">Security</a><a href="#roadmap">Roadmap</a></nav>
+  <nav id="menu"><a href="#start">Generator</a><a href="#fix">Fix an error</a><a href="/docs">Docs</a><a href="/security">Security</a><a href="https://github.com/D4LL457297/pipelinepass">GitHub</a></nav>
 </div></header>
 <section class="hero"><div class="wrap">
   <div>
@@ -252,6 +252,7 @@ footer a{color:var(--ink)}
 @media(max-width:760px){#stackbox{border:1px solid var(--line);background:var(--panel);padding:10px 14px}#stackbox>summary{cursor:pointer;min-height:44px}#stacksum{display:block;order:3;flex:1 1 100%;font-size:14px;color:var(--mute)}.chg{display:inline-flex;align-items:center;margin-left:auto;min-height:36px;padding:0 12px;border:1px solid var(--ink);background:var(--card);font-weight:600;font-size:14px}#stackbox[open] .chg::before{content:'Done'}#stackbox:not([open]) .chg::before{content:'Change'}#stackbox[open] #stacksum{display:none}.cfg-body{margin:12px 0 6px}}
 .grp>span,.fld>span{display:block;font-size:13px;font-weight:600;color:var(--mute);margin-bottom:6px}
 .seg{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));border:1px solid var(--line)}
+#g-strategy .seg{grid-template-columns:minmax(0,1fr)}
 .seg button{line-height:1.25;min-height:44px;padding:8px 10px;background:var(--card);border:0;border-right:1px solid var(--line);border-bottom:1px solid var(--line);margin:0 -1px -1px 0;font-size:14px;font-weight:500;text-align:left}
 .seg button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .seg button:disabled{opacity:.4;cursor:not-allowed}
@@ -321,6 +322,34 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 .runas button[aria-pressed=true]{background:var(--ink);color:var(--bg)}.runas button[aria-pressed=true] small{color:inherit;opacity:.8}
 .look{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;font-size:13.5px;color:var(--mute)}
 .look span{flex:1 1 100%;font-weight:600}
+.cfgsum{margin-top:14px;border:1px solid var(--line);background:var(--panel);padding:10px 14px}
+.cfgsum h4,.plan summary b{margin:0 0 6px;font:700 13px "Inter Tight",sans-serif;letter-spacing:.04em;text-transform:uppercase;color:var(--mute)}
+.cfgsum dl{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:6px 18px}
+.cz-intro .cfgsum dl{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media (max-width:900px){.cz-intro .cfgsum dl{grid-template-columns:1fr 1fr}}
+.cfgsum dl div{min-width:0}.cfgsum dt{font-size:12px;color:var(--mute)}.cfgsum dd{margin:0;font-size:14px;overflow-wrap:anywhere}
+@media (max-width:560px){.cfgsum dl{grid-template-columns:1fr}}
+.plan{margin-top:10px;border:1px solid var(--line);background:var(--panel)}
+.plan summary{cursor:pointer;list-style:none;padding:10px 14px;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:baseline}
+.plan summary::-webkit-details-marker{display:none}.plan summary::after{content:'Show';margin-left:auto;font-size:13px;color:var(--info)}.plan[open] summary::after{content:'Hide'}
+.plan summary b{margin:0}.plan summary span{font-size:13px;color:var(--ink)}
+.plan-b{padding:0 14px 12px;max-height:420px;overflow:auto}
+.plan-w{margin:0 0 8px;font-size:13px;color:var(--mute)}
+.plan table{width:100%;border-collapse:collapse;font-size:13.5px}
+.plan th{text-align:left;font-size:12px;color:var(--mute);font-weight:600;padding:4px 6px;border-bottom:1px solid var(--line)}
+.plan td{padding:6px;border-bottom:1px solid var(--line);vertical-align:top}
+.plan td small{display:block;color:var(--mute);font-size:12px}
+.plan td:last-child{white-space:nowrap;width:1%}
+.plan td span{font-size:12px;font-weight:600;padding:2px 6px;border:1px solid}
+.act-create{color:var(--ok)}.act-modify{color:var(--warn)}.act-configure{color:var(--info)}.act-confirm{color:var(--err)}.act-same{color:var(--mute)}
+.fwrow{display:flex;flex-wrap:wrap;align-items:center;gap:8px 12px;margin-top:10px}
+.fwrow>span,.fwpath>span{font-size:13px;font-weight:600;color:var(--mute)}
+.fwrow .seg{display:flex;flex-wrap:wrap;border:1px solid var(--line);border-right:0;border-bottom:0}
+.fwrow .seg button{min-height:38px;padding:6px 12px}
+.fwpath{display:flex;align-items:center;gap:12px;margin-top:10px}.fwpath[hidden]{display:none}
+.fwpath input{flex:1;max-width:280px;min-height:38px;padding:6px 10px;font:14px "JetBrains Mono",monospace}
+.fwnote{margin:8px 0 0;font-size:13px;color:var(--mute)}
+.tile.idle,.seg button.idle{outline:1px dashed var(--mute);outline-offset:-4px}
 .assure{list-style:none;margin:10px 0 0;padding:0;display:flex;flex-wrap:wrap;gap:4px 18px;font-size:13.5px;color:var(--ink)}
 .assure li::before{content:'✓';color:var(--ok);font-weight:800;margin-right:6px}
 .assure-n{margin:6px 0 0;font-size:12.5px;line-height:1.5;color:var(--mute)}
@@ -401,13 +430,17 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 <section class="easy" id="easy"><div class="wrap">
   <div>
     <h2>Tap the tools you use.</h2>
-    <div class="pick"><h3>Your pipeline runs on</h3><div class="tiles" id="q-ci"></div></div>
-    <div class="pick"><h3>Your app is written in</h3><div class="tiles" id="q-lang"></div></div>
-    <div class="pick"><h3>It goes live on</h3><div class="tiles" id="q-run"></div></div>
-    <div class="pick"><h3>Add-ons <button type="button" id="q-none">Clear add-ons</button></h3><div class="tiles" id="q-add"></div></div>
+    <div class="pick"><h3>CI provider</h3><div class="tiles" id="q-ci"></div></div>
+    <div class="pick"><h3>Application</h3><div class="tiles" id="q-lang"></div>
+      <div class="fwrow"><span>Framework</span><div class="seg" role="group" aria-label="Framework" id="q-fw"></div></div>
+      <label class="fwpath" id="q-gomainw"><span>Build path</span><input id="q-gomain" data-k="gomain" maxlength="100" autocomplete="off" spellcheck="false"></label>
+      <p class="fwnote" id="q-fwnote"></p></div>
+    <div class="pick"><h3>Deployment target</h3><div class="tiles" id="q-run"></div></div>
+    <div class="pick"><h3>Deployment strategy</h3><div class="tiles" id="q-strat"></div></div>
+    <div class="pick"><h3>Optional features <button type="button" id="q-none">Clear all</button></h3><div class="tiles" id="q-add"></div></div>
     <div class="drop" id="drop">
       <b>Not sure?</b> Drop your project folder here and we'll pick for you.<br>
-      <span>We only read file names and your git remote, right here in your browser.</span><br>
+      <span>We read file names, a few config files and your git remote, right here in your browser. Nothing is uploaded. Then the planned changes show which of your files it would touch.</span><br>
       <button type="button" id="drop-pick" hidden>Choose folder</button>
       <div class="found" id="found"></div>
     </div>
@@ -420,6 +453,7 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
         <div class="one"><code id="r-one"></code><button type="button" id="r-copy">Copy</button></div>
         <div class="copied" id="r-copied"></div>
         <ul class="assure"><li>Existing files protected</li><li>Automatic backups</li><li>Reversible local file changes</li></ul><p class="assure-n"><b>Undo restores files in this folder only.</b> It doesn't undo commits or pushes, CI settings and secrets, or cloud resources the setup helper creates.</p>
+        <div class="cfgsum" id="r-sum"></div><details class="plan" id="r-plan"><summary></summary><div class="plan-b"></div></details>
         <div class="look"><span>Look before you run it:</span><button type="button" id="r-view"><i data-icon="file" data-size="18"></i>Read the script</button><button type="button" id="r-zip" hidden><i data-icon="download" data-size="18"></i>Download the files</button><button type="button" id="r-files">See the files</button></div>
         <a class="vb" id="vb" href="#tested"><b>✓</b><span>How this stack is tested<small id="vb-s"></small></span></a>
         <div class="fld2"><label>App name<input id="e-app" data-k="app" maxlength="40" placeholder="my-app"></label><label id="e-hostw">Your domain<input id="e-host" data-k="host" maxlength="100" inputmode="url" placeholder="app.example.com"></label></div>
@@ -456,7 +490,7 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 <section class="gen" id="generator"><div class="wrap">
   <div class="cz-intro"><h2>Customize</h2><p>Same result as Quick start: change any detail on the left, read the files on the right, then use the command below.</p>
     <div class="runas" role="group" aria-label="How to run it"><button type="button" data-run="dry">Dry run first<small>shows every change, makes none</small></button><button type="button" data-run="real">Run it<small>writes the files, asks before setup</small></button></div>
-    <div class="one"><code id="c-one"></code><button type="button" id="c-copy">Copy</button></div><div class="copied" id="c-copied"></div><ul class="assure"><li>Existing files protected</li><li>Automatic backups</li><li>Reversible local file changes</li></ul><p class="assure-n"><b>Undo restores files in this folder only.</b> It doesn't undo commits or pushes, CI settings and secrets, or cloud resources the setup helper creates.</p></div>
+    <div class="one"><code id="c-one"></code><button type="button" id="c-copy">Copy</button></div><div class="copied" id="c-copied"></div><ul class="assure"><li>Existing files protected</li><li>Automatic backups</li><li>Reversible local file changes</li></ul><p class="assure-n"><b>Undo restores files in this folder only.</b> It doesn't undo commits or pushes, CI settings and secrets, or cloud resources the setup helper creates.</p><div class="cfgsum" id="c-sum"></div><details class="plan" id="c-plan"><summary></summary><div class="plan-b"></div></details></div>
   <form class="cfg" id="cfg" autocomplete="off"><details id="stackbox" open>
     <summary><h2>Settings</h2><span class="chg" aria-hidden="true"></span><span id="stacksum"></span></summary>
     <div class="cfg-body">
@@ -468,6 +502,7 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
       <label class="fld"><span>Default branch<small class="hint">Pushes here build and deploy; other branches only run tests.</small></span><input id="f-branch" data-k="branch" maxlength="60"></label>
       <label class="fld" id="w-ns"><span>Namespace<small class="hint">The Kubernetes namespace to deploy into.</small></span><input id="f-namespace" data-k="namespace" maxlength="40"></label>
       <label class="fld wide" id="w-host"><span>Hostname<small class="hint">The domain your app is served on, with HTTPS.</small></span><input id="f-host" data-k="host" maxlength="100" inputmode="url"></label>
+      <label class="fld wide" id="w-gomain"><span>Build path<small class="hint">The folder of your main package, from the repo root.</small></span><input id="f-gomain" data-k="gomain" maxlength="100" placeholder="./cmd/my-app"></label>
       <label class="fld wide" id="w-start"><span>Start command<small class="hint">The command the container runs to start your app.</small></span><input id="f-start" data-k="start" maxlength="200"></label>
     </div>
     </div>
@@ -520,6 +555,14 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
     .code pre{margin:0;padding:14px;font-size:13px;line-height:1.6;max-height:640px;overflow:auto;flex:1}
     .code .c{color:#7d8a93}.code .k{color:#ff8a80}
     @media(max-width:760px){.fv{grid-template-columns:minmax(0,1fr)}.fl{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}.fl button{flex:none}}
+    /* Wide screens: the files stay in view while the settings scroll, and fit the window: the file list and the
+       file each scroll on their own. */
+    @media(min-width:761px){
+      .gen .out{position:sticky;top:76px}
+      .fv{height:calc(100vh - 200px);min-height:420px}
+      .fl{overflow-y:auto;flex-wrap:nowrap}
+      .code{min-height:0}.code pre{max-height:none;min-height:0}
+    }
     </style>
     <div id="v-preflight" role="tabpanel">
       <div class="prog"><i id="prog"></i></div>
@@ -618,7 +661,7 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 
 <style>
 .how{padding:56px 0;background:var(--panel)}
-.how h2,.road h2{font-size:clamp(28px,3.4vw,40px)}
+.how h2{font-size:clamp(28px,3.4vw,40px)}
 .steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:24px}
 .steps div{background:var(--card);border:1px solid var(--line);padding:18px}
 .steps b{display:block;font:700 15px "Inter Tight",sans-serif;color:var(--info)}
@@ -652,31 +695,9 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 </div></section>
 
 <style>
-.road{padding:56px 0 64px}
-.plans{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px;margin-top:24px}
-.plan{border:1px solid var(--line);padding:22px;background:var(--card)}
-.plan.now{border:2px solid var(--ink)}
-.plan h3{font-size:24px}.plan .tag{display:inline-block;font-size:13px;font-weight:600;padding:2px 8px;margin-bottom:10px;background:var(--panel)}
-.plan.now .tag{background:var(--info);color:#04101f}
-.plan ul{margin:12px 0 0;padding-left:20px}.plan li{margin:4px 0}
-@media(max-width:760px){.plans{grid-template-columns:minmax(0,1fr)}}
 footer{background:var(--panel);border-top:1px solid var(--line);padding:22px 0;font-size:14px;color:var(--mute)}
 </style>
-<section class="road" id="roadmap"><div class="wrap">
-  <h2>What's live, what's next</h2>
-  <div class="plans">
-    <div class="plan now"><span class="tag">Live now · free beta</span><h3>Generator</h3><ul>
-      <li>GitLab CI, GitHub Actions, Jenkins, Bitbucket Pipelines</li>
-      <li>Node.js, Python, Go, Java (Maven)</li>
-      <li>Kubernetes, AWS ECS, Cloud Run, Fly.io, Render or a VM over SSH</li></ul></div>
-    <div class="plan"><span class="tag">Next</span><h3>Pro</h3><ul>
-      <li>ArgoCD GitOps flow and OpenShift targets</li>
-      <li>Terraform environments for AWS, GCP and Azure</li>
-      <li>Every stack deployed to real cloud accounts, with the run log attached</li>
-      <li>Team libraries: save and share your own proven stacks</li></ul></div>
-  </div>
-</div></section>
-<footer><div class="wrap"><a href="https://github.com/D4LL457297/pipelinepass/releases">v0.9.0</a> · <a href="/errors/">Error library</a> · <a href="/security">Security</a> · PipelinePass is in beta. The page runs in your browser and your code never leaves your computer; the one-line command sends only your tool choices to fetch your files. Generated files are yours to use and change. Hit a failure we missed? <a href="https://github.com/D4LL457297/pipelinepass/issues">Open an issue on GitHub</a>.<br>PipelinePass is not affiliated with or endorsed by GitLab, GitHub, Atlassian (Bitbucket), the Jenkins project, Docker, the Kubernetes project, Amazon Web Services, Google Cloud, Fly.io, Render, the OpenJS Foundation (Node.js), the Python Software Foundation or the Go project. Their names and logos are trademarks of their respective owners and are shown, unmodified, only to say which tools a pipeline works with.</div></footer>
+<footer><div class="wrap"><a href="https://github.com/D4LL457297/pipelinepass/releases">v0.9.0</a> · <a href="/docs">Docs</a> · <a href="/errors/">Error library</a> · <a href="#handled">What's handled</a> · <a href="#tested">How it's tested</a> · <a href="/docs#roadmap">Roadmap</a> · <a href="/security">Security</a> · PipelinePass is in beta. The page runs in your browser and your code never leaves your computer; the one-line command sends only your tool choices to fetch your files. Generated files are yours to use and change. Hit a failure we missed? <a href="https://github.com/D4LL457297/pipelinepass/issues">Open an issue on GitHub</a>.<br>PipelinePass is not affiliated with or endorsed by GitLab, GitHub, Atlassian (Bitbucket), the Jenkins project, Docker, the Kubernetes project, Amazon Web Services, Google Cloud, Fly.io, Render, the OpenJS Foundation (Node.js), the Python Software Foundation or the Go project. Their names and logos are trademarks of their respective owners and are shown, unmodified, only to say which tools a pipeline works with.</div></footer>
 
 <script src="/assets/vendor/jszip-3.10.1.min.js"></script>
 <script>window.PP_LOGOS = { gitlab: 'assets/logos/gitlab.png', github: 'assets/logos/github.png', bitbucket: 'assets/logos/bitbucket.png', docker: 'assets/logos/docker.png', kubernetes: 'assets/logos/kubernetes.png', node: 'assets/logos/node.png', python: 'assets/logos/python.png', go: 'assets/logos/go.png', brand: 'favicon.svg' };</script>
@@ -685,7 +706,7 @@ footer{background:var(--panel);border-top:1px solid var(--line);padding:22px 0;f
 <script>
 {
 const K = window.PipelinePass;
-const D = {ci:'gitlab',lang:'node',registry:'builtin',deploy:'helm',envs:'prod',ingress:false,hpa:false,host:'',scan:true,lint:true,strict:false,postgres:false,redis:false,app:'my-app',port:'',branch:'main',namespace:'',start:''};
+const D = {ci:'gitlab',lang:'node',fw:'',gomain:'',registry:'builtin',deploy:'helm',envs:'prod',ingress:false,hpa:false,host:'',scan:true,lint:true,strict:false,postgres:false,redis:false,app:'my-app',port:'',branch:'main',namespace:'',start:''};
 const store = {get(k){try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 let S = Object.assign({}, D, store.get('kg.cfg') || {});
 let ui = {view:'files', file:null, done: store.get('kg.done') || {}};
@@ -695,23 +716,46 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>'
 
 const SEGS = [
   {k:'ci', label:'CI platform', hint:'Where your pipeline runs.', opts:[['gitlab','GitLab CI'],['github','GitHub Actions'],['jenkins','Jenkins'],['bitbucket','Bitbucket']]},
-  {k:'lang', label:'Language', hint:'Picks the test commands, Docker base image and dependency cache.', opts:Object.entries(K.LANGS).map(([v,o]) => [v,o.label])},
+  {k:'lang', label:'Language', hint:'Picks the test commands, Docker base image and dependency cache.', opts:Object.entries(K.LANGS).map(([v,o]) => [v,o.label.replace(/ \(.*\)/, '')])},
   {k:'registry', label:'Container registry', hint:'Where your app\'s image is stored after each build.', opts:[['builtin','Platform built-in'],['generic','Any registry']]},
-  {k:'deploy', label:'Deploy target', hint:'Where each push to your branch goes live. Image only: it stops after pushing the image.', opts:[['helm','Kubernetes'],['ecs','AWS ECS (Fargate)'],['cloudrun','Google Cloud Run'],['fly','Fly.io'],['render','Render'],['ssh','VM over SSH'],['none','Image only']]},
-  {k:'envs', label:'Environments', hint:'Staging gets every push; production waits for your OK.', opts:[['prod','Production'],['staging','Staging → Prod']], k8s:true}
+  {k:'deploy', label:'Deployment target', hint:'Where your app runs once it\'s deployed.', opts:[['helm','Kubernetes'],['ecs','AWS ECS (Fargate)'],['cloudrun','Google Cloud Run'],['fly','Fly.io'],['render','Render'],['ssh','VM over SSH']]},
+  {k:'strategy', label:'Deployment strategy', hint:'What each push to your branch does after the tests pass.', opts:[['none','Build only'],['prod','Production'],['staging','Staging → Production']]}
 ];
+// Deployment strategy is deploy + envs: Build only is deploy "none". The target picked before Build only is kept
+// here (not in the config), so switching back restores it.
+let lastTarget = store.get('kg.target') || 'helm';
+const strategyOf = c => c.deploy === 'none' ? 'none' : c.envs;
+function setStrategy(v) {
+  if (v === 'none') { if (S.deploy !== 'none') lastTarget = S.deploy; S.deploy = 'none'; }
+  else { if (S.deploy === 'none') S.deploy = lastTarget; S.envs = v; }
+  store.set('kg.target', lastTarget);
+}
+function setTarget(v) { S.deploy = v; lastTarget = v; store.set('kg.target', v); }
+// Frameworks of the chosen language, as segmented buttons. Default "" = the language's first framework.
+const fwOf = c => c.fw;
+const appLabel = c => K.LANGS[c.lang].label.replace(/ \(.*\)/, '') + ' · ' + K.FWS[c.lang][c.fw].label;
+function fwNote(c, quick) {
+  if (c.lang === 'go') return 'Builds ' + (c.gomain === '.' ? 'the main package at the repo root' : c.gomain) + ' into a static binary.';
+  if (c.lang === 'java') return { spring: 'Builds the jar with Maven. SERVER_PORT is set, so Spring listens on ' + c.port + '.', maven: 'Builds the jar with Maven and runs it with java -jar: it needs a Main-Class and its dependencies bundled.', gradle: 'Builds with your Gradle wrapper (or Gradle 8.14) and runs the jar that isn\'t -plain.' }[c.fw];
+  return (K.FWS[c.lang][c.fw].build ? 'Builds with npm run build, then starts' : 'Starts') + ' with ' + c.start + (quick ? '. Change it in Customize.' : '. Change it under Start command below.');
+}
+function fwButtons(c, k) {
+  return Object.entries(K.FWS[c.lang]).map(([v, f]) => '<button type="button" data-' + k + '="fw" data-v="' + v + '" aria-pressed="' + (c.fw === v) + '">' + esc(f.label) + '</button>').join('');
+}
 const TGS = [['ingress','HTTPS domain',1],['hpa','Autoscaling',1],['scan','Trivy scan'],['lint','Lint step'],['strict','Require tests'],['postgres','Postgres'],['redis','Redis']];
 
 $('segs').innerHTML = SEGS.map(g => '<div class="grp" id="g-' + g.k + '" style="margin-bottom:16px"><span>' + g.label + (g.hint ? '<small class="hint">' + esc(g.hint) + '</small>' : '') + '</span><div class="seg" role="group" aria-label="' + g.label + '">' +
   g.opts.map(([v,l]) => '<button type="button" id="s-' + g.k + '-' + v + '" data-k="' + g.k + '" data-v="' + v + '">' + esc(l) + '</button>').join('') +
-  '</div>' + (g.k === 'registry' ? '<p class="note" id="regnote"></p>' : '') + (g.k === 'envs' ? '<p class="note" id="envnote"></p>' : '') + '</div>').join('');
+  '</div>' + (g.k === 'registry' ? '<p class="note" id="regnote"></p>' : '') + (g.k === 'strategy' ? '<p class="note" id="envnote"></p>' : '') + '</div>' +
+  (g.k === 'lang' ? '<div class="grp" id="g-fw" style="margin-bottom:16px"><span>Framework<small class="hint">Sets the build and the start command.</small></span><div class="seg" role="group" aria-label="Framework" id="s-fw"></div><p class="note" id="fwnote"></p></div>' : '')).join('');
 $('tgs').innerHTML = TGS.map(([k,l]) => '<label id="l-' + k + '"><input type="checkbox" id="c-' + k + '" data-k="' + k + '">' + l + '</label>').join('');
 $('l-strict').title = 'Fail the pipeline when the test step finds no tests. Off: no tests found shows as a warning, never a plain pass.';
 
 function syncForm() {
-  SEGS.forEach(g => g.opts.forEach(([v]) => $('s-' + g.k + '-' + v).setAttribute('aria-pressed', String(S[g.k] === v))));
+  const c = K.normalize(S);
+  SEGS.forEach(g => g.opts.forEach(([v]) => $('s-' + g.k + '-' + v).setAttribute('aria-pressed', String((g.k === 'strategy' ? strategyOf(c) : c[g.k]) === v))));
   TGS.forEach(([k]) => $('c-' + k).checked = !!S[k]);
-  ['app','port','branch','namespace','start','host'].forEach(k => { const e = $('f-' + k); if (document.activeElement !== e) e.value = S[k] || ''; });
+  ['app','port','branch','namespace','start','host','gomain'].forEach(k => { const e = $('f-' + k); if (document.activeElement !== e) e.value = S[k] || ''; });
 }
 
 function hl(text) {
@@ -733,14 +777,18 @@ function render() {
   $('s-registry-builtin').setAttribute('aria-pressed', String(c.registry === 'builtin'));
   $('s-registry-generic').setAttribute('aria-pressed', String(c.registry === 'generic'));
   $('regnote').textContent = plat ? K.DEPLOYS[c.deploy].head + ' runs images from ' + plat + ', so the pipeline pushes there.' : builtinOk ? (c.registry === 'builtin' ? 'Uses ' + K.CIS[c.ci].builtin + ', no credentials to add.' : 'Docker Hub, Harbor, ECR, ACR, Quay: anything docker login accepts.') : K.CIS[c.ci].label + ' has no built-in registry, so it pushes to any registry you choose.';
-  $('f-port').placeholder = L.port; $('f-start').placeholder = L.defaultStart(c.port) || '';
+  $('f-port').placeholder = L.port; $('f-start').placeholder = L.hasStart ? K.FWS[c.lang][c.fw].start(c.port, c) : '';
+  $('s-fw').innerHTML = fwButtons(c, 'k');
+  $('w-gomain').hidden = c.fw !== 'custom'; $('f-gomain').placeholder = c.gomain;
+  $('fwnote').textContent = fwNote(c);
   $('stacksum').textContent = [K.CIS[c.ci].label, L.label, K.DEPLOYS[c.deploy].label + (c.envs === 'staging' ? ', Staging → Prod' : ''), c.app].join(' · ');
   $('f-namespace').placeholder = c.app; $('f-app').placeholder = 'my-app';
   $('w-start').hidden = !L.hasStart; $('w-ns').hidden = c.deploy !== 'helm';
   const k8s = c.deploy === 'helm';
-  $('g-envs').hidden = c.deploy === 'none'; $('l-ingress').hidden = !(k8s || c.deploy === 'ssh'); $('l-hpa').hidden = !k8s;
+  $('l-ingress').hidden = !(k8s || c.deploy === 'ssh'); $('l-hpa').hidden = !k8s;
   $('w-host').hidden = !c.ingress; $('f-host').placeholder = c.host;
-  $('envnote').textContent = c.envs === 'staging' ? 'Staging deploys automatically; production waits for an approval and gets the same image.' : 'Every push to ' + c.branch + ' deploys straight to production.';
+  $('envnote').textContent = c.deploy === 'none' ? 'Tests, builds' + (c.scan ? ', scans' : '') + ' and pushes the image. Nothing is deployed, so the target above isn\'t used.' : c.envs === 'staging' ? 'Staging deploys automatically; production waits for an approval and gets the same image.' : 'Every push to ' + c.branch + ' deploys straight to production.';
+  SEGS[3].opts.forEach(([v]) => $('s-deploy-' + v).classList.toggle('idle', c.deploy === 'none' && v === lastTarget));
 
   ['preflight','files'].forEach(v => { $('t-' + v).setAttribute('aria-selected', String(ui.view === v)); $('v-' + v).hidden = ui.view !== v; });
 
@@ -763,7 +811,7 @@ function render() {
   // How this stack is tested: straight from K.verification, so the page never claims more than CI runs.
   const VT = K.verification(G.config), LV = { real: 'For real', standin: 'Stand-ins', checked: 'Checked' };
   $('tlist').innerHTML = VT.map(x => '<li><h3><span class="lv ' + x.level + '">' + LV[x.level] + '</span>' + esc(x.title) + '</h3><p>' + esc(x.detail) + '</p></li>').join('');
-  $('t-stack').textContent = 'For ' + [K.CIS[G.config.ci].label, K.LANGS[G.config.lang].label.replace(/ \(.*\)/, ''), K.DEPLOYS[G.config.deploy].label].join(' · ') + ': what the project\'s own checks run on every change, and how.';
+  $('t-stack').textContent = 'For ' + [K.CIS[G.config.ci].label, appLabel(G.config), K.DEPLOYS[G.config.deploy].label].join(' · ') + ': what the project\'s own checks run on every change, and how.';
   const cnt = l => VT.filter(x => x.level === l).length;
   $('vb-s').textContent = [cnt('real') + ' run for real', cnt('standin') + ' against stand-ins', cnt('checked') + ' checked only'].filter(x => x[0] !== '0').join(' · ') + ', on every change';
   if (factory) factory.set(G.config);
@@ -786,8 +834,12 @@ async function copy(text, what) {
 $('segs').addEventListener('click', e => {
   const b = e.target.closest('button[data-k]'); if (!b || b.disabled) return;
   const k = b.dataset.k, v = b.dataset.v;
-  if (k === 'lang' && S.lang !== v) { S.port = ''; S.start = ''; }
-  S[k] = v; syncForm(); render();
+  if (k === 'lang' && S.lang !== v) { S.port = ''; S.start = ''; S.fw = ''; S.gomain = ''; }
+  if (k === 'fw' && S.fw !== v) S.start = '';
+  if (k === 'strategy') setStrategy(v);
+  else if (k === 'deploy') setTarget(v);
+  else S[k] = v;
+  syncForm(); render();
 });
 $('tgs').addEventListener('change', e => { const k = e.target.dataset.k; if (k) { S[k] = e.target.checked; render(); } });
 $('cfg').addEventListener('input', e => { const k = e.target.dataset.k; if (k && e.target.type !== 'checkbox') { S[k] = e.target.value; render(); } });
@@ -1481,13 +1533,15 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
   $('q-lang').innerHTML = [['node', 'node', 'Node.js'], ['python', 'python', 'Python'], ['go', 'go', 'Go'], ['java', 'coffee', 'Java']]
     .map(([v, l, n]) => tile('data-k="lang" data-v="' + v + '"', ic(v, l), n)).join('');
   $('q-run').innerHTML = [['helm', ic('kubernetes', 'boxes'), 'Kubernetes', 'Helm'], ['ecs', icon('boxes'), 'AWS ECS', 'Fargate'], ['cloudrun', icon('cloudrun'), 'Cloud Run', 'Google Cloud'], ['fly', icon('balloon'), 'Fly.io', 'machines'],
-    ['render', icon('globe'), 'Render', 'web service'], ['ssh', icon('terminal'), 'Your VM', 'over SSH'], ['none', ic('docker', 'boxes'), 'Image only', 'no deploy']]
-    .map(([v, i, n, s]) => tile('data-k="deploy" data-v="' + v + '"', i, n, s)).join('') + tile('data-t="staging"', icon('stages'), 'Staging', 'approve before prod');
+    ['render', icon('globe'), 'Render', 'web service'], ['ssh', icon('terminal'), 'Your VM', 'over SSH']]
+    .map(([v, i, n, s]) => tile('data-k="deploy" data-v="' + v + '"', i, n, s)).join('');
+  $('q-strat').innerHTML = [['none', ic('docker', 'boxes'), 'Build only', 'test, build, push image'], ['prod', icon('zap'), 'Production', 'every push goes live'], ['staging', icon('stages'), 'Staging → Production', 'approve before prod']]
+    .map(([v, i, n, s]) => tile('data-s="' + v + '"', i, n, s)).join('');
   $('q-add').innerHTML = [['scan', 'shield', 'Trivy', 'security scan'], ['lint', 'checks', 'Lint', 'code checks'], ['strict', 'clipcheck', 'Require tests', 'fail if none found'], ['postgres', 'database', 'Postgres', 'local dev'], ['redis', 'zap', 'Redis', 'local dev'], ['ingress', 'lock', 'HTTPS domain', 'free certificate'], ['hpa', 'trend', 'Autoscale', 'when busy']]
     .map(([k, e, n, s]) => tile('data-t="' + k + '"', icon(e), n, s)).join('');
 
   const SHORT = [
-    [/^Commit package-lock/, 'Creates package-lock.json if missing'], [/^requirements\.txt/, 'Adds gunicorn to requirements.txt if missing'],
+    [/^Commit package-lock/, 'Creates package-lock.json if missing'], [/^requirements\.txt/, c => /^(gunicorn|uvicorn)\b/.test(c.start) ? 'Adds ' + c.start.split(' ')[0] + ' to requirements.txt if missing' : null],
     [/^Runner can run Docker/, 'Checks your runners can build images'], [/^Container Registry is enabled/, 'Switches on GitLab\'s container registry'],
     [/^Nothing to add for GHCR/, 'Uses GitHub\'s registry, no keys needed'],
     [/^(Add CI\/CD variables: (?!REGISTRY)|Add secrets |Add repository variables (?!REGISTRY)|Add credential (?!"kubeconfig"))/, 'Saves the deploy credentials as CI secrets'],
@@ -1514,9 +1568,76 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
     [/^metrics-server/, 'Installs metrics-server for autoscaling'], [/^Deploy identity/, 'Creates a deploy account limited to your namespaces'],
     [/^Start command exists/, c => 'Make sure "' + c.start + '" starts your app'], [/^Agent has docker/, 'Make sure the Jenkins agent has Docker'],
     [/^The cluster API is reachable/, 'Use a cluster your CI can reach (it warns if not)'], [/^DNS for/, 'Add the DNS record it prints for your domain'],
-    [/^(go\.mod|Maven produces)/, null]
+    [/^package\.json has a build script/, 'Make sure npm run build builds your app'], [/^npm run build writes/, 'Make sure npm run build writes dist/main.js and main.ts reads PORT'],
+    [/^Your FastAPI app/, 'Make sure main:app is your FastAPI app (or change the start command)'], [/^Django settings/, c => 'Set ALLOWED_HOSTS and static files for production; it loads ' + c.start.split(' ').pop()],
+    [/^Your app reads PORT/, 'Make sure your app reads PORT and binds 0.0.0.0'], [/^Gradle builds/, 'Make sure Gradle builds one runnable jar'], [/^Maven produces exactly one runnable/, 'Make sure the jar runs with java -jar (Main-Class, dependencies bundled)'],
+    [/^(go\.mod|Maven produces|The main package is at)/, null]
   ];
   const short = (i, c) => { const m = SHORT.find(x => x[0].test(i.title)); if (!m) return i.title; return typeof m[1] === 'function' ? m[1](c) : m[1]; };
+
+  // What's on, in words, and what the install would change: files (checked against the folder, when one was
+  // picked), the project files the helper edits, and what it configures in CI and the cloud.
+  const ACT = { create: 'Create', modify: 'Modify', configure: 'Configure', confirm: 'Requires confirmation', same: 'No change' };
+  let folder = null, seen = { key: '', map: null };
+  function summaryRows(c) {
+    const reg = K.REGS[c.registry] ? K.REGS[c.registry].replace(/^the /, '') : c.registry === 'builtin' ? K.CIS[c.ci].builtin : 'Your registry (it asks for a login)';
+    const F = [['scan', 'Trivy scan'], ['lint', 'Lint'], ['strict', 'Require tests'], ['postgres', 'Postgres'], ['redis', 'Redis'], ['ingress', 'HTTPS domain'], ['hpa', 'Autoscaling']]
+      .filter(([k]) => k !== 'ingress' || c.deploy === 'helm' || c.deploy === 'ssh').filter(([k]) => k !== 'hpa' || c.deploy === 'helm');
+    const L = K.LANGS[c.lang];
+    return [
+      ['CI provider', K.CIS[c.ci].label],
+      ['Application', appLabel(c) + ', port ' + c.port],
+      [L.hasStart ? 'Start command' : 'Build', L.hasStart ? c.start : c.lang === 'go' ? 'go build ' + c.gomain : c.fw === 'gradle' ? 'Gradle, java -jar' : 'Maven, java -jar'],
+      ['Deployment target', c.deploy === 'none' ? 'None (build only)' : K.DEPLOYS[c.deploy].head + (c.ingress ? ', ' + c.host : '')],
+      ['Deployment strategy', { none: 'Build only: test, build, push the image', prod: 'Production: every push to ' + c.branch + ' deploys', staging: 'Staging, then production after your approval' }[strategyOf(c)]],
+      ['Image registry', reg],
+      ['On', F.filter(([k]) => c[k]).map(x => x[1]).join(', ') || 'No optional features'],
+      ['Off', F.filter(([k]) => !c[k]).map(x => x[1]).join(', ') || 'Nothing']
+    ];
+  }
+  function planRows(c, map) {
+    const rows = Object.keys(G.files).map(p => {
+      const st = map ? map.get(p) : null;
+      return [p, st === 'differs' ? 'confirm' : st === 'same' ? 'same' : 'create', st === 'differs' ? 'Yours is different: it asks to replace (backed up first), keep or stop' : st === 'same' ? 'Already the same' : ''];
+    });
+    if (rows.some(r => r[1] === 'confirm')) rows.push(['.pipelinepass-backup/', 'create', 'Copies of the files it replaces, and undo.sh']);
+    G.checklist.filter(i => i.auto && i.area !== 'Local').forEach(i => {
+      const t = short(i, c); if (!t) return;
+      const act = i.area === 'Code' ? (/^Creates/.test(t) ? 'create' : 'modify') : /^(Checks|Uses)/.test(t) ? null : 'configure';
+      if (act) rows.push([t, act, i.area === 'Code' ? 'Only if missing; undo covers it' : i.area === 'CI' ? 'In ' + K.CIS[c.ci].label : 'In ' + i.area + ': undo doesn\'t remove it']);
+    });
+    rows.push(['Commit the PipelinePass files and push ' + c.branch, 'confirm', 'Only those files; it asks first']);
+    return rows;
+  }
+  function planRender(c, map) {
+    const rows = planRows(c, map), n = a => rows.filter(r => r[1] === a).length;
+    const head = ['create', 'modify', 'configure', 'confirm'].filter(a => n(a)).map(a => n(a) + ' ' + ACT[a].toLowerCase()).join(' · ');
+    const where = folder ? (map ? 'Checked against your folder "' + esc(folder.name) + '"' : 'Checking your folder…') : 'Drop your project folder to check it for files that already exist';
+    ['r', 'c'].forEach(x => {
+      const d = $(x + '-plan');
+      d.querySelector('summary').innerHTML = '<b>Planned changes</b><span>' + head + '</span>';
+      d.querySelector('.plan-b').innerHTML = '<p class="plan-w">' + where + '. The setup steps run only after you confirm in the terminal.</p><table><thead><tr><th>Change</th><th>Action</th></tr></thead><tbody>' +
+        rows.map(r => '<tr><td>' + (r[1] === 'configure' || /\s/.test(r[0]) ? esc(r[0]) : '<code>' + esc(r[0]) + '</code>') + (r[2] ? '<small>' + esc(r[2]) + '</small>' : '') + '</td><td><span class="act-' + r[1] + '">' + ACT[r[1]] + '</span></td></tr>').join('') + '</tbody></table>';
+    });
+  }
+  async function checkFolder(c) {
+    const key = JSON.stringify(G.files);
+    if (!folder) return planRender(c, null);
+    if (seen.key === key && seen.map) return planRender(c, seen.map);
+    seen = { key, map: null }; planRender(c, null);
+    const map = new Map(), f = folder;
+    for (const [p, body] of Object.entries(G.files)) { const t = await f.read(p); map.set(p, t == null ? 'new' : t === body ? 'same' : 'differs'); }
+    if (seen.key === key && folder === f) { seen.map = map; planRender(K.normalize(S), map); }
+  }
+  async function readAt(root, path) {
+    try { const parts = path.split('/'); let d = root; for (const x of parts.slice(0, -1)) d = await d.getDirectoryHandle(x); return await (await (await d.getFileHandle(parts[parts.length - 1])).getFile()).text(); }
+    catch (x) { return null; }
+  }
+  function renderSummary(c) {
+    const h = summaryRows(c).map(([k, v]) => '<div><dt>' + k + '</dt><dd>' + esc(v) + '</dd></div>').join('');
+    $('r-sum').innerHTML = $('c-sum').innerHTML = '<h4>Your configuration</h4><dl>' + h + '</dl>';
+    checkFolder(c);
+  }
 
   // Dry run first (the default), or run it: the same script with --dry-run changes nothing and shows every change.
   let runMode = store.get('kg.run') === 'real' ? 'real' : 'dry';  // dry run first, unless they picked Run it
@@ -1535,15 +1656,21 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
 
   function render() {
     const c = G.config, helm = c.deploy === 'helm', live = c.deploy !== 'none';
-    document.querySelectorAll('#easy .tile[data-k]').forEach(b => b.setAttribute('aria-pressed', String(c[b.dataset.k] === b.dataset.v)));
-    const on = { staging: c.envs === 'staging', ingress: c.ingress, scan: c.scan, lint: c.lint, strict: c.strict, postgres: c.postgres, redis: c.redis, hpa: c.hpa };
+    document.querySelectorAll('#easy .tile[data-k]').forEach(b => { b.setAttribute('aria-pressed', String(c[b.dataset.k] === b.dataset.v)); b.classList.toggle('idle', !live && b.dataset.k === 'deploy' && b.dataset.v === lastTarget); });
+    document.querySelectorAll('#easy .tile[data-s]').forEach(b => b.setAttribute('aria-pressed', String(strategyOf(c) === b.dataset.s)));
+    $('q-fw').innerHTML = fwButtons(c, 'q');
+    $('q-gomainw').hidden = c.fw !== 'custom'; $('q-gomain').placeholder = c.gomain;
+    if (document.activeElement !== $('q-gomain')) $('q-gomain').value = S.gomain || '';
+    $('q-fwnote').textContent = fwNote(c, true);
+    const on = { ingress: c.ingress, scan: c.scan, lint: c.lint, strict: c.strict, postgres: c.postgres, redis: c.redis, hpa: c.hpa };
     document.querySelectorAll('#easy .tile[data-t]').forEach(b => {
       b.setAttribute('aria-pressed', String(!!on[b.dataset.t]));
-      const show = { staging: live, ingress: helm || c.deploy === 'ssh', hpa: helm }[b.dataset.t];
+      const show = { ingress: helm || c.deploy === 'ssh', hpa: helm }[b.dataset.t];
       if (show !== undefined) b.hidden = !show;
     });
-    $('r-label').textContent = [K.CIS[c.ci].label, K.LANGS[c.lang].label.replace(/ \(.*\)/, ''), 'Docker', live ? K.DEPLOYS[c.deploy].label : null].filter(Boolean).join(' · ');
+    $('r-label').textContent = [K.CIS[c.ci].label, appLabel(c), 'Docker', live ? K.DEPLOYS[c.deploy].label : 'build only'].join(' · ');
     $('r-one').textContent = oneLiner();
+    renderSummary(c);
     document.querySelectorAll('.runas button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.run === runMode)));
     $('e-hostw').hidden = !c.ingress;
     ['app', 'host'].forEach(k => { const e = $('e-' + k); if (document.activeElement !== e) e.value = S[k] || ''; });
@@ -1571,16 +1698,19 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
     if (!t || t.disabled) return;
     if (t.dataset.k) {
       const k = t.dataset.k, v = t.dataset.v;
-      if (k === 'lang' && S.lang !== v) { S.port = ''; S.start = ''; }
+      if (k === 'lang' && S.lang !== v) { S.port = ''; S.start = ''; S.fw = ''; S.gomain = ''; }
       if (k === 'ci') S.registry = (v === 'gitlab' || v === 'github') ? 'builtin' : 'generic';
-      S[k] = v;
-    } else {
-      const k = t.dataset.t;
-      if (k === 'staging') S.envs = S.envs === 'staging' ? 'prod' : 'staging';
-      else S[k] = !S[k];
-    }
+      if (k === 'deploy') { setTarget(v); if (S.envs !== 'staging') S.envs = 'prod'; } else S[k] = v;
+    } else if (t.dataset.s) setStrategy(t.dataset.s);
+    else S[t.dataset.t] = !S[t.dataset.t];
     syncForm(); window.ppRender();
   });
+  $('q-fw').addEventListener('click', e => {
+    const b = e.target.closest('button[data-q]'); if (!b) return;
+    if (S.fw !== b.dataset.v) { S.fw = b.dataset.v; S.start = ''; }
+    syncForm(); window.ppRender();
+  });
+  $('q-gomain').addEventListener('input', e => { S.gomain = e.target.value; syncForm(); window.ppRender(); });
   // Clears every add-on tile, so nothing stays on that this view doesn't show.
   $('q-none').addEventListener('click', () => { ['scan', 'lint', 'strict', 'postgres', 'redis', 'ingress', 'hpa'].forEach(k => S[k] = false); syncForm(); window.ppRender(); });
   ['app', 'host'].forEach(k => $('e-' + k).addEventListener('input', e => { S[k] = e.target.value; syncForm(); window.ppRender(); }));
@@ -1653,7 +1783,26 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
     const read = async (n) => { try { return await (await (await dir.getFileHandle(n)).getFile()).text(); } catch (x) { return ''; } };
     let lang = names.has('package.json') ? 'node' : (names.has('requirements.txt') || names.has('pyproject.toml')) ? 'python' : names.has('go.mod') ? 'go' : names.has('pom.xml') ? 'java' : null;
     if (lang) { S.lang = lang; S.port = ''; S.start = ''; found.push(K.LANGS[lang].label.replace(/ \(.*\)/, '')); }
-    if (lang === 'node') { try { if (JSON.parse(await read('package.json')).scripts?.start) S.start = 'npm start'; } catch (x) {} }
+    S.fw = ''; S.gomain = '';
+    if (lang === 'node') {
+      try {
+        const pj = JSON.parse(await read('package.json')), dep = Object.assign({}, pj.dependencies, pj.devDependencies);
+        S.fw = dep.next ? 'next' : dep['@nestjs/core'] ? 'nest' : dep.express ? 'express' : pj.scripts?.start ? 'generic' : '';
+        if (S.fw === 'express' && pj.scripts?.start) S.start = 'npm start';
+      } catch (x) {}
+    }
+    if (lang === 'python') {
+      const req = ((await read('requirements.txt')) + '\n' + (await read('pyproject.toml'))).toLowerCase();
+      S.fw = names.has('manage.py') || /^\s*["']?django\b/m.test(req) ? 'django' : /^\s*["']?fastapi\b/m.test(req) ? 'fastapi' : /^\s*["']?flask\b/m.test(req) ? 'flask' : '';
+    }
+    if (lang === 'java') S.fw = /spring-boot/.test(await read('pom.xml')) ? 'spring' : 'maven';
+    if (!lang && (names.has('build.gradle') || names.has('build.gradle.kts') || names.has('gradlew'))) { lang = 'java'; S.lang = 'java'; S.port = ''; S.start = ''; S.fw = 'gradle'; found.push('Java'); }
+    if (lang === 'go' && !names.has('main.go') && names.has('cmd')) {
+      try { const cmds = []; for await (const [n, h] of (await dir.getDirectoryHandle('cmd')).entries()) if (h.kind !== 'file' && !h.isFile) cmds.push(n);
+        if (cmds.length) { S.fw = 'custom'; S.gomain = './cmd/' + (cmds.includes(dir.name) ? dir.name : cmds.sort()[0]); } } catch (x) {}
+    }
+    if (S.fw) found.push(K.FWS[S.lang][S.fw].label === 'Other' ? 'no framework' : K.FWS[S.lang][S.fw].label + (S.gomain ? ' (' + S.gomain + ')' : ''));
+    folder = { name: dir.name, read: dir.readPath || (p => readAt(dir, p)) }; seen = { key: '', map: null };
     let ci = names.has('Jenkinsfile') ? 'jenkins' : names.has('.gitlab-ci.yml') ? 'gitlab' : names.has('bitbucket-pipelines.yml') ? 'bitbucket' : names.has('.github') ? 'github' : null;
     if (!ci && names.has('.git')) {
       try { const g = await dir.getDirectoryHandle('.git'); const cfg = await (await (await g.getFileHandle('config')).getFile()).text();
@@ -1663,7 +1812,7 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
     if (names.has('Chart.yaml') || names.has('chart') || names.has('k8s') || names.has('helm')) { S.deploy = 'helm'; found.push('Kubernetes'); }
     else if (names.has('fly.toml')) { S.deploy = 'fly'; found.push('Fly.io'); }
     else if (names.has('render.yaml')) { S.deploy = 'render'; found.push('Render'); }
-    S.app = dir.name; found.push('app "' + G.config.app + '"');
+    S.app = dir.name; found.push('app "' + K.normalize(S).app + '"');
     syncForm(); window.ppRender();
     $('found').textContent = lang || ci ? 'Picked: ' + found.join(', ') + '.' : 'No Node.js, Python, Go or Java project found in that folder.';
   }
@@ -1688,6 +1837,7 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
     const fileText = n => new Promise(ok => { const k = map.get(n); if (!k || !k.isFile) return ok(''); k.file(f => f.text().then(ok), () => ok('')); });
     const shim = {
       name: en.name,
+      readPath: p => new Promise(ok => en.getFile(p, {}, x => x.file(y => y.text().then(ok, () => ok(null)), () => ok(null)), () => ok(null))),
       entries: async function* () { for (const k of kids) yield [k.name, k]; },
       getFileHandle: async n => ({ getFile: async () => ({ text: () => fileText(n) }) }),
       getDirectoryHandle: async n => { const d = map.get(n); if (!d || !d.isDirectory) throw new Error('none');
