@@ -120,7 +120,7 @@ async function deploy(c, st, dir, log) {
   const logs = sh('docker', ['logs', img]); fs.writeFileSync(log + '/3-run.log', logs.stdout + logs.stderr);
   sh('docker', ['rm', '-f', img]);
   if (answer == null) return { stage: 'run', tested, testCode, testOut, why: 'no HTTP answer on port ' + port, log: tail(logs.stdout + logs.stderr) };
-  return { stage: 'ok', tested, testCode, testOut, http: answer };
+  return Object.assign({ stage: 'ok', tested, testCode, testOut, http: answer }, answer >= 500 ? { log: tail(logs.stdout + logs.stderr) } : {});
 }
 
 // ---------- run
@@ -157,7 +157,7 @@ for (const c of cases) {
   console.log([c.id.padEnd(58), res.detectOk ? 'detect ok ' : 'DETECT ✗  ', res.deploy ? (res.deploy.stage === 'ok' ? 'deploy ok (HTTP ' + res.deploy.http + ')' : 'deploy ✗ ' + res.deploy.stage + ': ' + res.deploy.why) : '-', res.deploy && res.deploy.testCode != null ? ({ 0: '[tests pass]', 77: '[no tests: warning]' }[res.deploy.testCode] || '[tests failed]') : ''].join(' '), miss.join('; '));
   fs.writeFileSync(path.join(WORK, 'results.json'), JSON.stringify(results, null, 1));
   // on a failure, what went wrong goes in the log too (artifacts aren't always reachable)
-  if (res.deploy && (res.deploy.stage !== 'ok' || ![0, 77].includes(res.deploy.testCode))) {
+  if (res.deploy && (res.deploy.stage !== 'ok' || res.deploy.http >= 500 || ![0, 77].includes(res.deploy.testCode))) {
     if (![0, 77].includes(res.deploy.testCode)) console.log('--- test step (exit ' + res.deploy.testCode + '):\n' + (res.deploy.testOut || ''));
     if (res.deploy.log) console.log('--- ' + res.deploy.stage + ':\n' + res.deploy.log);
   }

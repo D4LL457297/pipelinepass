@@ -19,6 +19,8 @@ GitHub Release; the live site shows its version in the footer.
 - **Python on GitLab, Bitbucket and Jenkins:** the test step runs in `python:3.12`, which has a compiler, so
   packages like uWSGI and psycopg2 install. The image build reads requirements files that include others
   (`-r requirements/base.txt`).
+- **Django tests run.** Most Django projects test with `manage.py test`, which plain pytest can't load; when
+  pytest runs no tests, the Django test runner now runs them.
 - **Python test dependencies kept apart** (`requirements-dev.txt`, `requirements-test.txt`) are installed
   for the test step.
 - **Go:** a `go.mod` that asks for a newer Go gets it instead of failing; templates, static files and config go
