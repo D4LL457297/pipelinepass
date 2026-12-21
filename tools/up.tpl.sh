@@ -106,9 +106,13 @@ ok "requirements.txt is there"
 [ -f go.mod ] || die "No go.mod here. Run this from your Go module's root folder (go mod init your/module)."
 ok "go.mod is there"
 #@end
-#@if java
+#@if java&!gradle
 [ -f pom.xml ] || die "No pom.xml here. Run this from your Maven project's root folder."
 ok "pom.xml is there"
+#@end
+#@if gradle
+[ -f build.gradle ] || [ -f build.gradle.kts ] || die "No build.gradle or build.gradle.kts here. Run this from your Gradle project's root folder."
+ok "The Gradle build is there"
 #@end
 ok "Your app should listen on 0.0.0.0, port @PORT@ (the PORT variable is set for you)"
 

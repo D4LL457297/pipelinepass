@@ -1879,6 +1879,7 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
   document.querySelector('.mswitch').addEventListener('click', e => { const b = e.target.closest('button[data-mode]'); if (b) setMode(b.dataset.mode); });
   setMode(store.get('kg.mode') || 'easy');
   window.ppOneLiner = oneLiner;
+  window.ppDetect = detect; window.ppState = () => K.normalize(S);  // for tests/realworld
   $('c-copy').addEventListener('click', async () => {
     try { await navigator.clipboard.writeText(oneLiner()); $('c-copied').textContent = runMode === 'dry' ? 'Copied. Paste it in your project folder: it lists every change and makes none.' : 'Copied. Open a terminal in your project folder and paste it.'; }
     catch (x) { $('c-copied').textContent = 'Copy was blocked here: select the command and copy it.'; }
