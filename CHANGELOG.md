@@ -16,6 +16,9 @@ GitHub Release; the live site shows its version in the footer.
   settings if it has them, and otherwise checks only for real errors (syntax errors, undefined names).
 - **Python images build packages that need a compiler** (psycopg2, packages without a wheel for this Python)
   in a separate stage, and Django images collect their static files.
+- **Python on GitLab, Bitbucket and Jenkins:** the test step runs in `python:3.12`, which has a compiler, so
+  packages like uWSGI and psycopg2 install. The image build reads requirements files that include others
+  (`-r requirements/base.txt`).
 - **Python test dependencies kept apart** (`requirements-dev.txt`, `requirements-test.txt`) are installed
   for the test step.
 - **Go:** a `go.mod` that asks for a newer Go gets it instead of failing; templates, static files and config go

@@ -47,7 +47,8 @@
       glCache: { vars: [], key: 'package-lock.json', paths: ['.npm/'], swap: ['npm ci', 'npm ci --cache .npm --prefer-offline'] }
     },
     python: {
-      label: 'Python 3.12', port: 8000, image: 'python:3.12-slim', hasStart: true,
+      // The test job's image has a compiler and the PostgreSQL headers (psycopg2, uWSGI, packages without a wheel)
+      label: 'Python 3.12', port: 8000, image: 'python:3.12', hasStart: true,
       // Test-only requirements files, when the project keeps its test dependencies apart
       setup: c => ['pip install -r requirements.txt',
         'for f in requirements-dev.txt requirements-test.txt requirements_dev.txt requirements_test.txt; do if [ -f "$f" ]; then pip install -r "$f"; fi; done',
@@ -65,9 +66,10 @@
     },
     go: {
       label: 'Go 1.26', port: 8080, image: 'golang:1.26', hasStart: false,
-      // GOTOOLCHAIN=auto: a go.mod that asks for a newer Go gets it, instead of failing (images pin "local").
-      setup: () => ['go env -w GOTOOLCHAIN=auto', 'go mod download'], lint: ['go vet ./...'],
-      test: nt => ['if [ -z "$(go list -f "{{if or .TestGoFiles .XTestGoFiles}}x{{end}}" ./...)" ]; then ' + nt + '; else go test ./...; fi'],
+      // GOTOOLCHAIN=auto on each command: a go.mod that asks for a newer Go gets it, instead of failing. The golang
+      // images set GOTOOLCHAIN=local in the environment, which `go env -w` can't override.
+      setup: () => ['GOTOOLCHAIN=auto go mod download'], lint: ['GOTOOLCHAIN=auto go vet ./...'],
+      test: nt => ['if [ -z "$(GOTOOLCHAIN=auto go list -f "{{if or .TestGoFiles .XTestGoFiles}}x{{end}}" ./...)" ]; then ' + nt + '; else GOTOOLCHAIN=auto go test ./...; fi'],
       defaultStart: () => '',
       gh: ['      - uses: actions/setup-go@v6', '        with:', '          go-version: "1.26"'],
       bbCache: 'gomod',
@@ -590,7 +592,10 @@
         '# with no ready-made wheel for this Python), so the final image needs neither.',
         'FROM python:3.12-slim AS wheels', 'WORKDIR /src',
         'RUN apt-get update && apt-get install -y --no-install-recommends build-essential libpq-dev && rm -rf /var/lib/apt/lists/*',
-        'COPY requirements.txt .', 'RUN pip wheel --no-cache-dir --wheel-dir /wheels -r requirements.txt && cp requirements.txt /wheels/', '',
+        '# The whole folder is mounted, not just requirements.txt: it may include others (-r requirements/base.txt).',
+        '# The pip cache keeps rebuilds quick when only code changed.',
+        'RUN --mount=type=bind,target=/src --mount=type=cache,target=/root/.cache/pip \\',
+        '    pip wheel --wheel-dir /wheels -r requirements.txt && cp -r requirements* /wheels/', '',
         'FROM python:3.12-slim', 'ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PORT=' + p, 'WORKDIR /app',
         '# libpq5 only when psycopg2 was built from source (psycopg2-binary brings its own)',
         'RUN --mount=type=bind,from=wheels,source=/wheels,target=/wheels \\',
