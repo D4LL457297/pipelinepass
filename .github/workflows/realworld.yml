@@ -1,0 +1,73 @@
+# Real-world check, run by hand: PipelinePass on ~45 public repositories (tests/realworld/cases.json), each on
+# its own runner. Detection runs the page's own code on the checkout; then the first deploy runs as a user's
+# first push would: the generated test step in the generated CI image, the generated Dockerfile, and the
+# container must answer HTTP on its port. The summary is the first-deploy success rate.
+name: realworld
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  cases:
+    name: List the cases
+    runs-on: ubuntu-latest
+    outputs:
+      index: ${{ steps.list.outputs.index }}
+    steps:
+      - uses: actions/checkout@v5
+      - id: list
+        run: echo "index=$(jq -c '[range(length)]' tests/realworld/cases.json)" >> "$GITHUB_OUTPUT"
+
+  case:
+    name: Case ${{ matrix.i }}
+    needs: cases
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      max-parallel: 20
+      matrix:
+        i: ${{ fromJSON(needs.cases.outputs.index) }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Playwright's Chromium, for the page's folder detection
+        run: |
+          cd tests/realworld && npm init -y >/dev/null && npm install --no-audit --no-fund playwright@1
+          npx playwright install --with-deps chromium
+      - name: Detect, then first deploy
+        run: node tests/realworld/run.mjs "$RUNNER_TEMP/rw" "${{ matrix.i }}"
+      - name: Keep the result and logs
+        if: always()
+        run: |
+          mkdir -p out && cp "$RUNNER_TEMP/rw/results.json" "out/${{ matrix.i }}.json" 2>/dev/null || true
+          (cd "$RUNNER_TEMP/rw/run" && tar -czf "$GITHUB_WORKSPACE/out/${{ matrix.i }}-logs.tgz" ./*.logs) || true
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: rw-${{ matrix.i }}
+          path: out/
+
+  summary:
+    name: First-deploy success rate
+    needs: case
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/download-artifact@v5
+        with:
+          pattern: rw-*
+          merge-multiple: true
+          path: out
+      - name: Summary
+        run: node tests/realworld/summary.mjs out >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rw-all
+          path: out/*.json
