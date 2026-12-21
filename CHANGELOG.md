@@ -32,6 +32,19 @@ GitHub Release; the live site shows its version in the footer.
     own code isn't in git yet.
   - **`.env.production` and other `.env.*` files could be copied into the image.** `.dockerignore` now
     leaves out every `.env` file except `.env.example`.
+- **A holdout batch of 20 repositories** (`tests/realworld/holdout.json`) the detection rules weren't
+  written from: 6 Python, 6 Node.js, 4 Go, 4 Java, with the expected answers written down first. Its first
+  run, with the generator frozen, is kept as it was in `tests/realworld/results/holdout-1-initial.md`:
+  detection 17 of 20, first deploy 7 of 10 for apps that need no database, keys or flags. Fixed from it:
+  - **A Python app whose requirements.txt only includes others** (`-r requirements/prod.txt`) wasn't seen
+    as Flask or Django; the included files are read now.
+  - **A `manage.py` that isn't Django's** (a Flask CLI script) made a Flask app look like Django.
+  - **A Flask app with no app.py** now gets its app from `wsgi.py`, `run.py`, `manage.py`, `main.py`,
+    `server.py` or a package that creates it, instead of a guessed `app:app`.
+  - **A Java app with a front end's package.json** (JHipster with Gradle) was taken for Node.js. Next to a
+    Maven or Gradle build, a package.json without a server framework is the front end's.
+  - **gunicorn before version 22 crashed on start** (`No module named 'pkg_resources'`): Python 3.12 images
+    no longer include setuptools. The image adds it only when the installed gunicorn needs it.
 - **Actions on Node.js 24.** Generated pipelines use `azure/setup-helm@v5` and
   `gradle/actions/setup-gradle@v5`, so they no longer warn that Node.js 20 is deprecated; the project's own
   checks use `upload-artifact@v6` and `download-artifact@v7`.

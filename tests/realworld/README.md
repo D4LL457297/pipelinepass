@@ -29,6 +29,13 @@ node tests/realworld/summary.mjs /tmp/rw/results.json
 Behind an intercepting proxy, set `PP_CA` (a CA bundle) and `PP_JKS` (a Java trust store) for the test step.
 Image builds there can still fail on downloads that the build doesn't trust; GitHub's runners are the reference.
 
+## The holdout batch
+
+`holdout.json` holds 20 repositories chosen after the rules above were written, with their expected answers
+recorded before the first run. That run, with the generator frozen, is kept unedited in
+`results/holdout-1-initial.md`: it is the honest measure. Fixes made from it are measured again in later
+`results/` files, but those cases count as tuned from then on, so the next honest measure needs new ones.
+
 ## Adding cases
 
 Add the repository with the answer you expect *before* running it, and prefer repositories the detection rules

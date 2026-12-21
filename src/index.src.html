@@ -1796,8 +1796,11 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
     let pj = null; try { pj = names.has('package.json') ? JSON.parse(await read('package.json')) : null; } catch (x) { pj = {}; }
     const pdep = pj ? Object.assign({}, pj.dependencies, pj.devDependencies) : {};
     const pyMark = names.has('requirements.txt') || names.has('pyproject.toml') || names.has('manage.py');
-    // A package.json only for front-end tooling (no start script, no server framework) next to a Python app
-    const nodeApp = pj && (pj.scripts?.start || pdep.express || pdep.next || pdep['@nestjs/core'] || !pyMark);
+    const jvm = names.has('pom.xml') || names.has('build.gradle') || names.has('build.gradle.kts') || names.has('gradlew');
+    // A package.json only for front-end tooling next to the app: next to a Python app, one with no start script
+    // and no server framework; next to a Maven or Gradle build, any without a server framework (its start
+    // script runs the front end's dev server).
+    const nodeApp = pj && (pdep.express || pdep.next || pdep['@nestjs/core'] || (!jvm && (pj.scripts?.start || !pyMark)));
     let lang = nodeApp ? 'node' : pyMark ? 'python' : names.has('go.mod') ? 'go' : names.has('pom.xml') ? 'java' : null;
     // A monorepo root holds several apps: npm/Yarn/Bun workspaces, or Next.js with no app here (no app/ or pages/)
     let mono = '';
@@ -1823,8 +1826,18 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
       if (S.fw === 'generic' && !sc.start) hint = ' No start script in package.json: add one, or set the start command.';
     }
     if (lang === 'python') {
-      const req = ((await read('requirements.txt')) + '\n' + (await read('pyproject.toml'))).toLowerCase();
-      S.fw = names.has('manage.py') || /^\s*["']?django\b/m.test(req) ? 'django' : /^\s*["']?fastapi\b/m.test(req) ? 'fastapi' : /^\s*["']?flask\b/m.test(req) ? 'flask' : '';
+      // requirements.txt with the files it includes (-r requirements/prod.txt, and theirs), up to 8
+      let req = await read('requirements.txt');
+      const incs = [...req.matchAll(/^\s*(?:-r|--requirement)\s+(\S+)/gm)].map(m => m[1]);
+      for (let i = 0; i < incs.length && i < 8; i++) {
+        const p = incs[i].replace(/^\.\//, ''), t = (await readP(p)) || '', base = p.includes('/') ? p.slice(0, p.lastIndexOf('/') + 1) : '';
+        req += '\n' + t;
+        for (const m of t.matchAll(/^\s*(?:-r|--requirement)\s+(\S+)/gm)) incs.push(base + m[1].replace(/^\.\//, ''));
+      }
+      req = (req + '\n' + (await read('pyproject.toml'))).toLowerCase();
+      // manage.py is Django's, unless it's another tool's (a Flask CLI script, say)
+      const djangoManage = names.has('manage.py') && /django/i.test(await read('manage.py'));
+      S.fw = djangoManage || /^\s*["']?django\b/m.test(req) ? 'django' : /^\s*["']?fastapi\b/m.test(req) ? 'fastapi' : /^\s*["']?flask\b/m.test(req) ? 'flask' : '';
       const port = K.LANGS.python.port;
       if (S.fw === 'django') for (const d of dirs.slice(0, 40)) if (await readP(d + '/wsgi.py') != null) { S.start = 'gunicorn --bind 0.0.0.0:' + port + ' ' + d + '.wsgi'; break; }
       // The app object: the Procfile's gunicorn/uvicorn line or .flaskenv's FLASK_APP when they name one,
@@ -1832,6 +1845,14 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
       const proc = (await read('Procfile')).match(/^web:.*?\b(?:gunicorn|uvicorn)\b.*?\s([\w.]+:[\w]+)/m);
       const flaskApp = ((await read('.flaskenv')) + '\n' + (await read('.env'))).match(/^FLASK_APP=["']?([\w./]+?)(?:\.py)?(?::(\w+))?["']?\s*$/m);
       let mod = proc ? proc[1] : flaskApp ? flaskApp[1].replace(/\//g, '.') + ':' + (flaskApp[2] || 'app') : '';
+      // Flask: the usual entry files, then a package that creates the app in its __init__.py
+      if (!mod && S.fw === 'flask' && !names.has('app.py')) {
+        for (const f of ['wsgi', 'run', 'manage', 'main', 'server', 'application']) {
+          if (!names.has(f + '.py')) continue;
+          if (/^\s*(?:app\s*=|from\s+\S+\s+import\s+(?:[\w\s,(]*\b)?app\b)/m.test(await read(f + '.py'))) { mod = f + ':app'; break; }
+        }
+        if (!mod) for (const d of dirs.slice(0, 40)) if (/^app\s*=\s*Flask\(/m.test((await readP(d + '/__init__.py')) || '')) { mod = d + ':app'; break; }
+      }
       if (!mod && S.fw === 'fastapi') mod = names.has('main.py') ? '' : names.has('app.py') ? 'app:app' : (await readP('app/main.py')) != null ? 'app.main:app' : '';
       if (mod && S.fw === 'fastapi') S.start = 'uvicorn ' + mod + ' --host 0.0.0.0 --port ' + port;
       if (mod && S.fw === 'flask') S.start = 'gunicorn --bind 0.0.0.0:' + port + ' ' + mod;
