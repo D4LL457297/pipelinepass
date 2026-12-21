@@ -17,6 +17,12 @@ GitHub Release; the live site shows its version in the footer.
 - **The setup helper's commit holds only PipelinePass's files.** Anything else you had staged stays staged and
   out of the commit, and it says so; it warns before pushing earlier commits that weren't pushed yet. Fixed: a
   Python project's requirements.txt change could be left out of the commit.
+- **One icon style and clear colour roles.** Every emoji in the generator and the "Why" cards is replaced with
+  one set of line icons (official logos stay where we have them). Colours now mean one thing each: green for
+  success, primary actions and what you selected; red for errors (and the logo); amber for warnings; blue for
+  information, links and focus; grey for secondary buttons such as Copy, which is no longer red.
+- The animated dashboard is labelled "Interactive pipeline demo · Simulated", and the "all systems go" and
+  "ONLINE" badges, which looked like live service status, are gone.
 
 ## 0.8.1 (2026-12-20)
 

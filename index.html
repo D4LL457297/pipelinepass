@@ -26,7 +26,7 @@
 *{box-sizing:border-box;min-width:0}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;font-weight:700;line-height:1.05;margin:0}
-/* ---------- Control room theme: always dark, green = selected/ok, amber = steps, red = brand/errors ---------- */
+/* ---------- Control room theme: always dark (colour roles below) ---------- */
 :root{color-scheme:dark}
 :root .top{background:color-mix(in srgb,var(--panel) 88%,transparent);backdrop-filter:blur(6px);border-bottom-color:var(--line)}
 :root .tile[aria-pressed=true]{border-color:var(--acc);box-shadow:0 0 0 1px var(--acc),0 0 18px color-mix(in srgb,var(--acc) 35%,transparent)}
@@ -43,11 +43,11 @@ h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;font-weight:700;line-height:
 :root .cv-floor{fill:color-mix(in srgb,var(--panel) 70%,#000)}
 
 
-:root{--bg:#0d1116;--panel:#121820;--card:#161e28;--line:#263342;--ink:#eef3f8;--mute:#92a2b3;--acc:#22c55e;--amber:#f5a524;--code:#0a0e12}
+/* Colour roles: green = success and primary actions (and what you selected), red = errors and failures (and the logo),
+   amber = warnings, blue = information, links and focus, grey = secondary controls such as Copy. */
+:root{--bg:#0d1116;--panel:#121820;--card:#161e28;--line:#263342;--ink:#eef3f8;--mute:#92a2b3;--acc:#22c55e;--amber:#f5a524;--code:#0a0e12;--ok:#22c55e;--err:#f85149;--warn:#f5a524;--info:#58a6ff}
 :root body{background:linear-gradient(180deg,#0f151c,var(--bg) 400px)}
 :root .hero{background:radial-gradient(ellipse at 80% 0%,rgba(34,197,94,.08),transparent 55%),var(--panel)}
-@media(max-width:900px){:root .top nav::before{display:none!important}}
-:root .top nav::before{content:'● all systems go';font:600 13px "JetBrains Mono",monospace;color:var(--acc);padding:3px 10px;border:1px solid color-mix(in srgb,var(--acc) 50%,transparent);border-radius:20px;background:color-mix(in srgb,var(--acc) 10%,transparent);margin-right:8px;align-self:center}
 :root .tile{border-radius:8px;background:var(--card);border-color:var(--line);border-width:1px}
 :root .tile::before{content:'';position:absolute;top:9px;left:9px;width:8px;height:8px;border-radius:50%;background:#3a4656}
 :root .tile[aria-pressed=true]::before{background:var(--acc);box-shadow:0 0 8px var(--acc)}
@@ -56,11 +56,10 @@ h1,h2,h3{font-family:"Inter Tight",Inter,sans-serif;font-weight:700;line-height:
 :root .pick h3::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--amber);box-shadow:0 0 6px var(--amber)}
 :root .pick h3{color:var(--mute)}
 :root .ready-h{background:#0f1a14}
-:root .ready-h::after{content:'ONLINE';margin-left:auto;font:700 11px "JetBrains Mono",monospace;color:var(--acc);letter-spacing:.12em}
 pre,.scroll{overflow-x:auto}code,pre{font-family:"JetBrains Mono",ui-monospace,monospace}html{scroll-padding-top:72px;scroll-behavior:smooth}
 .wrap{max-width:1240px;margin:0 auto;padding:0 20px}
 button{font:inherit;color:inherit;cursor:pointer}
-:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+:focus-visible{outline:3px solid var(--info);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}}
 </style>
 </head>
@@ -72,7 +71,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .logo{flex:none;white-space:nowrap;display:flex;align-items:center;gap:10px;font:700 20px "Inter Tight",sans-serif;color:var(--ink);text-decoration:none}
 .logo svg{flex:none}
 .logo b{color:var(--red);font-weight:700}
-.beta{flex:none;font:600 12px Inter,sans-serif;padding:2px 7px;border:1.5px solid var(--red);color:var(--red);margin-left:2px}
+.beta{flex:none;font:600 12px Inter,sans-serif;padding:2px 7px;border:1.5px solid var(--line);color:var(--mute);margin-left:2px}
 .priv{display:flex;gap:8px;align-items:center;margin-top:16px!important;font-size:15px!important;color:var(--ink)!important;font-weight:500}
 .priv svg{flex:none}
 footer a{color:var(--ink)}
@@ -94,7 +93,7 @@ footer a{color:var(--ink)}
 @media(max-width:480px){.top nav{left:12px;right:12px;min-width:0}}
 @media(prefers-reduced-motion:reduce){.burger span,.burger span::before,.burger span::after{transition:none}}
 .top nav a{color:var(--ink);text-decoration:none;font-weight:500;font-size:15px}
-.top nav a:hover{color:var(--red)}
+.top nav a:hover{color:var(--info)}
 .hero{background:var(--panel);padding:36px 0 274px;position:relative;overflow:hidden}
 .hero .wrap{position:relative;z-index:1}
 #conv{position:absolute;left:50%;bottom:0;width:min(calc(100% - 40px),1200px);transform:translateX(-50%);height:260px;pointer-events:none;overflow:hidden}
@@ -187,9 +186,11 @@ footer a{color:var(--ink)}
 .bs-glass{position:relative;border-radius:8px;background:#070a0d;border:1px solid #0d1218;padding:12px 14px 10px;overflow:hidden;
   background-image:repeating-linear-gradient(0deg,rgba(255,255,255,.018) 0 1px,transparent 1px 3px),radial-gradient(ellipse at 50% 0%,rgba(34,197,94,.07),transparent 70%)}
 .bs-h{display:flex;align-items:center;gap:10px;font:700 11.5px "JetBrains Mono",monospace;letter-spacing:.1em;color:#92a2b3;text-transform:uppercase;padding-bottom:8px;border-bottom:1px solid #1b232c}
-.bs-live{display:inline-flex;align-items:center;gap:6px;color:#22c55e}
-.bs-live::before,.bd-led{content:'';width:8px;height:8px;border-radius:50%;background:#22c55e;color:#22c55e;flex:none}
+.bs-live{display:inline-flex;align-items:center;gap:6px;color:var(--mute)}
+.bs-live::before{content:'';width:8px;height:8px;border-radius:50%;background:var(--mute);flex:none}
+.bd-led{content:'';width:8px;height:8px;border-radius:50%;background:#22c55e;color:#22c55e;flex:none}
 .bs-live::before{animation:srv 3.6s ease-in-out infinite}
+@media(max-width:560px){.bs-clock{display:none}}
 .bs-clock{margin-left:auto;color:#6c7a88;letter-spacing:.04em}
 .bs-cols{display:grid;grid-template-columns:14px 108px 52px minmax(0,1fr) 54px;gap:8px;padding:6px 0 4px;font:600 9.5px "JetBrains Mono",monospace;letter-spacing:.1em;color:#4f5d6b;text-transform:uppercase}
 .bs-f{display:flex;flex-wrap:wrap;gap:4px 18px;margin-top:8px;padding-top:8px;border-top:1px solid #1b232c;font:600 11.5px "JetBrains Mono",monospace;color:#6c7a88}
@@ -224,7 +225,7 @@ footer a{color:var(--ink)}
   </div>
   <div class="bigscr" aria-hidden="true">
     <div class="bs-bezel"><div class="bs-glass">
-      <div class="bs-h"><span>Line status</span><span class="bs-live">Live</span><span class="bs-clock" id="bs-clock"></span></div>
+      <div class="bs-h"><span>Interactive pipeline demo</span><span class="bs-live">Simulated</span><span class="bs-clock" id="bs-clock"></span></div>
       <div class="bs-cols"><span></span><span>Stage</span><span>Stack</span><span>Now</span><span>Progress</span></div>
       <div id="bs-rows"></div>
       <div class="bs-f" id="bs-f"></div>
@@ -258,7 +259,7 @@ footer a{color:var(--ink)}
 .tg{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .tg label[hidden]{display:none}
 .tg label{display:flex;gap:8px;align-items:center;min-height:44px;padding:0 10px;border:1px solid var(--line);background:var(--card);font-size:14px;cursor:pointer}
-.tg input{width:18px;height:18px;accent-color:var(--red);margin:0}
+.tg input{width:18px;height:18px;accent-color:var(--ok);margin:0}
 .fields{display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end}
 .fld input{width:100%;min-height:44px;padding:8px 10px;font:16px Inter,sans-serif;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:0}
 .fld.wide{grid-column:1/-1}
@@ -280,14 +281,15 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 .easy .lead{color:var(--mute);margin:6px 0 0;font-size:16px}
 .pick{margin-top:20px}
 .pick h3{font:700 14px Inter,sans-serif;text-transform:uppercase;letter-spacing:.06em;color:var(--mute);margin:0 0 8px;display:flex;align-items:center;gap:10px}
-.pick h3 button{margin-left:auto;text-transform:none;letter-spacing:0;font:600 13px Inter,sans-serif;color:var(--red);background:none;border:0;padding:4px 0;min-height:32px}
+.pick h3 button{margin-left:auto;text-transform:none;letter-spacing:0;font:600 13px Inter,sans-serif;color:var(--info);background:none;border:0;padding:4px 0;min-height:32px}
 .tiles{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
 .tile{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:5px;min-height:86px;padding:10px 6px;border:2px solid var(--line);background:var(--card);color:var(--ink);border-radius:12px;font:600 14px Inter,sans-serif;text-align:center;transition:transform .12s,border-color .12s}
 .tile:hover:not(:disabled){transform:translateY(-2px);border-color:var(--ink)}
-.tile[aria-pressed=true]{border-color:var(--red);box-shadow:0 0 0 3px color-mix(in srgb,var(--red) 20%,transparent)}
-.tile[aria-pressed=true]::after{content:'✓';position:absolute;top:6px;right:8px;width:20px;height:20px;border-radius:50%;background:var(--red);color:#fff;font:800 12px/20px Inter,sans-serif}
+.tile[aria-pressed=true]{border-color:var(--ok);box-shadow:0 0 0 3px color-mix(in srgb,var(--ok) 20%,transparent)}
+.tile[aria-pressed=true]::after{content:'✓';position:absolute;top:6px;right:8px;width:20px;height:20px;border-radius:50%;background:var(--ok);color:#04110a;font:800 12px/20px Inter,sans-serif}
 .tile .ic{height:32px;display:flex;align-items:center;font-size:27px;line-height:1}
 .tile .ic img{height:32px;width:auto;max-width:46px;object-fit:contain}
+.tile .ic svg.i{width:30px;height:30px;color:#c9d4df}.tile[aria-pressed=true] .ic svg.i{color:var(--ink)}
 .tile small{font:500 11.5px Inter,sans-serif;color:var(--mute);line-height:1.2}
 .tile:disabled{cursor:default}
 .tile[data-text] .ic{display:none}.tile[data-text]{font:700 17px "Inter Tight",Inter,sans-serif;letter-spacing:.01em}
@@ -295,7 +297,7 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 .tile[hidden]{display:none}
 
 .drop{margin-top:20px;border:2px dashed var(--line);border-radius:12px;padding:14px;text-align:center;color:var(--mute);font-size:14px}
-.drop.over{border-color:var(--red);background:color-mix(in srgb,var(--red) 8%,var(--card));color:var(--ink)}
+.drop.over{border-color:var(--info);background:color-mix(in srgb,var(--info) 8%,var(--card));color:var(--ink)}
 .drop b{color:var(--ink)}
 .drop button{margin-top:6px;min-height:36px;padding:0 12px;border:1px solid var(--ink);background:var(--card);color:var(--ink);font:600 13px Inter,sans-serif;border-radius:8px}
 .drop .found{margin-top:6px;color:var(--ink);font-weight:600}
@@ -305,13 +307,13 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 .ready-h span{font-size:13px;opacity:.8}
 .ready-b{padding:14px 16px 16px;display:grid;gap:14px}
 .st{display:grid;grid-template-columns:28px minmax(0,1fr);gap:4px 10px}
-.st>i{font-style:normal;width:28px;height:28px;border-radius:50%;background:var(--red);color:#fff;display:grid;place-items:center;font:800 14px Inter,sans-serif}
+.st>i{font-style:normal;width:28px;height:28px;border-radius:50%;background:var(--ok);color:#04110a;display:grid;place-items:center;font:800 14px Inter,sans-serif}
 .st h4{margin:3px 0 0;font:700 16px "Inter Tight",sans-serif}
 .st>div{grid-column:2}
 .st p{margin:2px 0;font-size:14px;color:var(--mute)}
 .one{display:flex;align-items:stretch;background:var(--code);color:var(--codeink);border-radius:8px;overflow:hidden;margin-top:6px}
 .one code{flex:1;padding:10px 12px;font:12.5px/1.45 "JetBrains Mono",monospace;overflow-wrap:anywhere;user-select:all}
-.one button{flex:none;border:0;background:var(--red);color:#fff;font:700 14px Inter,sans-serif;padding:0 16px;min-width:76px}
+.one button{flex:none;border:0;border-left:1px solid var(--line);background:var(--panel);color:var(--ink);font:600 14px Inter,sans-serif;padding:0 16px;min-width:76px}.one button:hover{background:color-mix(in srgb,var(--ink) 10%,var(--panel))}
 .runas{display:grid;grid-template-columns:1fr 1fr;margin-top:6px;border:1px solid var(--line);border-radius:8px;overflow:hidden;max-width:520px}
 .runas button{border:0;background:var(--card);color:var(--ink);padding:7px 10px;text-align:left;font:700 14px Inter,sans-serif;min-height:44px}
 .runas button+button{border-left:1px solid var(--line)}
@@ -319,12 +321,13 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 .runas button[aria-pressed=true]{background:var(--ink);color:var(--bg)}.runas button[aria-pressed=true] small{color:inherit;opacity:.8}
 .look{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin-top:10px;font-size:13.5px;color:var(--mute)}
 .look span{flex:1 1 100%;font-weight:600}
+.look button i{display:inline-flex;vertical-align:-4px;margin-right:6px}
 .look button{border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);font:600 14px Inter,sans-serif;min-height:40px;padding:0 12px}
 .look button:hover{border-color:var(--ink)}
 .does{list-style:none;margin:6px 0 0;padding:0;display:grid;gap:3px;font-size:14px}
 .does li{display:flex;gap:8px}
-.does li::before{content:'✓';color:#1f9d55;font-weight:800;flex:none}
-.does li.you::before{content:'→';color:var(--red)}
+.does li::before{content:'✓';color:var(--ok);font-weight:800;flex:none}
+.does li.you::before{content:'→';color:var(--info)}
 .does li.you{font-weight:600}
 .fld2{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
 .fld2 label{display:grid;gap:3px;font-size:12px;font-weight:600;color:var(--mute)}
@@ -332,7 +335,7 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 .fld2 label[hidden]{display:none}
 .needs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .needs code{font-size:12.5px;padding:2px 8px;border:1px solid var(--line);border-radius:20px;background:var(--panel)}
-.copied{font-size:13px;color:#1f9d55;font-weight:600}.copied:empty{display:none}
+.copied{font-size:13px;color:var(--ok);font-weight:600}.copied:empty{display:none}
 .vb{display:flex;gap:10px;align-items:flex-start;margin-top:10px;padding:9px 11px;border:1px solid var(--line);border-radius:8px;text-decoration:none;color:var(--ink);font-size:13.5px;font-weight:600;line-height:1.35}
 .vb b{color:#22c55e;font-size:15px}.vb small{display:block;font-weight:400;color:var(--mute);font-size:12.5px;margin-top:2px}
 .vb.fail b{color:#f0b429}
@@ -349,7 +352,7 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 .sv-body a{color:var(--ink)}
 .cmd3{display:flex;background:var(--code);color:var(--codeink);border-radius:8px;overflow:hidden}
 .cmd3 pre{flex:1;margin:0;padding:10px 12px;font:12.5px/1.6 "JetBrains Mono",monospace;white-space:pre-wrap;overflow-wrap:anywhere}
-.cmd3 button,.sv-code .h button{border:0;background:var(--red);color:#fff;font:700 14px Inter,sans-serif;padding:0 16px;min-height:40px}
+.cmd3 button,.sv-code .h button{border:1px solid var(--line);background:var(--panel);color:var(--ink);font:600 14px Inter,sans-serif;padding:0 16px;min-height:40px}.cmd3 button:hover,.sv-code .h button:hover{background:color-mix(in srgb,var(--ink) 10%,var(--panel))}
 .sv-sha{color:var(--mute);font-size:14px}
 .sv-sha code{color:var(--ink);font:12.5px "JetBrains Mono",monospace;overflow-wrap:anywhere}
 #sv-sha{display:block;margin:4px 0}
@@ -370,13 +373,13 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 .vs-col{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:18px 20px;display:flex;flex-direction:column}
 .vs-col h3{font:700 15px "JetBrains Mono",monospace;letter-spacing:.06em;text-transform:uppercase;display:flex;align-items:center;gap:10px;margin-bottom:12px}
 .vs-col h3::before{content:'';width:10px;height:10px;border-radius:50%;flex:none}
-.vs-old h3{color:#ff8a7f}.vs-old h3::before{background:var(--red);box-shadow:0 0 8px var(--red)}
+.vs-old h3{color:#ff8a7f}.vs-old h3::before{background:var(--err);box-shadow:0 0 8px var(--err)}
 .vs-new{border-color:color-mix(in srgb,var(--acc,#22c55e) 60%,var(--line));box-shadow:0 0 36px color-mix(in srgb,var(--acc,#22c55e) 12%,transparent)}
 .vs-new h3{color:var(--acc,#22c55e)}.vs-new h3::before{background:var(--acc,#22c55e);box-shadow:0 0 8px var(--acc,#22c55e)}
 .vs-col ol{list-style:none;margin:0;padding:0;display:grid;gap:9px;flex:1}
 .vs-col li{display:grid;grid-template-columns:22px minmax(0,1fr);gap:8px;font-size:15.5px;line-height:1.4}
 .vs-col li b{font:800 14px Inter,sans-serif;text-align:center;line-height:1.5}
-.vs-old li b{color:var(--red)}.vs-new li b{color:var(--acc,#22c55e)}
+.vs-old li b{color:var(--err)}.vs-new li b{color:var(--acc,#22c55e)}
 .vs-col code{font-size:13px;color:#ffb3ab;background:#2a1110;padding:1px 6px;border-radius:4px;white-space:nowrap}
 .vs-new code{color:#bff5d2;background:#0f2418}
 .vs-foot{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:16px;padding-top:12px;border-top:1px dashed var(--line);font:600 13px "JetBrains Mono",monospace;color:var(--mute)}
@@ -413,7 +416,7 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
         <div class="runas" role="group" aria-label="How to run it"><button type="button" data-run="dry">Dry run first<small>shows every change, makes none</small></button><button type="button" data-run="real">Run it<small>writes the files, asks before setup</small></button></div>
         <div class="one"><code id="r-one"></code><button type="button" id="r-copy">Copy</button></div>
         <div class="copied" id="r-copied"></div>
-        <div class="look"><span>Look before you run it:</span><button type="button" id="r-view">📄 Read the script</button><button type="button" id="r-zip" hidden>⬇ Download the files</button><button type="button" id="r-files">See the files</button></div>
+        <div class="look"><span>Look before you run it:</span><button type="button" id="r-view"><i data-icon="file" data-size="18"></i>Read the script</button><button type="button" id="r-zip" hidden><i data-icon="download" data-size="18"></i>Download the files</button><button type="button" id="r-files">See the files</button></div>
         <a class="vb" id="vb" href="#tested"><b>✓</b><span>How this stack is tested<small id="vb-s"></small></span></a>
         <div class="fld2"><label>App name<input id="e-app" data-k="app" maxlength="40" placeholder="my-app"></label><label id="e-hostw">Your domain<input id="e-host" data-k="host" maxlength="100" inputmode="url" placeholder="app.example.com"></label></div>
       </div></div>
@@ -473,13 +476,13 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
   .tabs button{min-height:44px;padding:0 16px;border:1px solid var(--line);background:var(--card);font-weight:600;font-size:15px;margin-right:-1px}
   .tabs button[aria-selected=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
   .act{min-height:44px;padding:0 14px;border:1px solid var(--ink);background:var(--card);font-weight:600;font-size:14px}
-  .act.main{background:var(--red);border-color:var(--red);color:#fff}
+  .act.main{background:var(--ok);border-color:var(--ok);color:#04110a}
   .act[hidden]{display:none}
   .msg{font-size:13px;color:var(--mute);padding:8px 12px;border-bottom:1px solid var(--line)}
   .msg:empty{display:none}
   .sum{padding:12px 14px;border-bottom:1px solid var(--line);font-size:15px}
   .sum strong{font-family:"Inter Tight",sans-serif}
-  .prog{height:6px;background:var(--panel)}.prog i{display:block;height:100%;background:var(--red);transition:width .3s}
+  .prog{height:6px;background:var(--panel)}.prog i{display:block;height:100%;background:var(--ok);transition:width .3s}
   </style>
   <div class="out">
     <div class="bar">
@@ -495,8 +498,8 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
     <style>
     .pf{list-style:none;margin:0;padding:0}
     .pf li{display:grid;grid-template-columns:28px minmax(0,1fr);gap:4px 12px;padding:14px;border-bottom:1px solid var(--line)}
-    .pf input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--red)}
-    .pf .area{font-size:12px;font-weight:600;color:var(--red)}
+    .pf input{width:20px;height:20px;margin:2px 0 0;accent-color:var(--ok)}
+    .pf .area{font-size:12px;font-weight:600;color:var(--info)}
     .pf h3{font-size:16px;line-height:1.3;font-family:Inter,sans-serif;font-weight:600}
     .pf li.done h3{text-decoration:line-through;color:var(--mute)}
     .pf p{margin:2px 0 0;color:var(--mute);font-size:14px}
@@ -533,13 +536,13 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 .fix .lead{color:var(--mute);margin:12px 0 16px}
 .fix textarea{width:100%;min-height:150px;padding:12px;font:14px/1.5 "JetBrains Mono",monospace;color:var(--codeink);background:var(--code);border:1px solid var(--code);border-radius:0;resize:vertical}
 .fix textarea::placeholder{color:#7d8a93}
-.fix textarea.drop{outline:2px dashed var(--red);outline-offset:2px}
+.fix textarea.drop{outline:2px dashed var(--info);outline-offset:2px}
 .errhead{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:6px}
 .fileb{font-size:14px;font-weight:600;text-decoration:underline;cursor:pointer;min-height:24px}
 .fileb input{position:absolute;width:1px;height:1px;opacity:0}
-.fileb:focus-within{outline:2px solid var(--red);outline-offset:2px}
+.fileb:focus-within{outline:2px solid var(--info);outline-offset:2px}
 .res .sum{font-size:14px;color:var(--mute)}
-.res .hit{margin:8px 0 4px;padding:8px 10px;background:var(--code);color:var(--codeink);font:13px/1.5 "JetBrains Mono",monospace;border-left:3px solid var(--red);white-space:pre-wrap;overflow-wrap:anywhere}
+.res .hit{margin:8px 0 4px;padding:8px 10px;background:var(--code);color:var(--codeink);font:13px/1.5 "JetBrains Mono",monospace;border-left:3px solid var(--err);white-space:pre-wrap;overflow-wrap:anywhere}
 .res .hit span{color:#7d8a93;margin-right:10px;user-select:none}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:14px}
 .chips[hidden]{display:none}
@@ -548,7 +551,7 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 .res{display:grid;gap:12px}
 .res .empty{color:var(--mute);padding:18px;border:1px dashed var(--line);background:var(--card)}
 .err{background:var(--card);border:1px solid var(--line);padding:16px 18px}
-.err .w{font-size:12px;font-weight:600;color:var(--red)}
+.err .w{font-size:12px;font-weight:600;color:var(--err)}
 .err h3{font:600 17px/1.35 "JetBrains Mono",monospace;margin:4px 0 8px;overflow-wrap:anywhere}
 .err h4{font:600 14px Inter,sans-serif;margin:12px 0 4px}
 .err p{margin:4px 0;font-size:15px}
@@ -563,7 +566,7 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 .why-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;margin-top:22px}
 .why-card{border:1px solid var(--line);border-radius:12px;background:var(--card);padding:18px 20px;position:relative}
 .why-card::before{content:'';position:absolute;top:20px;right:18px;width:8px;height:8px;border-radius:50%;background:var(--acc,#22c55e);box-shadow:0 0 8px var(--acc,#22c55e)}
-.why-card i{font-style:normal;font-size:26px;line-height:1}
+.why-card i{font-style:normal;display:inline-flex;color:var(--info)}
 .why-card h3{font-size:19px;margin:10px 0 6px}
 .why-card p{margin:0;color:var(--mute);font-size:15px}
 @media(max-width:900px){.why-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
@@ -571,10 +574,10 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 </style>
 <section class="why" id="why"><div class="wrap">
   <div class="why-grid">
-    <div class="why-card"><i>🧯</i><h3>Classic failures handled</h3><p>Docker-in-Docker, pull secrets, non-root users, stuck deploys: fixed in the files before you push.</p></div>
-    <div class="why-card"><i>🛡️</i><h3>Secure by default</h3><p>Non-root images, a Trivy gate, a deploy login limited to your app, and no stored cloud keys on GitHub.</p></div>
-    <div class="why-card"><i>🔍</i><h3>Look before you run</h3><p>Read the script, download the files, or do a dry run that shows every change and makes none.</p></div>
-    <div class="why-card"><i>📂</i><h3>Your files, no lock-in</h3><p>Plain YAML, a Dockerfile and deploy files in your repo. No account, nothing of ours in your pipeline.</p></div>
+    <div class="why-card"><i data-icon="wrench"></i><h3>Classic failures handled</h3><p>Docker-in-Docker, pull secrets, non-root users, stuck deploys: fixed in the files before you push.</p></div>
+    <div class="why-card"><i data-icon="shield"></i><h3>Secure by default</h3><p>Non-root images, a Trivy gate, a deploy login limited to your app, and no stored cloud keys on GitHub.</p></div>
+    <div class="why-card"><i data-icon="search"></i><h3>Look before you run</h3><p>Read the script, download the files, or do a dry run that shows every change and makes none.</p></div>
+    <div class="why-card"><i data-icon="folder"></i><h3>Your files, no lock-in</h3><p>Plain YAML, a Dockerfile and deploy files in your repo. No account, nothing of ours in your pipeline.</p></div>
   </div>
 </div></section>
 
@@ -614,7 +617,7 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 .how h2,.road h2{font-size:clamp(28px,3.4vw,40px)}
 .steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px;margin-top:24px}
 .steps div{background:var(--card);border:1px solid var(--line);padding:18px}
-.steps b{display:block;font:700 15px "Inter Tight",sans-serif;color:var(--red)}
+.steps b{display:block;font:700 15px "Inter Tight",sans-serif;color:var(--info)}
 .steps h3{font-size:20px;margin:6px 0 6px}
 .steps p{margin:0;color:var(--mute);font-size:15px}
 .stats{display:flex;flex-wrap:wrap;gap:12px 40px;margin-top:28px}
@@ -632,7 +635,7 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 .tlist p{margin:6px 0 0;font-size:14.5px;color:var(--mute)}
 .tfoot{margin-top:16px;font-size:14px;color:var(--mute)}.tfoot a{color:var(--ink)}
 .vrun{padding:10px 14px;border:1px solid var(--line);border-radius:8px}.vrun b{color:var(--ink);font-weight:600}.vrun b::before{content:'';display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:8px;vertical-align:1px;background:var(--mute)}
-.vrun.ok b::before{background:#3fb950}.vrun.fail b::before{background:#f85149}.vrun.wait b::before{background:#d29922}
+.vrun.ok b::before{background:var(--ok)}.vrun.fail b::before{background:var(--err)}.vrun.wait b::before{background:var(--warn)}
 @media(max-width:760px){.tlist{grid-template-columns:minmax(0,1fr)}}
 </style>
 <section class="how" id="tested"><div class="wrap">
@@ -650,7 +653,7 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 .plan{border:1px solid var(--line);padding:22px;background:var(--card)}
 .plan.now{border:2px solid var(--ink)}
 .plan h3{font-size:24px}.plan .tag{display:inline-block;font-size:13px;font-weight:600;padding:2px 8px;margin-bottom:10px;background:var(--panel)}
-.plan.now .tag{background:var(--red);color:#fff}
+.plan.now .tag{background:var(--info);color:#04101f}
 .plan ul{margin:12px 0 0;padding-left:20px}.plan li{margin:4px 0}
 @media(max-width:760px){.plans{grid-template-columns:minmax(0,1fr)}}
 footer{background:var(--panel);border-top:1px solid var(--line);padding:22px 0;font-size:14px;color:var(--mute)}
@@ -1439,20 +1442,44 @@ let factory = null;
     }
   };
 }
+// ---------- Line icons: one style (24px grid, 1.8 stroke, current colour) for everything without an official logo ----------
+const ICONS = {
+  server: '<rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01"/>',
+  coffee: '<path d="M4 9h12v6a5 5 0 01-5 5H9a5 5 0 01-5-5z"/><path d="M16 11h1.5a2.5 2.5 0 010 5H16M8 3v3M12 3v3"/>',
+  boxes: '<rect x="3" y="12" width="8" height="8" rx="1"/><rect x="13" y="12" width="8" height="8" rx="1"/><rect x="8" y="3" width="8" height="8" rx="1"/>',
+  cloudrun: '<path d="M7 18a4.5 4.5 0 01-.6-8.96A6 6 0 0118 9.5a4 4 0 01-.5 8.5z"/><path d="M11 11.5v4l3-2z"/>',
+  balloon: '<path d="M12 3a6 6 0 00-6 6c0 3.5 3.5 6.5 6 8 2.5-1.5 6-4.5 6-8a6 6 0 00-6-6z"/><path d="M10.5 17.5 10 21h4l-.5-3.5"/>',
+  globe: '<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 010 18M12 3a14 14 0 000 18"/>',
+  terminal: '<rect x="3" y="4" width="18" height="13" rx="2"/><path d="M7 8.5l3 2.5-3 2.5M12 13.5h5M9 21h6M12 17v4"/>',
+  stages: '<circle cx="5.5" cy="12" r="2.5"/><circle cx="18.5" cy="12" r="2.5"/><path d="M8 12h8M13.5 9.5 16 12l-2.5 2.5"/>',
+  shield: '<path d="M12 3l7 3v5c0 4.5-3 8-7 10-4-2-7-5.5-7-10V6z"/><path d="M9 12l2 2 4-4"/>',
+  checks: '<path d="M4 7l1.5 1.5L8 6M4 15l1.5 1.5L8 14M11 7h9M11 15h9"/>',
+  database: '<ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v12c0 1.7 3.1 3 7 3s7-1.3 7-3V6M5 12c0 1.7 3.1 3 7 3s7-1.3 7-3"/>',
+  zap: '<path d="M13 3 5 14h6l-1 7 8-11h-6z"/>',
+  lock: '<rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V8a4 4 0 018 0v3"/>',
+  trend: '<path d="M3 17l6-6 4 4 8-8M15 7h6v6"/>',
+  wrench: '<path d="M14.5 5.5a4 4 0 00-5 5L4 16l4 4 5.5-5.5a4 4 0 005-5l-2.5 2.5-2.5-.5-.5-2.5z"/>',
+  search: '<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',
+  folder: '<path d="M3 7a2 2 0 012-2h4l2 2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2z"/>',
+  file: '<path d="M7 3h7l5 5v13H7z"/><path d="M14 3v5h5M10 13h6M10 17h6"/>',
+  download: '<path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14"/>'
+};
+const icon = (n, size) => '<svg class="i" width="' + (size || 28) + '" height="' + (size || 28) + '" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + ICONS[n] + '</svg>';
+document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dataset.icon, +e.dataset.size || 0); });
 // ---------- Quick start: tap your tools, get a working setup and one command ----------
 (() => {
   const LG = window.PP_LOGOS || {};
-  const ic = (logo, emo) => LG[logo] ? '<img src="' + LG[logo] + '" alt="">' : emo;
+  const ic = (logo, fallback) => LG[logo] ? '<img src="' + LG[logo] + '" alt="">' : icon(fallback);
   const tile = (attrs, icon, name, sub) => '<button type="button" class="tile" ' + attrs + ' aria-pressed="false"><span class="ic">' + icon + '</span>' + name + (sub ? '<small>' + sub + '</small>' : '') + '</button>';
-  $('q-ci').innerHTML = [['github', 'github', '🐙', 'GitHub', 'Actions'], ['gitlab', 'gitlab', '🦊', 'GitLab', 'CI/CD'], ['bitbucket', 'bitbucket', '🪣', 'Bitbucket', 'Pipelines'], ['jenkins', '', '', 'Jenkins', 'your server']]
-    .map(([v, l, e, n, s]) => tile('data-k="ci" data-v="' + v + '"' + (l || e ? '' : ' data-text'), ic(l, e), n, s)).join('');
-  $('q-lang').innerHTML = [['node', 'node', '🟩', 'Node.js'], ['python', 'python', '🐍', 'Python'], ['go', 'go', '🐹', 'Go'], ['java', '', '☕', 'Java']]
-    .map(([v, l, e, n]) => tile('data-k="lang" data-v="' + v + '"', ic(l, e), n)).join('');
-  $('q-run').innerHTML = [['helm', ic('kubernetes', '☸️'), 'Kubernetes', 'Helm'], ['ecs', '🟧', 'AWS ECS', 'Fargate'], ['cloudrun', '🏃', 'Cloud Run', 'Google Cloud'], ['fly', '🎈', 'Fly.io', 'machines'],
-    ['render', '🌐', 'Render', 'web service'], ['ssh', '🖥️', 'Your VM', 'over SSH'], ['none', ic('docker', '🐳'), 'Image only', 'no deploy']]
-    .map(([v, i, n, s]) => tile('data-k="deploy" data-v="' + v + '"', i, n, s)).join('') + tile('data-t="staging"', '🧪', 'Staging', 'approve before prod');
-  $('q-add').innerHTML = [['scan', '🛡️', 'Trivy', 'security scan'], ['lint', '🧹', 'Lint', 'code checks'], ['postgres', '🐘', 'Postgres', 'local dev'], ['redis', '⚡', 'Redis', 'local dev'], ['ingress', '🔒', 'HTTPS domain', 'free certificate'], ['hpa', '📈', 'Autoscale', 'when busy']]
-    .map(([k, e, n, s]) => tile('data-t="' + k + '"', e, n, s)).join('');
+  $('q-ci').innerHTML = [['github', 'github', 'GitHub', 'Actions'], ['gitlab', 'gitlab', 'GitLab', 'CI/CD'], ['bitbucket', 'bitbucket', 'Bitbucket', 'Pipelines'], ['jenkins', 'server', 'Jenkins', 'your server']]
+    .map(([v, l, n, s]) => tile('data-k="ci" data-v="' + v + '"', ic(v, l), n, s)).join('');
+  $('q-lang').innerHTML = [['node', 'node', 'Node.js'], ['python', 'python', 'Python'], ['go', 'go', 'Go'], ['java', 'coffee', 'Java']]
+    .map(([v, l, n]) => tile('data-k="lang" data-v="' + v + '"', ic(v, l), n)).join('');
+  $('q-run').innerHTML = [['helm', ic('kubernetes', 'boxes'), 'Kubernetes', 'Helm'], ['ecs', icon('boxes'), 'AWS ECS', 'Fargate'], ['cloudrun', icon('cloudrun'), 'Cloud Run', 'Google Cloud'], ['fly', icon('balloon'), 'Fly.io', 'machines'],
+    ['render', icon('globe'), 'Render', 'web service'], ['ssh', icon('terminal'), 'Your VM', 'over SSH'], ['none', ic('docker', 'boxes'), 'Image only', 'no deploy']]
+    .map(([v, i, n, s]) => tile('data-k="deploy" data-v="' + v + '"', i, n, s)).join('') + tile('data-t="staging"', icon('stages'), 'Staging', 'approve before prod');
+  $('q-add').innerHTML = [['scan', 'shield', 'Trivy', 'security scan'], ['lint', 'checks', 'Lint', 'code checks'], ['postgres', 'database', 'Postgres', 'local dev'], ['redis', 'zap', 'Redis', 'local dev'], ['ingress', 'lock', 'HTTPS domain', 'free certificate'], ['hpa', 'trend', 'Autoscale', 'when busy']]
+    .map(([k, e, n, s]) => tile('data-t="' + k + '"', icon(e), n, s)).join('');
 
   const SHORT = [
     [/^Commit package-lock/, 'Creates package-lock.json if missing'], [/^requirements\.txt/, 'Adds gunicorn to requirements.txt if missing'],

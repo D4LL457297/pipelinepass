@@ -17,19 +17,20 @@
 <link rel="icon" href="/favicon-32.png?v=2" type="image/png" sizes="32x32">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png?v=2">
 <link rel="stylesheet" href="/assets/fonts/fonts.css">
-<style>:root{color-scheme:dark;--bg:#0d1116;--panel:#121820;--line:#263342;--ink:#eef3f8;--mute:#92a2b3;--red:#e8251a;--acc:#22c55e;--code:#0a0e12;--codeink:#e3e7ea}
+<style>:root{color-scheme:dark;--bg:#0d1116;--panel:#121820;--line:#263342;--ink:#eef3f8;--mute:#92a2b3;--red:#e8251a;--acc:#22c55e;--err:#f85149;--info:#58a6ff;--code:#0a0e12;--codeink:#e3e7ea}
 body{background:linear-gradient(180deg,#0f151c,#0d1116 400px)!important}
 *{box-sizing:border-box;min-width:0}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Inter,system-ui,sans-serif}
 a{color:var(--ink)}.wrap{max-width:860px;margin:0 auto;padding:0 20px}
 header{position:sticky;top:0;z-index:20;background:var(--panel);border-bottom:1px solid var(--line)}html{scroll-padding-top:72px}header .wrap{display:flex;align-items:center;gap:16px;min-height:60px}
 .logo{display:flex;align-items:center;gap:10px;font:700 20px "Inter Tight",Inter,sans-serif;text-decoration:none}
 header nav{margin-left:auto;display:flex;gap:18px;font-weight:500;font-size:15px}header nav a{text-decoration:none}
-main{padding:36px 0 56px}.w{font-size:13px;font-weight:600;color:var(--red)}
+main{padding:36px 0 56px}.w{font-size:13px;font-weight:600;color:var(--err)}
 h1{font:600 clamp(22px,3.2vw,30px)/1.3 "JetBrains Mono",ui-monospace,monospace;margin:6px 0 20px;overflow-wrap:anywhere}
 h2{font:700 22px/1.2 "Inter Tight",Inter,sans-serif;margin:28px 0 8px}
 pre{background:var(--code);color:var(--codeink);padding:10px 12px;overflow-x:auto;font:14px/1.5 "JetBrains Mono",ui-monospace,monospace}
-.ok{margin-top:24px;padding:14px 16px;border:1px solid var(--line);border-left:4px solid var(--red);background:var(--panel)}
-.cta{display:inline-block;margin-top:14px;padding:12px 18px;background:var(--red);color:#fff;font-weight:600;text-decoration:none}
+.ok{margin-top:24px;padding:14px 16px;border:1px solid var(--line);border-left:4px solid var(--acc);background:var(--panel)}
+.cta{display:inline-block;margin-top:14px;padding:12px 18px;background:var(--acc);color:#04110a;font-weight:600;text-decoration:none;border-radius:6px}
+header nav a:hover{color:var(--info)}:focus-visible{outline:3px solid var(--info);outline-offset:2px}
 ul.list{padding-left:20px}ul.list li{margin:6px 0}ul.plain li{margin:8px 0}code{font:15px "JetBrains Mono",ui-monospace,monospace;background:var(--panel);padding:1px 5px;border-radius:4px}ul.list a{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:15px}
 footer{background:var(--panel);border-top:1px solid var(--line);padding:20px 0;font-size:14px;color:var(--mute)}
 @media(max-width:560px){header nav a:not(:first-child){display:none}}</style>
