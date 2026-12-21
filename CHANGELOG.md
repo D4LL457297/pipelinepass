@@ -4,7 +4,7 @@ Versions follow `MAJOR.MINOR.PATCH`. While PipelinePass is in beta the major ver
 new features bump the middle number, fixes bump the last one. Every release is a git tag and a
 GitHub Release; the live site shows its version in the footer.
 
-## Unreleased
+## 0.10.0 (2026-12-21)
 
 - **Require tests is in Quick start.** It's a tile with the other add-ons, and Clear add-ons clears it. Before,
   turning it on in Customize left `strict=1` in the Quick start command with no way to see or clear it there.
