@@ -9,6 +9,7 @@
 //      written (replacing the repository's own, as "Replace" would), the generated test step runs in the
 //      generated CI image, the image is built, started with PORT set as the chart does, and must answer HTTP.
 // RW_DETECT_ONLY=1 stops after detection (seconds instead of an hour).
+// RW_CASES=holdout.json runs another list in tests/realworld/ (the holdout batch) instead of cases.json.
 // Writes WORKDIR/results.json and prints a table. Not part of verify.yml: it clones ~45 repositories and
 // builds their images, so it is run by hand (see tests/realworld/README.md).
 import { createRequire } from 'module';
@@ -21,7 +22,9 @@ const K = require(ROOT + '/gen.js');
 const [WORK, FILTER] = process.argv.slice(2);
 if (!WORK) { console.error('usage: node tests/realworld/run.mjs WORKDIR [filter]'); process.exit(2); }
 fs.mkdirSync(WORK + '/src', { recursive: true }); fs.mkdirSync(WORK + '/run', { recursive: true });
-const cases = JSON.parse(fs.readFileSync(ROOT + '/tests/realworld/cases.json', 'utf8'))
+const LIST = process.env.RW_CASES || 'cases.json';
+if (!/^[\w-]+\.json$/.test(LIST)) { console.error('RW_CASES: a file name in tests/realworld/'); process.exit(2); }
+const cases = JSON.parse(fs.readFileSync(ROOT + '/tests/realworld/' + LIST, 'utf8'))
   .map(c => Object.assign({ id: (c.repo + (c.path ? '/' + c.path : '')).replace(/[^\w.-]+/g, '_') }, c))
   .filter((c, i) => !FILTER || (/^\d+$/.test(FILTER) ? i === +FILTER : c.id.includes(FILTER)));
 // Proxy and CA for builds behind an intercepting proxy (empty when there is none).

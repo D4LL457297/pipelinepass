@@ -2,16 +2,26 @@
 # its own runner. Detection runs the page's own code on the checkout; then the first deploy runs as a user's
 # first push would: the generated test step in the generated CI image, the generated Dockerfile, and the
 # container must answer HTTP on its port. The summary is the first-deploy success rate.
+# Run by hand with cases: holdout.json for the holdout batch (repositories the detection rules weren't tuned on).
 name: realworld
 
 on:
   workflow_dispatch:
+    inputs:
+      cases:
+        description: Which list in tests/realworld/
+        type: choice
+        options: [cases.json, holdout.json]
+        default: cases.json
   push:
     branches: [dev]
     paths: ['tests/realworld/**', '.github/workflows/realworld.yml']
 
 permissions:
   contents: read
+
+env:
+  RW_CASES: ${{ inputs.cases || 'cases.json' }}
 
 jobs:
   cases:
@@ -22,7 +32,7 @@ jobs:
     steps:
       - uses: actions/checkout@v5
       - id: list
-        run: echo "index=$(jq -c '[range(length)]' tests/realworld/cases.json)" >> "$GITHUB_OUTPUT"
+        run: echo "index=$(jq -c '[range(length)]' "tests/realworld/$RW_CASES")" >> "$GITHUB_OUTPUT"
 
   case:
     name: Case ${{ matrix.i }}

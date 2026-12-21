@@ -1,0 +1,22 @@
+[
+  {"repo":"miguelgrinberg/flasky","expect":{"lang":"python","fw":"flask","start":"flasky:app"},"layout":"requirements.txt points into requirements/, its own Dockerfile (Python 3.6), 2017 pins","sha":"3beedd640b9146b0bd65c8c2ecf402b01798bc33"},
+  {"repo":"testdrivenio/flask-on-docker","path":"services/web","expect":{"lang":"python","fw":"flask","start":"manage:app"},"layout":"app in services/web next to nginx, its own Dockerfiles, app object in a package","sha":"c51257d182ad9c1e1b5f6addb633f74a358c0f71"},
+  {"repo":"nsidnev/fastapi-realworld-example-app","expect":{"lang":"python","fw":"fastapi","start":"app.main:app"},"layout":"Poetry pyproject.toml only, no requirements.txt, its own Dockerfile","needs":"PostgreSQL","sha":"029eb7781c60d5f563ee8990a0cbfb79b244538c"},
+  {"repo":"mdn/django-locallibrary-tutorial","expect":{"lang":"python","fw":"django","start":"locallibrary.wsgi"},"layout":"Django on SQLite; its Procfile migrates before starting","sha":"e93dc17a6528dccec47117d01c31825062338c2a"},
+  {"repo":"digitalocean/sample-flask","expect":{"lang":"python","fw":"flask","start":"app:app"},"layout":"gunicorn config file in the Procfile","sha":"3f2269883cf430cf93352a832da80fee4094f159"},
+  {"repo":"digitalocean/sample-django","expect":{"lang":"python","fw":"django","start":"mysite.wsgi"},"needs":"DATABASE_URL, or DEVELOPMENT_MODE=True for SQLite","sha":"3bfa0e441415b1a7940f54e77c1b362ef72c81cf"},
+  {"repo":"sahat/hackathon-starter","expect":{"lang":"node","fw":"express","start":"npm start"},"layout":"engines asks for Node 26, start script compiles SCSS first","needs":"MongoDB and API keys","sha":"45829bbb98dfd3468163cecfcac7712d79a447a5"},
+  {"repo":"bradtraversy/proshop_mern","expect":{"lang":"node","fw":"express","start":"npm start"},"layout":"backend/ and frontend/ in one repository, started from the root package.json","needs":"MongoDB","sha":"1d20b5b09e796e2f00779306c390360e9e573276"},
+  {"repo":"remix-run/indie-stack","expect":{"lang":"node","fw":"generic"},"layout":"Remix (no PipelinePass framework), its own Dockerfile, no lockfile, Prisma","needs":"SESSION_SECRET and DATABASE_URL","sha":"56abb93bf81f635b574d9ca23eed05602699458a"},
+  {"repo":"digitalocean/sample-nodejs","expect":{"lang":"node","fw":"express","start":"npm start"},"layout":"yarn.lock, no package-lock.json; entry in bin/www","sha":"2bb2580764a0f98aeecc8c4cf8a9f70a7a4bf254"},
+  {"repo":"heroku/node-js-sample","expect":{"lang":"node","fw":"express","start":"npm start"},"layout":"2015 Express app, no lockfile","sha":"28cdfd8d72324baddeb292f4bdd8a96bb081a463"},
+  {"repo":"nextauthjs/next-auth-example","expect":{"lang":"node","fw":"next"},"layout":"its own Dockerfile, no lockfile","needs":"AUTH_SECRET and sign-in provider keys","sha":"39ff2b7a375c240a4741866b3818d80fc8edaa5c"},
+  {"repo":"digitalocean/sample-golang","expect":{"lang":"go","fw":"std"},"sha":"206acc7417c36d15e2950d47cde8ea1325c6d033"},
+  {"repo":"evrone/go-clean-template","expect":{"lang":"go","fw":"custom","gomain":"./cmd/app"},"layout":"cmd/app, its own Dockerfile, a newer Go than the image","needs":"PostgreSQL and RabbitMQ","sha":"6ec2e3ed3d22a209b88561a203dc8567c84b3962"},
+  {"repo":"zhashkevych/todo-app","expect":{"lang":"go","fw":"custom","gomain":"./cmd"},"layout":"main package in cmd/, library code at the root, its own Dockerfile","needs":"PostgreSQL","sha":"1789ed69bd5f449bd605e23a92a1e87a83cb9fda"},
+  {"repo":"umputun/remark42","path":"backend","expect":{"lang":"go","fw":"custom","gomain":"./app"},"layout":"Go module in backend/, vendored, main in app/","needs":"the server command with REMARK_URL and SECRET","sha":"8694da17f6a9d16d4fbbdc4084ebec18f7104159"},
+  {"repo":"spring-petclinic/spring-petclinic-rest","expect":{"lang":"java","fw":"spring"},"layout":"Spring Boot 4, in-memory database by default","sha":"476026ae8bc519b197bc70d55f936b3c6449972d"},
+  {"repo":"digitalocean/sample-spring-boot","expect":{"lang":"java","fw":"spring"},"layout":"its own Dockerfile, no Maven wrapper","sha":"340738b820a6070af74d0d6a287d650acaa92494"},
+  {"repo":"jonashackt/spring-boot-vuejs","expect":{"lang":"java","fw":"spring"},"layout":"multi-module Maven: backend/ and a Vue frontend/ built by Maven","sha":"86d9f5b542b8394ca18d29cc1f192b7a342c4a8b"},
+  {"repo":"jhipster/jhipster-sample-app-gradle","expect":{"lang":"java","fw":"gradle"},"layout":"Gradle with an Angular front end and a package.json at the root","needs":"MySQL (production profile)","sha":"650643167588690d116e4c5dbc74f18cae7c2ff3"}
+]
