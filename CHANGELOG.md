@@ -4,7 +4,7 @@ Versions follow `MAJOR.MINOR.PATCH`. While PipelinePass is in beta the major ver
 new features bump the middle number, fixes bump the last one. Every release is a git tag and a
 GitHub Release; the live site shows its version in the footer.
 
-## Unreleased
+## 0.12.0 (2026-12-21)
 
 - **Gradle projects get past the setup helper.** It checked every Java project for a `pom.xml` and stopped
   Gradle projects with "No pom.xml here"; it now checks for `build.gradle` or `build.gradle.kts` instead.
