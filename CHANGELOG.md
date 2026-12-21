@@ -49,6 +49,17 @@ GitHub Release; the live site shows its version in the footer.
   `gradle/actions/setup-gradle@v5`, so they no longer warn that Node.js 20 is deprecated; the project's own
   checks use `upload-artifact@v6` and `download-artifact@v7`.
 
+## 0.12.1 (2026-12-21)
+
+Documentation only: the generator and the site work as in 0.12.0.
+
+- **Known issues are listed** in [KNOWN_ISSUES.md](KNOWN_ISSUES.md): what doesn't work yet, whether a fix is
+  ready for the next release, and what to do until then.
+- **License:** PipelinePass is MIT licensed. The files it generates into your project are yours to use, change
+  and share with no conditions.
+- **Security policy:** [SECURITY.md](SECURITY.md) says how to report a vulnerability privately and what's covered.
+- **README:** the section about the site's own Worker settings is removed.
+
 ## 0.12.0 (2026-12-21)
 
 - **Gradle projects get past the setup helper.** It checked every Java project for a `pom.xml` and stopped
