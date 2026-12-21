@@ -6,6 +6,10 @@ Deploy targets: Kubernetes (Helm), AWS ECS (Fargate), Google Cloud Run, Fly.io, 
 
 Everything runs in the browser. Nothing is uploaded.
 
+## Known issues
+
+What doesn't work yet, and what to do about it until it does: [KNOWN_ISSUES.md](KNOWN_ISSUES.md).
+
 ## Layout
 
 | Path | What it is |
