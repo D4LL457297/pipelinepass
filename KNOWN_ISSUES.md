@@ -1,6 +1,6 @@
 # Known issues
 
-What doesn't work yet in the live version (**0.12.5**), and what to do about it.
+What doesn't work yet in the live version (**0.13.0**), and what to do about it.
 
 Found something that isn't here? [Open an issue](https://github.com/D4LL457297/pipelinepass/issues). For a
 security problem, see [SECURITY.md](SECURITY.md) instead.
@@ -24,17 +24,11 @@ security problem, see [SECURITY.md](SECURITY.md) instead.
 | Issue | Status | Until then |
 | --- | --- | --- |
 | **Secrets in the image.** Up to 0.12.3, the generated `.dockerignore` excluded only `.env`, so `.env.production`, `.env.local` and other environment files could be copied into the Docker image by `COPY . .`. From 0.12.4 it excludes them all, in any folder, and the one-line install adds the same rules to a `.dockerignore` of your own (asking first). Every release now has to pass a test that builds real images with dummy credentials and searches every layer for them. | Fix shipped, being verified | Projects set up before 0.12.4, or where you kept your own `.dockerignore`: [add the lines below](#upgrade-projects-set-up-before-0124) before you build an image. |
-| **Your Helm chart overwritten.** Files of your own inside an existing `chart/` folder aren't listed as conflicts, so choosing to replace can overwrite them. | Fixed next | Rename your own `chart/` folder before installing, or choose **keep** when asked. |
 
 ## 🟠 High
 
 | Issue | Status | Until then |
 | --- | --- | --- |
-| **Your edits in the commit.** The setup helper adds gunicorn to `requirements.txt` without asking, and its commit takes the whole file, including edits of yours you hadn't committed. The same goes for `package-lock.json`. | Fixed next | Commit or stash your own changes to those two files first. |
-| **Interrupted install.** If the install stops part way (disk full, the terminal closed), it can leave some files written and no undo script. | Fixed next | Install in a clean git working tree, so `git status` shows what changed and `git checkout` / `git clean` puts it back. |
-| **Repository with no commits.** The setup helper stops with an error. | Fixed next | Make a first commit, then run it again. |
-| **Wrong stack detected.** A Java project with a `package.json` (a front end in the same repository) can be detected as Node.js. A Flask app without an `app.py` (its app in `wsgi.py`, `manage.py`, `run.py` or a package) isn't found, and `requirements.txt` files that include others (`-r base.txt`) aren't followed. | Fixed next | Check the detected language, framework and start command on the page before copying the command. |
-| **Python image fails to start** with an error about `pkg_resources` (newer setuptools removed it; older gunicorn and other packages still use it). | Fixed next | Add `setuptools<81` to `requirements.txt`. |
 | **Databases and settings aren't set up.** The first deploy doesn't create databases or other services, or set your app's settings. An app that needs PostgreSQL, MySQL, MongoDB, Redis or settings such as `DATABASE_URL` or a secret key won't start until you add them where it runs. In our test of 20 unfamiliar repositories, 9 deployed with nothing changed by hand, and most of the rest needed a database. | Open | Set those up on your deploy target first. A check that lists what's missing before you install is in progress. |
 
 ## 🟡 Compatibility

@@ -4,7 +4,7 @@ Versions follow `MAJOR.MINOR.PATCH`. While PipelinePass is in beta the major ver
 new features bump the middle number, fixes bump the last one. Every release is a git tag and a
 GitHub Release; the live site shows its version in the footer.
 
-## Unreleased
+## 0.13.0 (2026-12-22)
 
 - **Your project's files, tested in twelve scenarios.** A new check (`tests/file-safety.sh`, on every change)
   runs the install and the setup helper for real against projects that already have a Dockerfile, a CI
@@ -45,6 +45,12 @@ GitHub Release; the live site shows its version in the footer.
     no longer include setuptools. The image adds it only when the installed gunicorn needs it.
 - **Actions on Node.js 24.** The project's own real-world checks use `upload-artifact@v6` and
   `download-artifact@v7`.
+- **Known issues:** the fixes above are off [KNOWN_ISSUES.md](KNOWN_ISSUES.md), and the warning beside the
+  install command no longer asks you to back up your work first. It now names what's still open: apps that
+  need a database or settings, and the setups that aren't supported yet.
+- **Groundwork for a deployment readiness check:** `tools/readiness.mjs` reports, from a project's files, the
+  settings and services an app needs and setups PipelinePass can't build yet. Command line only for now; it
+  never reads `.env` files.
 
 ## 0.12.5 (2026-12-22)
 
