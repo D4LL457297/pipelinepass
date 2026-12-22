@@ -263,7 +263,7 @@ jobs:
   # branch (what Cloudflare deploys to pipelinepass.com) to it. If any job failed, this job fails and nothing moves.
   release:
     name: Publish the verified release
-    needs: [generator, runtime, frameworks, setup-helper, ssh-target, image-secrets, page-warnings]
+    needs: [generator, runtime, frameworks, test-database, setup-helper, ssh-target, image-secrets, page-warnings]
     if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
