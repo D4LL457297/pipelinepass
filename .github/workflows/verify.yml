@@ -169,12 +169,12 @@ jobs:
           exit 1
 
   test-database:
-    name: Temporary PostgreSQL for CI tests (${{ matrix.sample }})
+    name: Temporary services for CI tests (${{ matrix.sample }})
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
       matrix:
-        sample: [node-postgres, python-postgres]
+        sample: [node-postgres, python-postgres, node-mysql, python-redis]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -182,7 +182,7 @@ jobs:
           node-version: 24
       - name: Install the checks' YAML parser
         run: cd tools && npm install --no-audit --no-fund
-      - name: Each CI provider's generated test job, against a real temporary PostgreSQL
+      - name: Each CI provider's generated test job, against real temporary services
         run: node tests/test-db.mjs ${{ matrix.sample }}
 
   setup-helper:

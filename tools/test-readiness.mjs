@@ -50,6 +50,12 @@ const P = {
     'src/main.ts': 'async function bootstrap() { const app = await NestFactory.create(AppModule); await app.listen(process.env.PORT ?? 3000); }\n',
     'src/app.spec.ts': 'it("works", () => {});\n'
   }),
+  mysqlredis: make('orders', {
+    'package.json': JSON.stringify({ name: 'orders', scripts: { start: 'node server.js', test: 'node --test' }, dependencies: { express: '^4.21.0', mysql2: '^3.11.0', ioredis: '^5.4.0' } }),
+    'package-lock.json': '{}',
+    'server.js': 'const mysql = require("mysql2/promise");\nconst Redis = require("ioredis");\nconst db = mysql.createPool(process.env.DATABASE_URL);\nconst cache = new Redis(process.env.REDIS_URL);\nrequire("express")().listen(process.env.PORT || 3000);\n',
+    'test/orders.test.js': 'require("node:test")("works", () => {});\n'
+  }),
   factory: make('tutorial', {
     'requirements.txt': 'flask\ngunicorn\n',
     'flaskr/__init__.py': 'from flask import Flask\n\ndef create_app(test_config=None):\n    app = Flask(__name__)\n    return app\n'
@@ -122,13 +128,33 @@ try {
     await page.check('#rdy-cipg'); await page.waitForTimeout(200);
     check((await page.evaluate(() => window.ppState())).cipg === true && /cipg=1/.test(await page.locator('#r-one').textContent()), 'test database: ticking it adds it to the generated pipeline');
     await page.click('.mswitch button[data-mode="pro"]');
-    check(await page.locator('#f-testdb').inputValue() === 'postgres' && /PostgreSQL 16/.test(await page.locator('#testdb-note').textContent()), 'Customize: database type and version shown (' + await page.locator('#testdb-note').textContent() + ')');
+    check(await page.locator('#ct-cipg').isChecked() && /PostgreSQL 16/.test(await page.locator('#testdb-note').textContent()), 'Customize: database type and version shown (' + await page.locator('#testdb-note').textContent() + ')');
     await page.selectOption('#f-pgver', '17'); await page.waitForTimeout(100);
     check((await page.evaluate(() => window.ppState())).pgver === '17' && /pgver=17/.test(await page.locator('#c-one').textContent()), 'Customize: the PostgreSQL version can be chosen');
-    check(await page.locator('#f-testdb option[value="mysql"]').evaluate(e => e.disabled), 'Customize: MySQL not offered yet');
-    await page.selectOption('#f-testdb', { index: 0 }); await page.waitForTimeout(300);
-    check(!(await page.evaluate(() => window.ppState())).cipg && !(await page.locator('#rdy-cipg').isChecked()), 'Customize: None switches it off, and the readiness checkbox follows');
+    check(!(await page.locator('#ct-cimysql').isChecked()) && !(await page.locator('#ct-ciredis').isChecked()), 'Customize: MySQL and Redis offered, off (not detected in this project)');
+    await page.uncheck('#ct-cipg'); await page.waitForTimeout(300);
+    check(!(await page.evaluate(() => window.ppState())).cipg && !(await page.locator('#rdy-cipg').isChecked()), 'Customize: unticking switches it off, and the readiness checkbox follows');
     check(errors.length === 0, 'test database: no page errors' + (errors.length ? ' (' + errors[0] + ')' : ''));
+    await page.close(); }
+
+  // MySQL and Redis: each recommended on its own, chosen one at a time
+  { const { page, errors } = await newPage(P.mysqlredis);
+    await page.click('.mswitch button[data-mode="easy"]');
+    await drop(page, P.mysqlredis);
+    for (const [id, key] of [['mysql', 'cimysql'], ['redis', 'ciredis']]) {
+      const t = await page.locator('#rdy-db [data-db="' + id + '"]').textContent();
+      check(/detected/.test(t) && /Recommended/.test(t) && !(await page.locator('#rdy-' + key).isChecked()), id + ': detected and recommended, not switched on');
+    }
+    await page.check('#rdy-ciredis'); await page.waitForTimeout(200);
+    let st = await page.evaluate(() => window.ppState());
+    check(st.ciredis && !st.cimysql && /ciredis=1/.test(await page.locator('#r-one').textContent()) && !/cimysql/.test(await page.locator('#r-one').textContent()), 'several services: each one chosen individually (Redis on, MySQL still off)');
+    await page.check('#rdy-cimysql'); await page.waitForTimeout(200);
+    await page.click('.mswitch button[data-mode="pro"]');
+    const note = await page.locator('#testdb-note').textContent();
+    check(/MySQL 8\.4 and Redis 7/.test(note) && await page.locator('#ct-cimysql').isChecked() && await page.locator('#ct-ciredis').isChecked(), 'Customize: both shown with their versions (' + note + ')');
+    await page.selectOption('#f-mysqlver', '8.0'); await page.waitForTimeout(100);
+    check((await page.evaluate(() => window.ppState())).mysqlver === '8.0', 'Customize: the MySQL version can be chosen');
+    check(errors.length === 0, 'MySQL and Redis: no page errors' + (errors.length ? ' (' + errors[0] + ')' : ''));
     await page.close(); }
 
   // The hero leads with readiness; examples work without a folder and change nothing

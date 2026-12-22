@@ -18,24 +18,25 @@ GitHub Release; the live site shows its version in the footer.
 - **Claims match the benchmarks.** "Classic first-run failures already handled" is gone. The page now says
   which pipeline failures the generated files handle, and that your app's own needs (a database, services,
   settings) aren't set up for you: the readiness check lists them before you deploy.
-- **Temporary PostgreSQL for CI tests, when you choose it.** When the readiness check detects PostgreSQL, it
-  recommends a temporary database for your CI tests, with a checkbox. It's never switched on by itself, and the
-  generated pipeline only includes it once you tick it (or choose it under Customize, with the PostgreSQL version).
-  It works the same way on GitHub Actions, GitLab CI, Bitbucket Pipelines and Jenkins:
-  - The test job starts the database next to the tests and waits until it accepts connections.
+- **Temporary PostgreSQL, MySQL and Redis for CI tests, when you choose them.** When the readiness check detects
+  one of them, it recommends a temporary one for your CI tests, with a checkbox for each. None is switched on by
+  itself, and the generated pipeline only includes those you tick (or choose under Customize, with their
+  versions). Any combination works. It's the same on GitHub Actions, GitLab CI, Bitbucket Pipelines and Jenkins:
+  - The test job starts each service next to the tests and waits until it accepts connections.
   - It runs the project's own migration command if there is one: an npm `db:migrate` or `migrate` script, Prisma,
     Knex, Alembic or Flask-Migrate. Django and Spring set up their test schema themselves.
-  - The tests get `DATABASE_URL`, the standard `PG*` settings and the usual `POSTGRES_*` and `DB_*` names (plus
-    Spring's datasource settings for Java), all pointing at it.
-  - The database is removed when the job ends. On Jenkins it's also removed when a build is aborted.
+  - The tests get the usual settings: `DATABASE_URL` and `DB_*` (and Spring's datasource for Java), `PG*` and
+    `POSTGRES_*`, `MYSQL_*`, and `REDIS_URL` and `REDIS_*`. With PostgreSQL and MySQL both on, `DATABASE_URL` and
+    `DB_*` point at PostgreSQL.
+  - The services are removed when the job ends. On Jenkins they're also removed when a build is aborted.
   - The credentials are test-only. No production database is created or changed.
 
-  The readiness check warns when your CI files already start a database for the tests, or your tests start their
-  own (Testcontainers, pytest-postgresql, pg-mem and similar). The setup helper, and its dry run, say which
-  temporary service the test job starts. MySQL and Redis come next and are shown as not available yet. New Node.js
-  and Python sample apps whose tests need the database and their migration run each provider's generated test job
-  against a real PostgreSQL in CI. The local Postgres and Redis add-ons (docker compose on your computer) are now
-  labelled *Local Postgres* and *Local Redis*, so they aren't mistaken for this.
+  The readiness check warns when your CI files already start the service for the tests, or your tests start their
+  own (Testcontainers, pytest-postgresql, pg-mem, fakeredis and similar). The setup helper, and its dry run, say
+  which temporary services the test job starts. MongoDB is shown as not available yet. Sample apps whose tests
+  need PostgreSQL, MySQL or Redis (alone and together) run each provider's generated test job against the real
+  services in CI. The local Postgres and Redis add-ons (docker compose on your computer) are now labelled *Local
+  Postgres* and *Local Redis*, so they aren't mistaken for these.
 - **TypeScript Express.** An Express app written in TypeScript (a `tsconfig.json` and a `build` script) is now
   detected as Express, not "Other". Its image compiles it with every dependency, keeps the output and drops the
   dev dependencies. Plain JavaScript Express apps skip that step and get an image with the same files as before.

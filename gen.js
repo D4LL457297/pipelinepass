@@ -179,7 +179,7 @@
       scan: cfg.scan !== false, lint: cfg.lint !== false, strict: !!cfg.strict,
       postgres: !!cfg.postgres, redis: !!cfg.redis,
       // A temporary PostgreSQL for the CI tests: only when switched on (the readiness check recommends it, never sets it)
-      cipg: !!cfg.cipg, pgver: PG_VERSIONS.includes(String(cfg.pgver)) ? String(cfg.pgver) : '16',
+      ...Object.fromEntries(Object.values(TEST_SVCS).flatMap(t => [[t.key, !!cfg[t.key]], [t.ver, t.versions.includes(String(cfg[t.ver])) ? String(cfg[t.ver]) : t.def]])),
       envs: deploy !== 'none' && cfg.envs === 'staging' ? 'staging' : 'prod',
       ingress: (deploy === 'helm' || deploy === 'ssh') && !!cfg.ingress,
       hpa: deploy === 'helm' && !!cfg.hpa,
@@ -202,40 +202,61 @@
   }
   function testCmds(c) {
     const L = LL(c);
-    return [].concat(L.setup(c), c.cipg ? [pgWait(c)].concat(pgMigrate(c) || []) : [], c.lint ? L.lint : [], L.test(noTests(c)));
+    return [].concat(L.setup(c), testSvcs(c).map(s => svcWait(c, s)).concat(migrateCmd(c) || []), c.lint ? L.lint : [], L.test(noTests(c)));
   }
 
-  // ---------------------------------------------------------------- Temporary PostgreSQL for CI tests
-  // Started next to the test job and removed with it. The credentials are fixed and test-only: nothing outside
-  // the job can reach the database. Production databases are never created or changed by the pipeline.
-  const PG_VERSIONS = ['14', '15', '16', '17', '18'];
-  const PG = { user: 'app', password: 'app', db: 'app' };
-  const pgImage = c => 'postgres:' + c.pgver + '-alpine';
-  // The names apps commonly read their database address from, all pointing at the temporary database
-  function pgEnv(c, host) {
-    const e = [['DATABASE_URL', 'postgresql://' + PG.user + ':' + PG.password + '@' + host + ':5432/' + PG.db],
-      ['PGHOST', host], ['PGPORT', '5432'], ['PGUSER', PG.user], ['PGPASSWORD', PG.password], ['PGDATABASE', PG.db],
-      ['POSTGRES_HOST', host], ['POSTGRES_PORT', '5432'], ['POSTGRES_USER', PG.user], ['POSTGRES_PASSWORD', PG.password], ['POSTGRES_DB', PG.db],
-      ['DB_HOST', host], ['DB_PORT', '5432'], ['DB_USER', PG.user], ['DB_PASSWORD', PG.password], ['DB_NAME', PG.db]];
-    if (c.lang === 'java') e.push(['SPRING_DATASOURCE_URL', 'jdbc:postgresql://' + host + ':5432/' + PG.db],
-      ['SPRING_DATASOURCE_USERNAME', PG.user], ['SPRING_DATASOURCE_PASSWORD', PG.password]);
+  // ---------------------------------------------------------------- Temporary services for CI tests
+  // PostgreSQL, MySQL and Redis, each started next to the test job when switched on, and removed with it. The
+  // credentials are fixed and test-only: nothing outside the job can reach them. Production databases are never
+  // created or changed by the pipeline. Any combination can be on; when PostgreSQL and MySQL both are, the shared
+  // names (DATABASE_URL, DB_*, Spring's datasource) point at PostgreSQL and MySQL keeps its own MYSQL_* names.
+  const TEST_SVCS = {
+    postgres: { key: 'cipg', ver: 'pgver', versions: ['14', '15', '16', '17', '18'], def: '16', label: 'PostgreSQL', alias: 'postgres', port: 5432, hostVar: 'PGHOST',
+      image: v => 'postgres:' + v + '-alpine', svcEnv: [['POSTGRES_USER', 'app'], ['POSTGRES_PASSWORD', 'app'], ['POSTGRES_DB', 'app']], health: 'pg_isready -U app',
+      own: h => [['PGHOST', h], ['PGPORT', '5432'], ['PGUSER', 'app'], ['PGPASSWORD', 'app'], ['PGDATABASE', 'app'],
+        ['POSTGRES_HOST', h], ['POSTGRES_PORT', '5432'], ['POSTGRES_USER', 'app'], ['POSTGRES_PASSWORD', 'app'], ['POSTGRES_DB', 'app']],
+      shared: h => [['DATABASE_URL', 'postgresql://app:app@' + h + ':5432/app'], ['DB_HOST', h], ['DB_PORT', '5432'], ['DB_USER', 'app'], ['DB_PASSWORD', 'app'], ['DB_NAME', 'app']],
+      spring: h => [['SPRING_DATASOURCE_URL', 'jdbc:postgresql://' + h + ':5432/app'], ['SPRING_DATASOURCE_USERNAME', 'app'], ['SPRING_DATASOURCE_PASSWORD', 'app']] },
+    // root: Django's and Rails-style test runners create their own test database, which needs the right to
+    mysql: { key: 'cimysql', ver: 'mysqlver', versions: ['8.0', '8.4', '9'], def: '8.4', label: 'MySQL', alias: 'mysql', port: 3306, hostVar: 'MYSQL_HOST',
+      image: v => 'mysql:' + v, svcEnv: [['MYSQL_ROOT_PASSWORD', 'app'], ['MYSQL_DATABASE', 'app']], health: 'mysqladmin ping -h 127.0.0.1 -uroot -papp',
+      // no MYSQL_USER / MYSQL_PASSWORD: the image reads those too, and refuses MYSQL_USER=root
+      own: h => [['MYSQL_HOST', h], ['MYSQL_PORT', '3306'], ['MYSQL_DATABASE', 'app'], ['MYSQL_ROOT_PASSWORD', 'app']],
+      shared: h => [['DATABASE_URL', 'mysql://root:app@' + h + ':3306/app'], ['DB_HOST', h], ['DB_PORT', '3306'], ['DB_USER', 'root'], ['DB_PASSWORD', 'app'], ['DB_NAME', 'app']],
+      spring: h => [['SPRING_DATASOURCE_URL', 'jdbc:mysql://' + h + ':3306/app'], ['SPRING_DATASOURCE_USERNAME', 'root'], ['SPRING_DATASOURCE_PASSWORD', 'app']] },
+    redis: { key: 'ciredis', ver: 'redisver', versions: ['6', '7', '8'], def: '7', label: 'Redis', alias: 'redis', port: 6379, hostVar: 'REDIS_HOST',
+      image: v => 'redis:' + v + '-alpine', svcEnv: [], health: 'redis-cli ping',
+      own: h => [['REDIS_URL', 'redis://' + h + ':6379'], ['REDIS_HOST', h], ['REDIS_PORT', '6379']], shared: () => [], spring: () => [] }
+  };
+  const testSvcs = c => Object.keys(TEST_SVCS).filter(id => c[TEST_SVCS[id].key]).map(id => Object.assign({ id, v: c[TEST_SVCS[id].ver] }, TEST_SVCS[id]));
+  const svcImage = s => s.image(s.v);
+  const andList = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a.join('');
+  const svcList = c => andList(testSvcs(c).map(s => s.label + ' ' + s.v));
+  // The names apps commonly read each address from; host: how the tests reach the service (per service on GitLab)
+  function testEnv(c, host) {
+    const e = [], L = testSvcs(c), sql = L.find(s => s.shared(host).length);
+    for (const s of L) {
+      const h = typeof host === 'function' ? host(s) : host;
+      e.push(...(s === sql ? s.shared(h).concat(c.lang === 'java' ? s.spring(h) : []) : []), ...s.own(h));
+    }
     return e;
   }
-  const PG_NAMES = pgEnv({ lang: 'java' }, 'h').map(x => x[0]);
-  const PG_COMMENT = ['Temporary PostgreSQL for the tests, removed when the job ends. No production database is created or changed.',
-    'Test-only credentials, not a secret: nothing outside this job can reach it.'];
-  const yv = v => /^\d+$/.test(v) ? '"' + v + '"' : v;  // YAML: ports as strings, as CI variables are
-  // Waits until PostgreSQL accepts connections (the image opens its port only once it's ready), with the
-  // job's own language, so the test image needs nothing extra
-  function pgWait(c) {
-    const probe = c.lang === 'node' ? 'node -e "require(\'net\').connect(5432, process.env.PGHOST).on(\'connect\', () => process.exit(0)).on(\'error\', () => process.exit(1))"'
-      : c.lang === 'python' ? 'python -c "import os, socket; socket.create_connection((os.environ[\'PGHOST\'], 5432), 2)"'
-      : 'bash -c \'exec 3<>/dev/tcp/$PGHOST/5432\'';
-    return 'for i in $(seq 60); do ' + probe + ' 2>/dev/null && break; [ "$i" = 60 ] && { echo "The temporary PostgreSQL did not answer within 60 seconds" >&2; exit 1; }; sleep 1; done';
+  const TEST_COMMENT = c => ['Temporary ' + andList(testSvcs(c).map(s => s.label)) + ' for the tests, removed when the job ends. No production database is created or changed.',
+    'Test-only credentials, not a secret: nothing outside this job can reach ' + (testSvcs(c).length > 1 ? 'them.' : 'it.')];
+  const yv = v => /^[\d.]+$/.test(v) ? '"' + v + '"' : v;  // YAML: ports and versions as strings, as CI variables are
+  // Waits until each service accepts connections (the PostgreSQL and MySQL images open their port only once
+  // they're ready), with the job's own language, so the test image needs nothing extra
+  function svcWait(c, s) {
+    const probe = c.lang === 'node' ? 'node -e "require(\'net\').connect(' + s.port + ', process.env.' + s.hostVar + ').on(\'connect\', () => process.exit(0)).on(\'error\', () => process.exit(1))"'
+      : c.lang === 'python' ? 'python -c "import os, socket; socket.create_connection((os.environ[\'' + s.hostVar + '\'], ' + s.port + '), 2)"'
+      : 'bash -c \'exec 3<>/dev/tcp/$' + s.hostVar + '/' + s.port + '\'';
+    const t = s.id === 'mysql' ? 120 : 60;  // MySQL takes longer to initialise
+    return 'for i in $(seq ' + t + '); do ' + probe + ' 2>/dev/null && break; [ "$i" = ' + t + ' ] && { echo "The temporary ' + s.label + ' did not answer within ' + t + ' seconds" >&2; exit 1; }; sleep 1; done';
   }
   // The project's own migration command, when it has one PipelinePass can recognise. Django's and Spring's test
   // runs set up their schema themselves (Django migrates its test database; Flyway and Liquibase run at startup).
-  function pgMigrate(c) {
+  function migrateCmd(c) {
+    if (!testSvcs(c).some(s => s.id !== 'redis')) return null;
     if (c.lang === 'node') return 'if [ "$(npm pkg get scripts.db:migrate)" != "{}" ]; then npm run db:migrate; elif [ "$(npm pkg get scripts.migrate)" != "{}" ]; then npm run migrate; elif [ -d prisma/migrations ]; then npx prisma migrate deploy; elif ls knexfile.* >/dev/null 2>&1; then npx knex migrate:latest; fi';
     if (c.lang === 'python') return 'if [ -f alembic.ini ]; then alembic upgrade head;' + (c.fw === 'flask' ? ' elif [ -f migrations/alembic.ini ]; then flask db upgrade;' : '') + ' fi';
     return null;
@@ -288,9 +309,13 @@
     const gc = L.glCache;
     o.push('', 'test:', '  stage: test', '  image: ' + L.image);
     if (!c.strict) o.push('  allow_failure:  # exit ' + NO_TESTS_EXIT + ' = no tests found: the job shows a warning, the pipeline carries on', '    exit_codes: ' + NO_TESTS_EXIT);
-    if (c.cipg) o.push(...PG_COMMENT.map(x => '  # ' + x), '  services:', '    - name: ' + pgImage(c), '      alias: postgres');
-    if (gc.vars.length || c.cipg) { o.push('  variables:'); gc.vars.forEach(v => o.push('    ' + v)); }
-    if (c.cipg) pgEnv(c, 'postgres').forEach(([k, v]) => o.push('    ' + k + ': ' + yv(v)));
+    const TS = testSvcs(c);
+    if (TS.length) {
+      o.push(...TEST_COMMENT(c).map(x => '  # ' + x), '  services:');
+      TS.forEach(t => { o.push('    - name: ' + svcImage(t), '      alias: ' + t.alias); if (t.svcEnv.length) { o.push('      variables:'); t.svcEnv.forEach(([k, v]) => o.push('        ' + k + ': ' + yv(v))); } });
+    }
+    if (gc.vars.length || TS.length) { o.push('  variables:'); gc.vars.forEach(v => o.push('    ' + v)); }
+    testEnv(c, t => t.alias).forEach(([k, v]) => o.push('    ' + k + ': ' + yv(v)));
     o.push('  cache:  # dependencies cached between pipelines, refreshed when ' + [].concat(gc.key).join(' or ') + ' changes',
       '    key:', '      files:');
     [].concat(gc.key).forEach(k => o.push('        - ' + k));
@@ -350,12 +375,16 @@
       'permissions:', '  contents: read', '  packages: write', '',
       'concurrency:', '  group: ci-${{ github.ref }}', "  cancel-in-progress: ${{ github.event_name == 'pull_request' }}  # never cancel a running deploy", '', 'jobs:');
     o.push('  test:', '    runs-on: ubuntu-latest');
-    if (c.cipg) {
-      o.push(...PG_COMMENT.map(x => '    # ' + x), '    services:', '      postgres:', '        image: ' + pgImage(c), '        env:',
-        '          POSTGRES_USER: ' + PG.user, '          POSTGRES_PASSWORD: ' + PG.password, '          POSTGRES_DB: ' + PG.db,
-        '        ports:', '          - 5432:5432',
-        '        options: --health-cmd "pg_isready -U ' + PG.user + '" --health-interval 2s --health-timeout 5s --health-retries 30', '    env:');
-      pgEnv(c, 'localhost').forEach(([k, v]) => o.push('      ' + k + ': ' + yv(v)));
+    if (testSvcs(c).length) {
+      o.push(...TEST_COMMENT(c).map(x => '    # ' + x), '    services:');
+      testSvcs(c).forEach(t => {
+        o.push('      ' + t.alias + ':', '        image: ' + svcImage(t));
+        if (t.svcEnv.length) { o.push('        env:'); t.svcEnv.forEach(([k, v]) => o.push('          ' + k + ': ' + yv(v))); }
+        o.push('        ports:', '          - ' + t.port + ':' + t.port,
+          '        options: --health-cmd "' + t.health + '" --health-interval 2s --health-timeout 5s --health-retries ' + (t.id === 'mysql' ? 60 : 30));
+      });
+      o.push('    env:');
+      testEnv(c, 'localhost').forEach(([k, v]) => o.push('      ' + k + ': ' + yv(v)));
     }
     o.push('    steps:', '      - uses: actions/checkout@v5');
     L.gh.forEach(x => o.push(x));
@@ -508,11 +537,14 @@
       '        // files are chowned back so the workspace stays cleanable.');
     if (!c.strict) o.push('        script {', "          def status = sh(returnStatus: true, script: '''");
     else o.push("        sh '''");
-    if (c.cipg) o.push(...PG_COMMENT.map(x => ind + '          # ' + x),
-      ind + '          # It shares its network with the test container (localhost) and has no port on the agent.',
-      ind + '          PP_DB="$(docker run -d --rm --label pipelinepass-build="$BUILD_TAG" -e POSTGRES_USER=' + PG.user + ' -e POSTGRES_PASSWORD=' + PG.password + ' -e POSTGRES_DB=' + PG.db + ' ' + pgImage(c) + ')"',
-      ind + '          trap \'docker rm -f "$PP_DB" >/dev/null 2>&1 || true\' EXIT');
-    o.push(ind + '          docker run --rm ' + (c.cipg ? '--network container:"$PP_DB" ' + pgEnv(c, 'localhost').map(([k, v]) => '-e ' + k + '=' + v + ' ').join('') : '') + '-v "$WORKSPACE":/src -w /src ' + L.jenkinsVols.map(v => '-v ' + v + ' ').join('') + '-e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" ' + L.image + " sh -ec '",
+    const JS = testSvcs(c);
+    if (JS.length) {
+      o.push(...TEST_COMMENT(c).map(x => ind + '          # ' + x),
+        ind + '          # ' + (JS.length > 1 ? 'They share one network with each other and' : 'It shares its network') + ' with the test container (localhost), and ' + (JS.length > 1 ? 'have' : 'has') + ' no port on the agent.',
+        ind + '          trap \'docker rm -f $(docker ps -aq --filter label=pipelinepass-build="$BUILD_TAG") >/dev/null 2>&1 || true\' EXIT');
+      JS.forEach((t, i) => o.push(ind + '          ' + (i ? '' : 'PP_NET="$(') + 'docker run -d --rm --label pipelinepass-build="$BUILD_TAG" ' + (i ? '--network container:"$PP_NET" ' : '') + t.svcEnv.map(([k, v]) => '-e ' + k + '=' + v + ' ').join('') + svcImage(t) + (i ? ' >/dev/null' : ')"')));
+    }
+    o.push(ind + '          docker run --rm ' + (JS.length ? '--network container:"$PP_NET" ' + testEnv(c, 'localhost').map(([k, v]) => '-e ' + k + '=' + v + ' ').join('') : '') + '-v "$WORKSPACE":/src -w /src ' + L.jenkinsVols.map(v => '-v ' + v + ' ').join('') + '-e HOST_UID="$(id -u)" -e HOST_GID="$(id -g)" ' + L.image + " sh -ec '",
       ind + '            trap "chown -R $HOST_UID:$HOST_GID /src" EXIT');
     testCmds(c).forEach(x => o.push(ind + '            ' + x.replace(/'/g, `'"'"'`)));  // inside sh -ec '...'
     if (!c.strict) o.push("              '", "          ''')",
@@ -520,7 +552,7 @@
       '          else if (status != 0) { error("Tests failed (exit code ${status})") }', '        }', '      }');
     else o.push("          '", "        '''", '      }');
     // Also removed when the build is aborted, which can stop the script before its own cleanup
-    if (c.cipg) o.push('      post {', '        always {', "          sh 'docker rm -f $(docker ps -aq --filter label=pipelinepass-build=\"$BUILD_TAG\") >/dev/null 2>&1 || true'", '        }', '      }');
+    if (JS.length) o.push('      post {', '        always {', "          sh 'docker rm -f $(docker ps -aq --filter label=pipelinepass-build=\"$BUILD_TAG\") >/dev/null 2>&1 || true'", '        }', '      }');
     o.push('    }', '');
     o.push("    stage('Build') {", br, '      steps {', '        sh \'docker build --pull -t "$IMAGE:$TAG" .\'', '      }', '    }', '');
     if (c.scan) {
@@ -573,16 +605,17 @@
     const o = header(c);
     o.push('image: atlassian/default-image:4', '', 'definitions:');
     if (c.lang === 'go') o.push('  caches:', '    gomod: /go/pkg/mod');
-    if (big || c.cipg) o.push('  services:');
+    const BS = testSvcs(c);
+    if (big || BS.length) o.push('  services:');
     if (big) o.push('    docker:', '      memory: 3072  # Maven inside docker build needs more than the 1 GB default');
-    if (c.cipg) o.push(...PG_COMMENT.map(x => '    # ' + x), '    postgres:', '      image: ' + pgImage(c), '      variables:',
-      '        POSTGRES_USER: ' + PG.user, '        POSTGRES_PASSWORD: ' + PG.password, '        POSTGRES_DB: ' + PG.db);
+    if (BS.length) o.push(...TEST_COMMENT(c).map(x => '    # ' + x));
+    BS.forEach(t => { o.push('    ' + t.alias + ':', '      image: ' + svcImage(t)); if (t.svcEnv.length) { o.push('      variables:'); t.svcEnv.forEach(([k, v]) => o.push('        ' + k + ': ' + yv(v))); } });
     o.push('  steps:', '    - step: &test', '        name: Test', '        image: ' + L.image);
     if (L.bbCache) o.push('        caches:', '          - ' + L.bbCache);
-    if (c.cipg) o.push('        services:', '          - postgres');
+    if (BS.length) o.push('        services:', ...BS.map(t => '          - ' + t.alias));
     o.push('        script:');
     // Bitbucket steps have no environment block: the settings are exported for the rest of the script
-    if (c.cipg) o.push('          - export ' + pgEnv(c, 'localhost').map(([k, v]) => k + '=' + v).join(' '));
+    if (BS.length) o.push('          - export ' + testEnv(c, 'localhost').map(([k, v]) => k + '=' + v).join(' '));
     testCmds(c).forEach(x => o.push('          - ' + x));
     o.push('', 'pipelines:', '  pull-requests:', "    '**':", '      - step: *test',
       '  branches:', '    ' + c.branch + ':', '      - step: *test', '      - step:',
@@ -1080,7 +1113,7 @@
       if (c.redis) o.push('      redis:', '        condition: service_healthy');
     }
     if (c.postgres) {
-      o.push('', '  db:', '    image: ' + pgImage(c), '    environment:', '      POSTGRES_USER: app', '      POSTGRES_PASSWORD: app', '      POSTGRES_DB: app',
+      o.push('', '  db:', '    image: ' + TEST_SVCS.postgres.image(c.pgver), '    environment:', '      POSTGRES_USER: app', '      POSTGRES_PASSWORD: app', '      POSTGRES_DB: app',
         '    ports:', '      - "5432:5432"', '    healthcheck:', '      test: ["CMD-SHELL", "pg_isready -U app -d app"]',
         '      interval: 5s', '      timeout: 3s', '      retries: 10', '    volumes:', '      - db-data:/var/lib/postgresql/data');
     }
@@ -1306,7 +1339,8 @@
     if (c.envs === 'staging' && c.ci === 'jenkins') h.push(['Approval asked only on ' + c.branch, 'beforeInput makes Jenkins check the branch before pausing, so feature branches never wait for a click.']);
     if (c.hpa) h.push(['No tug-of-war with the autoscaler', 'replicas is left out of the Deployment when autoscaling is on, so each helm upgrade doesn\'t reset the pod count.']);
     if (c.ingress) h.push(['TLS issued automatically', 'cert-manager requests and renews the certificate from the Ingress annotation; no manual certificate handling.']);
-    if (c.cipg) h.push(['Temporary PostgreSQL ' + c.pgver + ' for the tests', 'The test job starts it, waits until it accepts connections' + (pgMigrate(c) ? ', runs your migrations if the project has a migration command' : '') + ', and removes it when the job ends. ' + PG_NAMES.filter(n => c.lang === 'java' || !/^SPRING/.test(n)).slice(0, 2).join(' and ') + ' (and the usual PG*, POSTGRES_* and DB_* names) point at it. No production database is created or changed.']);
+    if (testSvcs(c).length) { const T = testSvcs(c), one = T.length === 1, names = testEnv(c, 'h').map(x => x[0]);
+      h.push(['Temporary ' + svcList(c) + ' for the tests', 'The test job starts ' + (one ? 'it' : 'them') + ', waits until ' + (one ? 'it accepts' : 'each accepts') + ' connections' + (migrateCmd(c) ? ', runs your migrations if the project has a migration command' : '') + ', and removes ' + (one ? 'it' : 'them') + ' when the job ends. ' + andList(names.filter(n => /_URL$/.test(n))) + ', and the usual ' + andList([...new Set(names.filter(n => !/_URL$/.test(n)).map(n => n.replace(/_.*/, '_*').replace(/^PG\w+/, 'PG*')))]) + ' names point at ' + (one ? 'it' : 'them') + (T.some(t => t.id === 'postgres') && T.some(t => t.id === 'mysql') ? ' (DATABASE_URL and DB_* at PostgreSQL)' : '') + '. No production database is created or changed.']); }
     if (c.postgres || c.redis) h.push(['Services wait for healthchecks', 'The app starts after the database answers, and connects to the service name, not localhost.']);
     return h.map(x => ({ title: x[0], detail: x[1] }));
   }
@@ -1404,8 +1438,8 @@ confirm() {
 
 printf '%sPipelinePass setup for @APP@%s\n%s\n' "$B" "$N" "@LABEL@"
 [ "$DRY" = 1 ] && printf '%sDry run: nothing will be changed.%s\n' "$Y" "$N"
-#@if cipg
-printf 'Temporary services: the test job starts PostgreSQL @PGVER@ for your tests and removes it when the job ends.\n'
+#@if testsvc
+printf 'Temporary services: the test job starts @TESTSVCS@ for your tests and removes @TESTONE@ when the job ends.\n'
 printf 'No production database is created or changed, and this script starts nothing on your machine.\n'
 #@end
 
@@ -2397,7 +2431,7 @@ fi
   function upScript(c, names) {
     const helm = c.deploy === 'helm', nss = helm ? targets(c).map(t => t.ns) : [], T = targets(c);
     const f = { helm, staging: deploys(c) && c.envs === 'staging', ingress: c.ingress, hpa: c.hpa, builtin: c.registry === 'builtin', generic: c.registry === 'generic',
-      pyserver: c.lang === 'python' && /^(gunicorn|uvicorn)\b/.test(c.start), platform: deploys(c) && !helm, oidc: oidc(c), gradle: c.lang === 'java' && c.fw === 'gradle', cipg: c.cipg };
+      pyserver: c.lang === 'python' && /^(gunicorn|uvicorn)\b/.test(c.start), platform: deploys(c) && !helm, oidc: oidc(c), gradle: c.lang === 'java' && c.fw === 'gradle', testsvc: testSvcs(c).length > 0 };
     f[c.ci] = true; f[c.lang] = true; f[c.deploy] = true;
     const n = needs(c);
     const out = [], stack = [];
@@ -2417,7 +2451,7 @@ fi
       NAMES: T.map(t => t.name).join(' '), GHENVS: T.map(t => t.env).join(' '), OLDSECRETS: oidc(c) ? NEEDS[c.deploy].s.join(' ') : '', GCPPOOL: gcpPool, GCPPROV: gcpProvider(c), ENVS: T.map(t => t.name + ':' + t.v).join(' '),
       PSECRETS: n.s.join(' '), PVARS: n.v.join(' '), JVARS: n.v.filter(x => x !== 'ECR_REGISTRY').join(' '),
       JSECRET: n.s[0] || '', JCRED: { cloudrun: 'gcp-deploy-key', fly: 'fly-api-token', render: 'render-api-key', ssh: 'ssh-deploy-key' }[c.deploy] || '',
-      GCPSA: gcpSa(c), PGVER: c.pgver,
+      GCPSA: gcpSa(c), TESTSVCS: svcList(c), TESTONE: testSvcs(c).length > 1 ? 'them' : 'it',
       SP: 'script' + 'Path',
       FILES: names.map(n => "'" + n + "'").join(' ')
     };
@@ -2636,7 +2670,7 @@ fi
     for (const registry of CIS[ci].builtin ? ['builtin', 'generic'] : ['generic'])
     for (const scan of [true, false]) for (const lint of [true, false])
     for (const postgres of [true, false]) for (const redis of [true, false]) {
-      const base = { ci, lang, registry, scan, lint, postgres, redis, cipg: postgres };
+      const base = { ci, lang, registry, scan, lint, postgres, redis, cipg: postgres, ciredis: redis, cimysql: !lint };
       out.push(Object.assign({ deploy: 'none' }, base));
       for (const envs of ['prod', 'staging']) {
         for (const ingress of [true, false]) for (const hpa of [true, false]) out.push(Object.assign({ deploy: 'helm', envs, ingress, hpa }, base));
@@ -2670,9 +2704,9 @@ fi
       bitbucket: ['checked', 'Bitbucket Pipelines file', 'YAML parsed and every shell line syntax-checked. It isn\'t run on Bitbucket.']
     }[c.ci];
     add(...ci);
-    if (c.cipg) add(c.lang === 'node' || c.lang === 'python' ? 'real' : 'checked', 'Temporary PostgreSQL for tests', c.lang === 'node' || c.lang === 'python'
-      ? 'For GitHub, GitLab, Bitbucket and Jenkins, the generated test job is started the way each one starts it, against a real PostgreSQL and a ' + L + ' sample app whose tests need the database and its migration: they pass, and fail without it.'
-      : 'The service, settings and cleanup are parsed and syntax-checked; the database run itself is tested with Node.js and Python sample apps.');
+    if (testSvcs(c).length) add(c.lang === 'node' || c.lang === 'python' ? 'real' : 'checked', 'Temporary ' + andList(testSvcs(c).map(t => t.label)) + ' for tests', c.lang === 'node' || c.lang === 'python'
+      ? 'For GitHub, GitLab, Bitbucket and Jenkins, the generated test job is started the way each one starts it, against real services and ' + L + ' sample apps whose tests need them (and the database migration): they pass, and fail without them.'
+      : 'The services, settings and cleanup are parsed and syntax-checked; the runs themselves are tested with Node.js and Python sample apps.');
     if (c.deploy === 'helm') {
       add('real', 'Helm deploy to Kubernetes', 'The generated chart' + (c.ingress || c.hpa ? ', with Ingress and autoscaling on,' : '') + ' is deployed to a throwaway cluster (kind) and the app answers through its Service.');
       add(c.ci === 'github' ? 'real' : 'checked', 'Setup helper', c.ci === 'github'
@@ -2699,8 +2733,8 @@ fi
 
   // The page's settings before anything is picked. "" means the language's own default (framework, port, start).
   const DEFAULTS = { ci: 'gitlab', lang: 'node', fw: '', gomain: '', registry: 'builtin', deploy: 'helm', envs: 'prod', ingress: false, hpa: false, host: '',
-    scan: true, lint: true, strict: false, postgres: false, redis: false, cipg: false, pgver: '16', app: 'my-app', port: '', branch: 'main', namespace: '', start: '' };
-  const ADDONS = ['scan', 'lint', 'strict', 'postgres', 'redis', 'cipg', 'ingress', 'hpa'];
+    scan: true, lint: true, strict: false, postgres: false, redis: false, cipg: false, pgver: '16', cimysql: false, mysqlver: '8.4', ciredis: false, redisver: '7', app: 'my-app', port: '', branch: 'main', namespace: '', start: '' };
+  const ADDONS = ['scan', 'lint', 'strict', 'postgres', 'redis', 'cipg', 'cimysql', 'ciredis', 'ingress', 'hpa'];
   // The one-line command's query: only settings that change what is generated. A setting is left out when it is
   // the default, or when setting it back to the default generates the same (staging with Build only, a domain off
   // Kubernetes and VMs, a build path without Custom build path, ...). Settings are dropped one at a time and each
@@ -3064,7 +3098,7 @@ fi
     const testDbs = offered.map(x => {
       const inCi = ciFiles.find(p => TESTDB[x.id].image.test(files[p]));
       const dep = TESTDB[x.id].deps.find(d => depNames.has(d));
-      return Object.assign(x, { supported: x.id === 'postgres', recommended: x.required && !inCi && !dep, enabled: x.id === 'postgres' && c.cipg,
+      return Object.assign(x, { supported: !!TEST_SVCS[x.id], key: TEST_SVCS[x.id] ? TEST_SVCS[x.id].key : '', recommended: x.required && !inCi && !dep, enabled: !!TEST_SVCS[x.id] && c[TEST_SVCS[x.id].key],
         existing: inCi ? 'Your CI file ' + inCi + ' already starts ' + x.label + '.' : dep ? 'Your tests may start their own ' + x.label + ' (' + dep + ').' : '' });
     });
     return { verdict, checks, summary, attention, entries, testDbs, port: fixedPort, env: list.map(e => ({ name: e.name, required: !e.def, secret: e.secret, appSecret: e.appSecret, files: e.files })), services: services.map(s => ({ id: s.id, label: s.label, why: s.why, settings: s.settings })), actions };
@@ -3085,7 +3119,7 @@ fi
     return /\.(py|m?[jt]sx?|cjs|go|java|kt)$/.test(base) && !/\.(min|d)\.[jt]s$/.test(base);
   }
 
-  const api = { readiness, readinessWants, RD_PRUNE, RD_LIMITS, generate, install, normalize, combos, verification, query, choose, strategyOf, DEFAULTS, ADDONS, LANGS, FWS, CIS, DEPLOYS, REGS, VERSIONS: V, TRIVY_FLAGS };
+  const api = { TEST_SVCS, readiness, readinessWants, RD_PRUNE, RD_LIMITS, generate, install, normalize, combos, verification, query, choose, strategyOf, DEFAULTS, ADDONS, LANGS, FWS, CIS, DEPLOYS, REGS, VERSIONS: V, TRIVY_FLAGS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PipelinePass = api;
 })(this);
