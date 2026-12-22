@@ -4,7 +4,7 @@ Versions follow `MAJOR.MINOR.PATCH`. While PipelinePass is in beta the major ver
 new features bump the middle number, fixes bump the last one. Every release is a git tag and a
 GitHub Release; the live site shows its version in the footer.
 
-## Unreleased
+## 0.14.0 (2026-12-22)
 
 - **Application readiness, before the install command.** Drop your project folder and PipelinePass now shows
   what your app needs before its first deployment, in one table: framework, Docker compatibility, entry point,

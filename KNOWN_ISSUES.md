@@ -1,6 +1,6 @@
 # Known issues
 
-What doesn't work yet in the live version (**0.13.0**), and what to do about it.
+What doesn't work yet in the live version (**0.14.0**), and what to do about it.
 
 Found something that isn't here? [Open an issue](https://github.com/D4LL457297/pipelinepass/issues). For a
 security problem, see [SECURITY.md](SECURITY.md) instead.
@@ -27,13 +27,12 @@ None open.
 
 | Issue | Status | Until then |
 | --- | --- | --- |
-| **Databases and settings aren't set up.** The first deploy doesn't create databases or other services, or set your app's settings. An app that needs PostgreSQL, MySQL, MongoDB, Redis or settings such as `DATABASE_URL` or a secret key won't start until you add them where it runs. In our test of 20 unfamiliar repositories, 9 deployed with nothing changed by hand, and most of the rest needed a database. | Open | Set those up on your deploy target first. A check that lists what's missing before you install is in progress. |
+| **Databases and settings aren't set up.** The first deploy doesn't create databases or other services, or set your app's settings. An app that needs PostgreSQL, MySQL, MongoDB, Redis or settings such as `DATABASE_URL` or a secret key won't start until you add them where it runs. In our latest test of 20 unfamiliar repositories, 6 passed their first pipeline run and answered correctly with nothing changed by hand; none of the 10 that need a database or settings did. | Open | Drop your project folder on the page first: the readiness table lists the database, services and settings your app needs. Set those up on your deploy target before the first deploy. |
 
 ## 🟡 Compatibility
 
 | Issue | Status | Until then |
 | --- | --- | --- |
-| Python projects with only a `pyproject.toml` aren't supported. | Fixed next, for a standard `pyproject.toml` (a `[project]` table: setuptools, Hatch, Flit, PDM, uv, Poetry 2). The build will install what it lists. | Export a `requirements.txt`: `uv export --no-hashes -o requirements.txt`. |
 | Poetry 1 (`[tool.poetry]` only), Pipenv, or dependencies declared as `dynamic` in `pyproject.toml`. | Open | Export a `requirements.txt`: `poetry export -o requirements.txt` or `pipenv requirements > requirements.txt`. |
 | pnpm workspaces aren't supported. pnpm, Yarn and Bun projects build with npm: the setup helper creates a `package-lock.json`, so package versions can differ from your own lockfile's. | Open | Check the created `package-lock.json` before committing it. |
 | Maven projects split into several modules aren't supported: the image only builds the top-level `pom.xml` and `src`. | Open | None yet. |
@@ -44,6 +43,7 @@ None open.
 
 | Severity | Issue | Status | What to do |
 | --- | --- | --- | --- |
+| 🟡 Compatibility | **Python projects with only a `pyproject.toml`.** Up to 0.13.0 they needed a `requirements.txt`. Since 0.14.0 a standard `pyproject.toml` (a `[project]` table: setuptools, Hatch, Flit, PDM, uv, Poetry 2) is enough: CI and the image install what it lists. | Resolved in 0.14.0 | Nothing, for new setups. A project set up before 0.14.0 gets it by running the install command again. |
 | 🔴 Critical | **Secrets in the image.** Up to 0.12.3, the generated `.dockerignore` excluded only `.env`, so `.env.production`, `.env.local` and other environment files could be copied into the Docker image by `COPY . .`. Since 0.12.4 it excludes them all, in any folder, and the one-line install adds the same rules to a `.dockerignore` of your own (asking first). Every release has to pass a test that builds real images with dummy credentials and searches every layer for them. | Resolved in 0.12.4 | Nothing for new projects. Projects set up before 0.12.4, or where you kept your own `.dockerignore`: [add the lines below](#upgrade-projects-set-up-before-0124) before your next build. |
 
 ## Upgrade projects set up before 0.12.4
