@@ -1,13 +1,21 @@
 # Real-world check
 
-PipelinePass run on public repositories, the way a user would use it, to measure two things:
+PipelinePass run on public repositories, the way a user would use it. Each stage is measured on its own:
 
 - **Detection**: does dropping the folder on the page pick the right language, framework, start command and
   Go build path? The page's own detection code (`index.html`, `window.ppDetect`) reads each checkout.
-- **First deploy**: with what was detected and nothing changed by hand, does the first push go green and the
-  app come up? The project is prepared as the setup helper does (`package-lock.json`, gunicorn/uvicorn), the
-  generated test step runs in the generated CI image, the generated Dockerfile is built, and the container,
-  started with `PORT` set as the Helm chart does, must answer HTTP below 500.
+- **Image builds**: the project is prepared as the setup helper does (`package-lock.json`, gunicorn/uvicorn) and
+  the generated Dockerfile is built.
+- **Container starts**: started with `PORT` set as the Helm chart does, it answers HTTP at all.
+- **Expected endpoint answers correctly**: each case names, before the run, the path to call and the status codes
+  that count as correct (`"endpoint": {"path": "/", "status": [200]}`). A 404 or 401 is not a success. Lists made
+  before this rule (`cases.json`, `holdout.json`, `benchmark-3.json`) use `GET /` answering 2xx, and the summary
+  says so; every new list must define its endpoints, or the run stops.
+- **Application tests**: the generated test step in the generated CI image: tests pass, there are no tests (a
+  warning in CI), or they fail. "No tests" is counted separately, never as passing.
+- **First-run pipeline and container success**: all of the above with nothing changed by hand: tests pass or
+  there are none, the image builds, the endpoint answers correctly.
+- **Infrastructure deployment** is not measured: the container runs on the runner, nothing is deployed.
 
 `cases.json` lists each repository at a pinned commit, the expected detection, the layout that makes it
 interesting, and what it needs that no generator can supply (a database, API keys, start flags). Monorepo roots

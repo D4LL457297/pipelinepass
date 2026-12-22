@@ -22,10 +22,16 @@ const K = require(ROOT + '/gen.js');
 const [WORK, FILTER] = process.argv.slice(2);
 if (!WORK) { console.error('usage: node tests/realworld/run.mjs WORKDIR [filter]'); process.exit(2); }
 fs.mkdirSync(WORK + '/src', { recursive: true }); fs.mkdirSync(WORK + '/run', { recursive: true });
-const LIST = process.env.RW_CASES || 'cases.json';
+const LIST = process.env.RW_CASES || 'cases.json', LEGACY = ['cases.json', 'holdout.json', 'benchmark-3.json'];
 if (!/^[\w-]+\.json$/.test(LIST)) { console.error('RW_CASES: a file name in tests/realworld/'); process.exit(2); }
 const cases = JSON.parse(fs.readFileSync(ROOT + '/tests/realworld/' + LIST, 'utf8'))
   .map(c => Object.assign({ id: (c.repo + (c.path ? '/' + c.path : '')).replace(/[^\w.-]+/g, '_') }, c))
+  // The endpoint to call and the answers that count as correct are written down before a benchmark runs. Lists made
+  // before that rule (cases.json, holdout.json, benchmark-3.json) use GET / answering 2xx, marked as a default.
+  .map(c => {
+    if (!c.endpoint && !LEGACY.includes(LIST)) throw new Error(c.repo + (c.path ? '/' + c.path : '') + ': no "endpoint" ({"path": "/", "status": [200]}): define it before the run');
+    return Object.assign(c, { endpoint: c.endpoint || { path: '/', status: '2xx', defaulted: true } });
+  })
   .filter((c, i) => !FILTER || (/^\d+$/.test(FILTER) ? i === +FILTER : c.id.includes(FILTER)));
 // Proxy and CA for builds behind an intercepting proxy (empty when there is none).
 const PX = process.env.https_proxy || process.env.HTTPS_PROXY || '', CA = process.env.PP_CA || '';
@@ -117,13 +123,14 @@ async function deploy(c, st, dir, log) {
     const ps = sh('docker', ['inspect', '-f', '{{.State.Running}}', img]).stdout.trim();
     if (ps !== 'true') break;
     hostPort = hostPort || (sh('docker', ['port', img, port + '/tcp']).stdout.trim().split('\n')[0] || '').split(':').pop();
-    const cu = sh('curl', ['-s', '-o', '/dev/null', '-w', '%{http_code}', '--noproxy', '*', '-m', '5', 'http://127.0.0.1:' + hostPort + '/']);
+    const cu = sh('curl', ['-s', '-o', '/dev/null', '-w', '%{http_code}', '--noproxy', '*', '-m', '5', 'http://127.0.0.1:' + hostPort + c.endpoint.path]);
     if (cu.stdout && cu.stdout !== '000') answer = +cu.stdout;
   }
   const logs = sh('docker', ['logs', img]); fs.writeFileSync(log + '/3-run.log', logs.stdout + logs.stderr);
   sh('docker', ['rm', '-f', img]);
   if (answer == null) return { stage: 'run', tested, testCode, testOut, why: 'no HTTP answer on port ' + port, log: tail(logs.stdout + logs.stderr) };
-  return Object.assign({ stage: 'ok', tested, testCode, testOut, http: answer }, answer >= 500 ? { log: tail(logs.stdout + logs.stderr) } : {});
+  const want = c.endpoint.status, correct = want === '2xx' ? answer >= 200 && answer < 300 : want.includes(answer);
+  return Object.assign({ stage: 'ok', tested, testCode, testOut, http: answer, endpoint: c.endpoint.path, correct }, correct ? {} : { log: tail(logs.stdout + logs.stderr) });
 }
 
 // ---------- run
@@ -156,13 +163,13 @@ for (const c of cases) {
     if (e.start && !s.start.includes(e.start)) miss.push('start "' + s.start + '" (expected ' + e.start + ')');
     if (e.gomain && s.gomain !== e.gomain) miss.push('build path ' + (s.gomain || 'none') + ' (expected ' + e.gomain + ')');
   }
-  const res = { id: c.id, repo: c.repo, path: c.path || '', sha, expected: c.expect, layout: c.layout || 'standard', needs: c.needs || '', detected: { lang, fw: s.fw, start: s.start, gomain: s.gomain, port: s.port, found: d.found }, detectOk: miss.length === 0, miss, pageErrors: d.errors };
+  const res = { id: c.id, repo: c.repo, path: c.path || '', sha, expected: c.expect, endpoint: c.endpoint, layout: c.layout || 'standard', needs: c.needs || '', detected: { lang, fw: s.fw, start: s.start, gomain: s.gomain, port: s.port, found: d.found }, detectOk: miss.length === 0, miss, pageErrors: d.errors };
   if (lang && !process.env.RW_DETECT_ONLY) { try { res.deploy = await deploy(c, s, dir, log); } catch (x) { res.deploy = { stage: 'harness', why: x.message }; } }
   results.push(res);
-  console.log([c.id.padEnd(58), res.detectOk ? 'detect ok ' : 'DETECT ✗  ', res.deploy ? (res.deploy.stage === 'ok' ? 'deploy ok (HTTP ' + res.deploy.http + ')' : 'deploy ✗ ' + res.deploy.stage + ': ' + res.deploy.why) : '-', res.deploy && res.deploy.testCode != null ? ({ 0: '[tests pass]', 77: '[no tests: warning]' }[res.deploy.testCode] || '[tests failed]') : ''].join(' '), miss.join('; '));
+  console.log([c.id.padEnd(58), res.detectOk ? 'detect ok ' : 'DETECT ✗  ', res.deploy ? (res.deploy.stage === 'ok' ? 'container ok (' + res.deploy.endpoint + ' HTTP ' + res.deploy.http + (res.deploy.correct ? ', as expected)' : ', not as expected)') : 'deploy ✗ ' + res.deploy.stage + ': ' + res.deploy.why) : '-', res.deploy && res.deploy.testCode != null ? ({ 0: '[tests pass]', 77: '[no tests: warning]' }[res.deploy.testCode] || '[tests failed]') : ''].join(' '), miss.join('; '));
   fs.writeFileSync(path.join(WORK, 'results.json'), JSON.stringify(results, null, 1));
   // on a failure, what went wrong goes in the log too (artifacts aren't always reachable)
-  if (res.deploy && (res.deploy.stage !== 'ok' || res.deploy.http >= 500 || ![0, 77].includes(res.deploy.testCode))) {
+  if (res.deploy && (res.deploy.stage !== 'ok' || !res.deploy.correct || ![0, 77].includes(res.deploy.testCode))) {
     if (![0, 77].includes(res.deploy.testCode)) console.log('--- test step (exit ' + res.deploy.testCode + '):\n' + (res.deploy.testOut || ''));
     if (res.deploy.log) console.log('--- ' + res.deploy.stage + ':\n' + res.deploy.log);
   }
