@@ -54,6 +54,14 @@ GitHub Release; the live site shows its version in the footer.
   The page's examples now live in `examples/try/` and are built into the page.
 - **Return to my project.** After you try an example, one button brings back the readiness check of your own
   project, from the folder already read. Without a project of yours checked, it closes the example.
+  While an example is shown, Generate pipeline reads *Continue with my settings*, since it uses yours, not the
+  example's.
+- **Flask entry points.** `app.py` was skipped entirely, so `app = Flask(...)` in it got an "Assumed, not found"
+  warning, and an `app.py` factory got `app:app`, which doesn't exist. Now: `wsgi.py` first (`wsgi:app`), then the
+  app defined in a top-level file (`app:app`, `app:create_app()`, `app:make_app()`), then in a package
+  (`package:create_app()`). Two separate definitions are no longer guessed between: the readiness check lists
+  them and asks you to choose. Browser tests cover each case, and a factory sample app is built and started as
+  a container in CI with the detected command.
 - **No "first-run failures already handled" in the page's description or the error guides.** They now mention
   the readiness check instead.
 - **TypeScript Express.** An Express app written in TypeScript (a `tsconfig.json` and a `build` script) is now

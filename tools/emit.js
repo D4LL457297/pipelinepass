@@ -6,6 +6,7 @@
 const KG = require('../gen.js');
 const fs = require('fs'), path = require('path');
 const [what, out] = process.argv.slice(2);
+const FACTORY_START = 'gunicorn --bind 0.0.0.0:8000 app:create_app()';
 fs.mkdirSync(out, { recursive: true });
 
 if (what === 'lint') {
@@ -36,10 +37,13 @@ if (what === 'lint') {
   // python-pyproject: a Flask app with only a pyproject.toml, started from an application factory
   // node-express-ts: TypeScript Express, started by its start script once the image has compiled it
   // node-ready: the page's "Ready to deploy" example (examples/try/ready), with the settings the page detects for it
+  // python-factory: a Flask app factory in app.py, with the start command the page detects for it
+  // (tools/test-readiness.mjs drops examples/python-factory and checks it gets exactly FACTORY_START)
+  const factory = what === 'python-factory';
   const pyproject = what === 'python-pyproject', expressTs = what === 'node-express-ts', ready = what === 'node-ready';
-  const [lang, fw] = pyproject ? ['python', 'flask'] : ready ? ['node', 'express'] : what.split('-');
+  const [lang, fw] = pyproject || factory ? ['python', 'flask'] : ready ? ['node', 'express'] : what.split('-');
   if (!KG.LANGS[lang] || (fw && !KG.FWS[lang][fw])) throw new Error('unknown sample ' + what);
-  const S = Object.assign({ app: 'kg-sample', fw }, pyproject ? { start: 'gunicorn --bind 0.0.0.0:8000 hello:create_app()' } : expressTs || ready ? { start: 'npm start' } : {});
+  const S = Object.assign({ app: 'kg-sample', fw }, pyproject ? { start: 'gunicorn --bind 0.0.0.0:8000 hello:create_app()' } : factory ? { start: FACTORY_START } : expressTs || ready ? { start: 'npm start' } : {});
   const g = KG.generate(Object.assign({ ci: 'gitlab', lang, deploy: 'helm', ingress: true, hpa: true }, S));
   let dir = path.join(__dirname, '..', 'examples', ready ? 'try/ready' : what);
   if (!fs.existsSync(dir)) dir = path.join(__dirname, '..', 'examples', lang);

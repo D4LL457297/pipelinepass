@@ -2790,7 +2790,7 @@ fi
   // What a dropped project needs before its first deploy can work, read from its files in the browser:
   // services it connects to, settings it reads from the environment (names only: values are never kept),
   // and what PipelinePass can't build yet. Pure: the page and the tests hand it the same scan.
-  //   cfg:  the settings (lang, fw, start, ...) after detection; det: { lang, mono, startFound }
+  //   cfg:  the settings (lang, fw, start, ...) after detection; det: { lang, mono, startFound, startChoices }
   //   scan: { files: { path: text }, paths: [every path walked], truncated }
   // Returns { verdict: 'ready' | 'config' | 'unsupported', checks: [...], env: [...], services: [...], actions: [...] }
   // Each check: { group, label, status: 'ready' | 'config' | 'missing' | 'unsupported' | 'info', detail }.
@@ -2836,7 +2836,9 @@ fi
       add('Project', L.label.replace(/ \(.*\)/, '') + ' detected', 'ready', '');
       const fw = FWS[c.lang][c.fw];
       if (fw) add('Project', fw.label === 'Other' ? 'No framework (built as plain ' + L.label.replace(/ [\d.]+.*$/, '') + ')' : fw.label + ' detected', 'ready', c.gomain && c.gomain !== '.' ? 'Builds ' + c.gomain : '');
-      if (c.lang === 'node' || c.lang === 'python') add('Project', 'Startup command', det.startFound === false ? 'config' : 'ready',
+      if ((det.startChoices || []).length > 1) add('Project', 'Startup command: ' + det.startChoices.length + ' possible entry points', 'config',
+        'Found ' + det.startChoices.map(x => '`' + x + '`').join(', ') + '. PipelinePass won\'t guess: set the one to run under Customize (start command), e.g. `gunicorn --bind 0.0.0.0:' + c.port + ' ' + det.startChoices[0] + '`.');
+      else if (c.lang === 'node' || c.lang === 'python') add('Project', 'Startup command', det.startFound === false ? 'config' : 'ready',
         det.startFound === false ? 'Not found in your project: PipelinePass assumes `' + c.start + '`. Check it, or set it under Customize.' : '`' + c.start + '`');
     }
 
@@ -3094,7 +3096,7 @@ fi
     const summary = [
       ['Framework', blocked.length ? S('block', 'Not found', blocked[0].detail) : S('ok', fwc ? fwc.label : 'Detected')],
       ['Docker compatibility', !lang ? S('block', '-') : worst(proj) === 'block' ? S('block', 'Not supported yet', proj.filter(x => x.status === 'unsupported').map(x => x.label).join(', ')) : worst(proj) === 'warn' ? S('warn', 'Supported, with notes', proj.map(x => x.label).join(', ')) : S('ok', 'Supported')],
-      ['Application entry point', !lang ? S('block', '-') : checks.some(x => /^Start script runs /.test(x.label)) ? S('warn', checks.find(x => /^Start script runs /.test(x.label)).label.replace('runs', 'uses a development tool,'), 'Only production dependencies are in the image: start the built app instead (node dist/server.js, say)') : entries.length > 1 ? S('warn', entries.length + ' programs: choose one', entries.join(', ')) : det.startFound === false ? S('warn', 'Assumed, not found', c.start) : S('ok', 'Detected', c.lang === 'go' ? (c.gomain || '.') : c.lang === 'java' ? 'the Spring Boot / Maven jar' : c.start)],
+      ['Application entry point', !lang ? S('block', '-') : checks.some(x => /^Start script runs /.test(x.label)) ? S('warn', checks.find(x => /^Start script runs /.test(x.label)).label.replace('runs', 'uses a development tool,'), 'Only production dependencies are in the image: start the built app instead (node dist/server.js, say)') : entries.length > 1 ? S('warn', entries.length + ' programs: choose one', entries.join(', ')) : (det.startChoices || []).length > 1 ? S('warn', det.startChoices.length + ' possible entry points: choose one', det.startChoices.join(', ') + '. Set it under Customize (start command), e.g. gunicorn --bind 0.0.0.0:' + c.port + ' ' + det.startChoices[0]) : det.startFound === false ? S('warn', 'Assumed, not found', c.start) : S('ok', 'Detected', c.lang === 'go' ? (c.gomain || '.') : c.lang === 'java' ? 'the Spring Boot / Maven jar' : c.start)],
       ['Database', !dbs.length && optDb.length && goConnects ? S('warn', optDb.map(x => x.label.replace(/ when configured$/, '')).join(' and ') + ' likely required', 'The code opens a database connection (' + goConnects + '), and its address comes from settings PipelinePass can\'t see') : dbs.length ? S('warn', dbs.map(x => x.label).join(' and ') + ' required', dbs.map(x => x.why[0]).join('; ')) : sqlite ? S('warn', 'SQLite file', 'Lost on every deploy unless it lives on a volume') : optDb.length ? S('ok', 'Optional', optDb.map(x => x.label).join(', ')) : S('ok', 'None needed')],
       ['Other services', others.length ? S('warn', others.map(x => x.label).join(', ') + ' required', others.map(x => x.why[0]).join('; ')) : S('ok', 'None found')],
       ['Environment variables', missing ? S('warn', missing + ' missing', essential.map(e => e.name).join(', ')) : review.length ? S('note', review.length + ' to review', review.slice(0, 6).map(e => e.name).join(', ')) : S('ok', 'None required')],

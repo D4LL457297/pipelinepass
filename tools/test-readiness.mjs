@@ -162,11 +162,13 @@ try {
     await drop(page, P.django);
     await page.locator('#ex-b button', { hasText: 'Ready' }).click(); await page.waitForTimeout(300);
     check(/^Nothing that PipelinePass can see needs attention/.test(await page.locator('#rdy-n').textContent()) && await page.locator('#rdy-back').textContent() === 'Return to my project', 'example over your project: Return to my project offered');
+    check(await page.locator('#rdy-go').textContent() === 'Continue with my settings', 'while an example is shown, the button says it continues with your settings');
     await page.click('#ex-b button[data-ex="go"]'); await page.waitForTimeout(300);
     await page.click('#rdy-back'); await page.waitForTimeout(200);
     check(/PostgreSQL required/.test((await row(page, 'Database')).text) && /SECRET_KEY/.test((await row(page, 'Environment variables')).text), 'Return to my project: your project\'s report is back, after two examples');
     check(await page.locator('#rdy-ex').isHidden() && await page.locator('#rdy-back').isHidden() && await page.locator('#ex-b button[aria-pressed="true"]').count() === 0, 'Return to my project: the example note and button are gone');
     check(/Django/.test(await page.locator('#found').textContent()), 'Return to my project: what was detected in your folder is shown again');
+    check(await page.locator('#rdy-go').textContent() === 'Generate pipeline', 'Return to my project: the button is Generate pipeline again');
     await page.check('#rdy-cipg'); await page.waitForTimeout(200);
     check((await page.evaluate(() => window.ppState())).cipg === true, 'after returning, the report works as before (checkboxes change your settings)');
     check(errors.length === 0, 'Return to my project: no page errors' + (errors.length ? ' (' + errors[0] + ')' : ''));
@@ -235,6 +237,42 @@ try {
   // A Flask application factory
   { const { page } = await newPage(P.factory); await drop(page, P.factory);
     check((await page.evaluate(() => window.ppState())).start.endsWith(' flaskr:create_app()'), 'Flask application factory: gunicorn calls flaskr:create_app()');
+    await page.close(); }
+
+  // Flask entry points: what gunicorn runs, and the readiness row says Detected (not "Assumed") when it's found
+  const FL = 'from flask import Flask\n', REQ = 'flask\ngunicorn\n';
+  const flaskCases = [
+    ['app.py with app = Flask(...)', { 'app.py': FL + '\napp = Flask(__name__)\n' }, 'app:app'],
+    ['app.py with create_app()', { 'app.py': FL + '\n\ndef create_app():\n    app = Flask(__name__)\n    return app\n' }, 'app:create_app()'],
+    ['app.py with make_app()', { 'app.py': FL + '\n\ndef make_app(config=None):\n    return Flask(__name__)\n' }, 'app:make_app()'],
+    ['wsgi.py with the application', { 'wsgi.py': 'from shop import create_app\n\napp = create_app()\n', 'shop/__init__.py': FL + '\ndef create_app():\n    return Flask(__name__)\n' }, 'wsgi:app'],
+    ['wsgi.py next to app.py', { 'app.py': FL + '\napp = Flask(__name__)\n', 'wsgi.py': 'from app import app\n' }, 'wsgi:app'],
+    ['a package with create_app()', { 'shop/__init__.py': FL + '\n\ndef create_app():\n    return Flask(__name__)\n', 'shop/views.py': '' }, 'shop:create_app()'],
+    ['run.py using a package factory', { 'run.py': 'from shop import create_app\n\napp = create_app()\n', 'shop/__init__.py': FL + '\ndef create_app():\n    return Flask(__name__)\n' }, 'run:app'],
+  ];
+  for (const [what, files, want] of flaskCases) {
+    const d = make('flask-' + what.replace(/\W+/g, '-'), Object.assign({ 'requirements.txt': REQ }, files));
+    const { page } = await newPage(d); await drop(page, d);
+    const start = (await page.evaluate(() => window.ppState())).start, r = await row(page, 'Application entry point');
+    check(start === 'gunicorn --bind 0.0.0.0:8000 ' + want && r.status === 'ok' && /Detected/.test(r.text), 'Flask, ' + what + ': ' + want + ', detected (got ' + start + '; ' + r.text + ')');
+    await page.close();
+  }
+  // Two separate definitions: PipelinePass asks instead of guessing
+  for (const [what, files, list] of [
+    ['app.py and server.py each create an app', { 'app.py': FL + 'app = Flask(__name__)\n', 'server.py': FL + 'def create_app():\n    return Flask(__name__)\n' }, /app:app, server:create_app\(\)/],
+    ['two packages with create_app()', { 'api/__init__.py': FL + 'def create_app():\n    return Flask(__name__)\n', 'admin/__init__.py': FL + 'def create_app():\n    return Flask(__name__)\n' }, /(api|admin):create_app\(\), (api|admin):create_app\(\)/]]) {
+    const d = make('flask-' + what.replace(/\W+/g, '-'), Object.assign({ 'requirements.txt': REQ }, files));
+    const { page } = await newPage(d); await drop(page, d);
+    const r = await row(page, 'Application entry point');
+    check(r.status === 'warn' && /2 possible entry points: choose one/.test(r.text) && list.test(r.text), 'Flask, ' + what + ': asks to choose (' + r.text + ')');
+    await page.click('#rdy-review');
+    check(/won't guess/.test(await page.locator('#rdy-d').textContent()), 'Flask, ' + what + ': the details say what to set');
+    await page.close();
+  }
+  // The factory sample CI builds and starts as a container (tools/emit.js python-factory) gets this exact command
+  { const d = path.join(ROOT, 'examples', 'python-factory');
+    const { page } = await newPage(d); await drop(page, d);
+    check((await page.evaluate(() => window.ppState())).start === 'gunicorn --bind 0.0.0.0:8000 app:create_app()', 'examples/python-factory: detected as app:create_app(), the command its CI image starts with');
     await page.close(); }
 } finally { await browser.close(); server.close(); fs.rmSync(W, { recursive: true, force: true }); }
 console.log(failed ? failed + ' check(s) failed' : 'all readiness checks passed');

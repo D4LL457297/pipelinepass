@@ -1898,6 +1898,7 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
   // cmd/ (Go), <folder>/wsgi.py (Django) and .git/config. What it sets is recorded in prov, shown as Detected.
   async function detect(dir) {
     const names = new Set(), dirs = [], found = [];
+    let flaskChoices = [];  // Flask entry points to choose from, when there are several
     rd.scan = null; rd.det = null; $('rdy').hidden = true;
     for await (const [n, h] of dir.entries()) { names.add(n); if ((h.kind === 'directory' || h.isDirectory) && n[0] !== '.') dirs.push(n); }
     const readP = dir.readPath || (p => readAt(dir, p));
@@ -1956,16 +1957,32 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
       const proc = (await read('Procfile')).match(/^web:.*?\b(?:gunicorn|uvicorn)\b.*?\s([\w.]+:[\w]+)/m);
       const flaskApp = (await read('.flaskenv')).match(/^FLASK_APP=["']?([\w./]+?)(?:\.py)?(?::(\w+))?["']?\s*$/m);
       let mod = proc ? proc[1] : flaskApp ? flaskApp[1].replace(/\//g, '.') + ':' + (flaskApp[2] || 'app') : '';
-      // Flask: the usual entry files, then a package that creates the app in its __init__.py
-      if (!mod && S.fw === 'flask' && !names.has('app.py')) {
-        for (const f of ['wsgi', 'run', 'manage', 'main', 'server', 'application']) {
+      // Flask: wsgi.py first (an explicit entry point), then the app defined in one top-level file, then in one
+      // package's __init__.py. A file gives 'file:app' for a module-level app (or application) object, or
+      // 'file:create_app()' for a factory gunicorn calls (create_app or make_app, with no required arguments).
+      // Two separate definitions: ask, don't guess.
+      if (!mod && S.fw === 'flask') {
+        const target = (f, t) => {
+          const o = t.match(/^(app|application)\s*[:=]/m) || t.match(/^from\s+\S+\s+import\s+(?:[\w\s,(]*?\b)?(app|application)\b/m);
+          const fn = t.match(/^def (create_app|make_app)\(\s*(?:\w+\s*=[^)]*)?\)/m);
+          return o ? f + ':' + o[1] : fn ? f + ':' + fn[1] + '()' : '';
+        };
+        const defines = t => /\bFlask\(|^def (create_app|make_app)\(/m.test(t);
+        const top = [];
+        for (const f of ['wsgi', 'app', 'application', 'main', 'server', 'run', 'manage']) {
           if (!names.has(f + '.py')) continue;
-          if (/^\s*(?:app\s*=|from\s+\S+\s+import\s+(?:[\w\s,(]*\b)?app\b)/m.test(await read(f + '.py'))) { mod = f + ':app'; break; }
+          const t = await read(f + '.py'), x = target(f, t);
+          if (x) top.push({ x, def: defines(t), wsgi: f === 'wsgi' });
         }
-        if (!mod) for (const d of dirs.slice(0, 40)) if (/^app\s*=\s*Flask\(/m.test((await readP(d + '/__init__.py')) || '')) { mod = d + ':app'; break; }
-        // an application factory: gunicorn calls it ('pkg:create_app()')
-        if (!mod) for (const f of ['app', 'wsgi', 'main', 'server', 'application']) if (names.has(f + '.py') && /^def (create_app|make_app)\(\s*(\w+\s*=[^)]*)?\)/m.test(await read(f + '.py'))) { mod = f + ':' + RegExp.$1 + '()'; break; }
-        if (!mod) for (const d of dirs.slice(0, 40)) { const m = ((await readP(d + '/__init__.py')) || '').match(/^def (create_app|make_app)\(\s*(?:\w+\s*=[^)]*)?\)/m); if (m) { mod = d + ':' + m[1] + '()'; break; } }
+        const defs = top.filter(e => e.def);
+        if (top.some(e => e.wsgi)) mod = top.find(e => e.wsgi).x;
+        else if (defs.length > 1) flaskChoices = defs.map(e => e.x);
+        else if (top.length) mod = (defs[0] || top[0]).x;
+        else {
+          const pk = [];
+          for (const d of dirs.slice(0, 40)) { const t = (await readP(d + '/__init__.py')) || ''; const x = defines(t) && target(d, t); if (x) pk.push(x); }
+          if (pk.length > 1) flaskChoices = pk; else if (pk.length) mod = pk[0];
+        }
       }
       if (!mod && S.fw === 'fastapi') mod = names.has('main.py') ? '' : names.has('app.py') ? 'app:app' : (await readP('app/main.py')) != null ? 'app.main:app' : '';
       if (mod && S.fw === 'fastapi') S.start = 'uvicorn ' + mod + ' --host 0.0.0.0 --port ' + port;
@@ -2004,7 +2021,7 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
     syncForm(); window.ppRender();
     $('found').textContent = mono ? 'This folder holds several apps (' + mono + '). Drop the folder of the app to deploy.'
       : lang || ci ? 'Picked: ' + found.join(', ') + '.' + hint : 'No Node.js, Python, Go or Java project found in that folder.';
-    rd.det = { lang, mono, startFound: lang === 'node' ? !hint : lang === 'python' ? !!S.start : true };
+    rd.det = { lang, mono, startFound: lang === 'node' ? !hint : lang === 'python' ? !!S.start : true, startChoices: flaskChoices };
     rd.scan = null; $('rdy').hidden = true;
     try { rd.scan = await rdScan(dir); } catch (x) { rd.scan = null; }
     // a port written in the code wins over the default: the app listens there whatever PORT says
@@ -2049,6 +2066,8 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
   }
   function rdRender(r) {
     const box = $('rdy'); rd.last = r;
+    // while an example is shown, the button keeps your own settings: say so
+    $('rdy-go').textContent = rd.example ? 'Continue with my settings' : 'Generate pipeline';
     const I = { ok: '✅', warn: '⚠️', block: '⛔', note: 'ℹ️' };
     const tb = $('rdy-t'); tb.textContent = '';
     for (const x of r.summary) {
