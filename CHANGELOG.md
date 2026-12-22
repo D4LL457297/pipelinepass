@@ -4,6 +4,22 @@ Versions follow `MAJOR.MINOR.PATCH`. While PipelinePass is in beta the major ver
 new features bump the middle number, fixes bump the last one. Every release is a git tag and a
 GitHub Release; the live site shows its version in the footer.
 
+## Unreleased
+
+- **Application readiness comes first.** The home page now asks "Is your application ready to deploy?" and leads
+  with *Check my application*, next to *Generate a pipeline*. A new *Check your application* section, above both
+  Quick start and Customize, holds the folder drop, a *Choose folder* button and the readiness table. *Choose
+  folder* now works in every browser: browsers without a folder picker get a folder field, read in the page and
+  never uploaded. Customize has its own *Choose project folder* button in the configuration step.
+- **Try an example project.** Four small bundled projects show the readiness check without giving the page a
+  folder: Django with PostgreSQL not configured, Node.js with no lockfile, Go with a port written in the code,
+  and an app that's ready to deploy. They're checked exactly like a folder of yours, and your own settings stay
+  as they were.
+- **Claims match the benchmarks.** "Classic first-run failures already handled" is gone. The page now says
+  which pipeline failures the generated files handle, and that your app's own needs (a database, services,
+  settings) aren't set up for you: the readiness check lists them before you deploy.
+- Django's `tests.py` and Java's `*Test.java` files now count as tests in the readiness table.
+
 ## 0.14.0 (2026-12-22)
 
 - **Application readiness, before the install command.** Drop your project folder and PipelinePass now shows

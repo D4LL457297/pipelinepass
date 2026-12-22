@@ -101,10 +101,36 @@ try {
     check(await page.locator('#r-one').isVisible() && await page.locator('#r-one').evaluate(e => { const b = e.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; }), 'Generate pipeline brings the install command into view');
     // Customize: the same table, under the configuration
     await page.click('.mswitch button[data-mode="pro"]');
-    check(await page.locator('#rdy').isVisible() && await page.locator('#czrun #rdy').count() === 1, 'Customize: the same readiness table is shown under the configuration');
+    check(await page.locator('#rdy').isVisible() && await page.locator('#check #rdy').count() === 1, 'Customize: the readiness table stays shown (one section for both flows)');
+    check(await page.locator('#c-pick').isVisible() && await page.locator('#drop-pick').isVisible(), 'Customize: a folder button right in the configuration step, and the one in Check your application');
     await page.click('#rdy-go'); await page.waitForTimeout(600);
     check(await page.locator('#c-one').evaluate(e => { const b = e.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; }), 'Customize: Generate pipeline brings the install command into view');
     check(errors.length === 0, 'Django: no page errors' + (errors.length ? ' (' + errors[0] + ')' : ''));
+    await page.close(); }
+
+  // The hero leads with readiness; examples work without a folder and change nothing
+  { const { page, errors } = await newPage(P.django);
+    check(/Is your application ready to deploy\?/.test(await page.locator('.hero h1').textContent()), 'hero: asks whether your application is ready to deploy');
+    check(await page.locator('#cta-check').getAttribute('href') === '#check' && await page.locator('#cta-gen').getAttribute('href') === '#start', 'hero: Check my application and Generate a pipeline');
+    check(/No account required/.test(await page.locator('.hero .priv').textContent()), 'hero: free, no account, code stays on your computer');
+    await page.click('.mswitch button[data-mode="easy"]');
+    check(await page.locator('#drop-pick').isVisible(), 'Quick start: Choose folder is visible (every browser: picker or folder field)');
+    check(await page.locator('#ex-b button').count() === 4, 'four example projects offered');
+    const before = JSON.stringify(await page.evaluate(() => window.ppState()));
+    await page.locator('#ex-b button', { hasText: 'Django' }).click(); await page.waitForTimeout(300);
+    check(await page.locator('#rdy').isVisible() && /PostgreSQL required/.test((await row(page, 'Database')).text) && /missing/.test((await row(page, 'Environment variables')).text), 'Django example: PostgreSQL and missing settings shown');
+    check(/Example project "shop"/.test(await page.locator('#rdy-ex').textContent()), 'Django example: labelled as an example');
+    check(JSON.stringify(await page.evaluate(() => window.ppState())) === before, 'trying an example leaves your own settings unchanged');
+    await page.locator('#ex-b button', { hasText: 'no lockfile' }).click(); await page.waitForTimeout(300);
+    check(/No lockfile/.test((await row(page, 'Dependencies')).text), 'Node example: missing lockfile shown');
+    await page.locator('#ex-b button', { hasText: 'port' }).click(); await page.waitForTimeout(300);
+    check(/80/.test((await row(page, 'Deployment port')).text) && /main\.go/.test((await row(page, 'Deployment port')).text), 'Go example: the port written in the code shown');
+    await page.locator('#ex-b button', { hasText: 'Ready' }).click(); await page.waitForTimeout(300);
+    check(/^Nothing that PipelinePass can see needs attention/.test(await page.locator('#rdy-n').textContent()), 'ready example: nothing needs attention (' + await page.locator('#rdy-n').textContent() + ')');
+    check(JSON.stringify(await page.evaluate(() => window.ppState())) === before, 'after four examples, your settings are still unchanged');
+    await page.click('.mswitch button[data-mode="pro"]');
+    check(await page.locator('#ex-b').isVisible() && await page.locator('#rdy').isVisible(), 'Customize: examples and the readiness table are there too');
+    check(errors.length === 0, 'examples: no page errors' + (errors.length ? ' (' + errors[0] + ')' : ''));
     await page.close(); }
 
   // Tests that need Google Cloud settings

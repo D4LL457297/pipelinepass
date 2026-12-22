@@ -204,10 +204,10 @@ footer a{color:var(--ink)}
 </div></header>
 <section class="hero"><div class="wrap">
   <div>
-    <h1>Your CI/CD pipeline, set up in minutes.</h1>
-    <p>Pick your CI, language and where it runs. Get the pipeline, Dockerfile and deploy setup with the classic first-run failures already handled, and one command that connects it all.</p>
-    <div class="cta"><a class="cta1" href="#start" id="cta-gen">Generate my pipeline <span>Free</span></a><a class="cta2" href="#fix">Fix a CI/CD error</a></div>
-    <p class="priv"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><rect x="3" y="8" width="12" height="8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5.5 8V5.5a3.5 3.5 0 017 0V8" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>Your code never leaves your computer.</p>
+    <h1>Is your application ready to deploy?</h1>
+    <p>Check your project for missing dependencies, database requirements, environment variables and deployment problems. Then generate a CI/CD pipeline tailored to your application.</p>
+    <div class="cta"><a class="cta1" href="#check" id="cta-check">Check my application</a><a class="cta2" href="#start" id="cta-gen">Generate a pipeline</a></div>
+    <p class="priv"><svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><rect x="3" y="8" width="12" height="8" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M5.5 8V5.5a3.5 3.5 0 017 0V8" fill="none" stroke="currentColor" stroke-width="1.8"/></svg>Free · No account required · Your source code stays on your computer</p>
   </div>
   <div class="bigscr" aria-hidden="true">
     <div class="bs-bezel"><div class="bs-glass">
@@ -288,6 +288,21 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 .drop b{color:var(--ink)}
 .drop button{margin-top:6px;min-height:36px;padding:0 12px;border:1px solid var(--ink);background:var(--card);color:var(--ink);font:600 13px Inter,sans-serif;border-radius:8px}
 .drop .found{margin-top:6px;color:var(--ink);font-weight:600}
+.check{padding:36px 0 8px}
+.check-h h2{font-size:clamp(26px,3.2vw,36px);margin:0}
+.check-h p{margin:6px 0 0;color:var(--mute);font-size:16px;max-width:70ch}
+.check-g{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:16px;margin-top:16px}
+@media(max-width:760px){.check-g{grid-template-columns:minmax(0,1fr)}}
+.check .drop{margin-top:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px}
+.check .drop span,.examples span{font-size:12.5px;color:var(--mute)}
+.examples{border:1px solid var(--line);border-radius:12px;padding:14px;display:flex;flex-direction:column;gap:8px;font-size:14px}
+.ex-b{display:flex;flex-wrap:wrap;gap:6px}
+.ex-b button{min-height:36px;padding:0 12px;border:1px solid var(--line);background:var(--card);color:var(--ink);font:500 13px Inter,sans-serif;border-radius:8px;cursor:pointer}
+.ex-b button[aria-pressed=true]{border-color:var(--ink);font-weight:700}
+.pickfolder{min-height:36px;padding:0 12px;border:1px solid var(--ink);background:var(--card);color:var(--ink);font:600 13px Inter,sans-serif;border-radius:8px;cursor:pointer}
+.dropnote{margin:14px 0 0;font-size:14px;color:var(--mute)}
+.rdy-ex{margin:0 0 8px;font-size:13px;color:var(--mute)}
+.check .rdy{margin-top:16px}
 .rdy{margin-top:12px;text-align:left;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
 .rdy h4{margin:0 0 8px;font:700 15px Inter,sans-serif}
 .rdy table{width:100%;border-collapse:collapse;font-size:13.5px}
@@ -296,7 +311,7 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 .rdy td small{display:block;color:var(--mute);font-size:12px;margin-top:1px;overflow-wrap:anywhere}
 .rdy .rdy-n{margin:10px 0 0;font-weight:700}
 .rdy .rdy-b{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
-.rdy .rdy-b button{margin:0}
+.rdy .rdy-b button{margin:0;min-height:36px;padding:0 12px;border:1px solid var(--ink);background:var(--card);color:var(--ink);font:600 13px Inter,sans-serif;border-radius:8px;cursor:pointer}
 .rdy .rdy-b button.go{background:var(--ink);color:var(--bg)}
 .rdy-pick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;font-size:13px}
 .rdy-pick button{margin:0;min-height:30px;font:500 12.5px "JetBrains Mono",monospace}
@@ -430,6 +445,36 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 @media(max-width:860px){.vs-grid{grid-template-columns:minmax(0,1fr)}.vs-arrow{justify-self:center;transform:rotate(90deg)}}
 </style>
 
+<section class="check" id="check"><div class="wrap">
+  <div class="check-h">
+    <h2>Check your application</h2>
+    <p>See what your app needs before its first deployment: database, services, settings, tests, ports and dependencies. It also picks your stack for the pipeline below.</p>
+  </div>
+  <div class="check-g">
+    <div class="drop" id="drop">
+      <b>Drop your project folder here</b><br>
+      <button type="button" class="pickfolder" id="drop-pick">Choose folder</button>
+      <input type="file" id="drop-input" webkitdirectory multiple hidden>
+      <span>Read in your browser: nothing is uploaded, and files holding real secrets (.env, .env.production, ...) are never opened.</span>
+      <div class="found" id="found"></div>
+    </div>
+    <div class="examples">
+      <b>No folder at hand? Try an example project</b>
+      <div class="ex-b" id="ex-b"></div>
+      <span>Small bundled projects, checked exactly as your own folder would be.</span>
+    </div>
+  </div>
+  <div class="rdy" id="rdy" hidden aria-live="polite">
+    <p class="rdy-ex" id="rdy-ex" hidden></p>
+    <h4>Your application readiness</h4>
+    <table><tbody id="rdy-t"></tbody></table>
+    <div class="rdy-pick" id="rdy-pick"></div>
+    <p class="rdy-n" id="rdy-n"></p>
+    <div class="rdy-b"><button type="button" id="rdy-review" aria-expanded="false">Review requirements</button><button type="button" class="go" id="rdy-go">Generate pipeline</button></div>
+    <div id="rdy-d" hidden></div>
+  </div>
+</div></section>
+
 <section class="modes" id="start"><div class="wrap">
   <div class="mswitch" role="group" aria-label="Mode">
     <button type="button" data-mode="easy">Quick start<small>tap your tools, done</small></button>
@@ -448,22 +493,7 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
     <div class="pick"><h3>Deployment target</h3><div class="tiles" id="q-run"></div></div>
     <div class="pick"><h3>Deployment strategy</h3><div class="tiles" id="q-strat"></div></div>
     <div class="pick"><h3>Optional features <button type="button" id="q-none">Clear all</button></h3><div class="tiles" id="q-add"></div></div>
-    <div class="drop" id="drop">
-      <b>Not sure?</b> Drop your project folder here and we'll pick for you.<br>
-      <span>We read file names, a few config files and your git remote, right here in your browser. Nothing is uploaded. Then the planned changes show which of your files it would touch.</span><br>
-      <button type="button" id="drop-pick" hidden>Choose folder</button>
-      <div class="found" id="found"></div>
-      <div id="rdy-easy"></div>
-      <div class="rdy" id="rdy" hidden aria-live="polite">
-        <h4>Your application readiness</h4>
-        <table><tbody id="rdy-t"></tbody></table>
-        <div class="rdy-pick" id="rdy-pick"></div>
-        <p class="rdy-n" id="rdy-n"></p>
-        <div class="rdy-b"><button type="button" id="rdy-review" aria-expanded="false">Review requirements</button><button type="button" class="go" id="rdy-go">Generate pipeline</button></div>
-        <div id="rdy-d" hidden></div>
-        <p class="rdy-x">Read in your browser from your folder: nothing is uploaded, and files holding real secrets (.env, .env.production, ...) are never opened.</p>
-      </div>
-    </div>
+    <p class="dropnote"><b>Not sure?</b> <a href="#check">Check your application</a> and we'll pick for you.</p>
   </div>
   <aside class="ready" aria-live="polite">
     <div class="ready-h"><b>✓ Ready</b><span id="r-label"></span></div>
@@ -603,7 +633,7 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 <section class="czrun pro-only" id="czrun"><div class="wrap">
   <h2>Review, then run it</h2>
   <div class="czsteps">
-    <div class="st"><i>1</i><h4>Check your configuration</h4><div><div class="cfgsum" id="c-sum"></div><div id="rdy-pro"></div></div></div>
+    <div class="st"><i>1</i><h4>Check your configuration</h4><div><div class="cfgsum" id="c-sum"></div><p class="dropnote"><button type="button" class="pickfolder" id="c-pick">Choose project folder</button> to check your application and fill these in from it. <a href="#check">Or try an example</a>.</p></div></div>
     <div class="st"><i>2</i><h4>Review the planned changes</h4><div><details class="plan" id="c-plan" open><summary></summary><div class="plan-b"></div></details></div></div>
     <div class="st"><i>3</i><h4 class="r-cmdh">Copy the dry-run command</h4><div>
       <div class="runas" role="group" aria-label="How to run it"><button type="button" data-run="dry">Dry run first<small>shows every change, makes none</small></button><button type="button" data-run="real">Run it<small>writes the files, asks before setup</small></button></div>
@@ -661,7 +691,7 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 </style>
 <section class="why" id="why"><div class="wrap">
   <div class="why-grid">
-    <div class="why-card"><i data-icon="wrench"></i><h3>Classic failures handled</h3><p>Docker-in-Docker, pull secrets, non-root users, stuck deploys: fixed in the files before you push.</p></div>
+    <div class="why-card"><i data-icon="wrench"></i><h3>Common pipeline failures handled</h3><p>Docker-in-Docker, pull secrets, non-root users, stuck deploys: fixed in the files before you push. What your app itself needs, such as a database or settings, the readiness check lists instead.</p></div>
     <div class="why-card"><i data-icon="shield"></i><h3>Secure by default</h3><p>Non-root images, a Trivy gate, a deploy login limited to your app, and no stored cloud keys on GitHub.</p></div>
     <div class="why-card"><i data-icon="search"></i><h3>Look before you run</h3><p>Read the script, download the files, or do a dry run that shows every change and makes none.</p></div>
     <div class="why-card"><i data-icon="folder"></i><h3>Your files, no lock-in</h3><p>Plain YAML, a Dockerfile and deploy files in your repo. No account, nothing of ours in your pipeline.</p></div>
@@ -695,7 +725,7 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 @media(max-width:760px){.dark .wrap{grid-template-columns:minmax(0,1fr);gap:24px}}
 </style>
 <section class="dark" id="handled"><div class="wrap">
-  <div><div class="big" id="hcount">0</div><h2>failures you won't hit with this stack</h2><p class="lead">Each one costs engineers an afternoon of search, push, fail. The list follows your stack.</p></div>
+  <div><div class="big" id="hcount">0</div><h2>pipeline failures handled in the generated files</h2><p class="lead">Each one costs engineers an afternoon of search, push, fail. The list follows your stack. Your app's own needs, such as a database, services or settings, aren't set up for you: <a href="#check">check your application</a> to see them before you deploy.</p></div>
   <div><div class="hl short" id="hl"></div><button type="button" class="hlmore" id="hl-more"></button></div>
 </div></section>
 
@@ -1657,7 +1687,7 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
     const files = rows.filter(r => r[1] === 'create' && !/\s/.test(r[0])).length, cond = n('createif') + n('modifyif');
     const head = [files ? files + ' file' + (files > 1 ? 's' : '') + ' to create' : '', cond ? cond + ' only if missing' : '', n('configure') ? n('configure') + ' to configure' : '',
       n('confirm') ? n('confirm') + ' to confirm' : '', n('same') ? n('same') + ' unchanged' : ''].filter(Boolean).join(' · ');
-    const where = folder ? (map ? 'Checked against your folder "' + esc(folder.name) + '"' : 'Checking your folder…') : 'Not checked against your project yet: drop your folder on the page to see which files already exist. If one of yours is different, it asks before replacing it';
+    const where = folder ? (map ? 'Checked against your folder "' + esc(folder.name) + '"' : 'Checking your folder…') : 'Not checked against your project yet: choose your folder under Check your application to see which files already exist. If one of yours is different, it asks before replacing it';
     ['r', 'c'].forEach(x => {
       const d = $(x + '-plan');
       d.querySelector('summary').innerHTML = '<b>Planned changes</b><span>' + head + '</span>';
@@ -1936,7 +1966,7 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
     rdShow();
   }
   // ---- application readiness: what the app needs before its first deploy, from the dropped folder
-  const rd = { det: null, scan: null, last: null };
+  const rd = { det: null, scan: null, last: null, example: null };
   async function rdScan(root) {
     const files = {}, paths = []; let bytes = 0, truncated = false;
     const walk = async (dir, rel, depth) => {
@@ -1964,7 +1994,11 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
   function rdShow() {
     const box = $('rdy');
     if (!rd.scan || !rd.det || (!rd.det.lang && !rd.det.mono)) { box.hidden = true; rd.last = null; return; }
-    const r = K.readiness(S, rd.det, rd.scan); rd.last = r;
+    rd.example = null; $('rdy-ex').hidden = true; document.querySelectorAll('#ex-b button').forEach(b => b.setAttribute('aria-pressed', 'false'));
+    rdRender(K.readiness(S, rd.det, rd.scan));
+  }
+  function rdRender(r) {
+    const box = $('rdy'); rd.last = r;
     const I = { ok: '✅', warn: '⚠️', block: '⛔', note: 'ℹ️' };
     const tb = $('rdy-t'); tb.textContent = '';
     for (const x of r.summary) {
@@ -1977,7 +2011,7 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
     const d = $('rdy-d'); d.textContent = '';
     // several programs: the user chooses which to deploy (Customize shows it as the build path)
     const ch = $('rdy-pick'); ch.textContent = '';
-    if (r.entries && r.entries.length > 1) {
+    if (r.entries && r.entries.length > 1 && !rd.example) {
       const t = document.createElement('span'); t.textContent = 'Which program is the app to deploy? '; ch.appendChild(t);
       for (const e of r.entries.slice(0, 8)) {
         const b = document.createElement('button'); b.type = 'button'; b.textContent = e; b.setAttribute('aria-pressed', String((S.gomain || '.') === e));
@@ -1994,7 +2028,83 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
   $('rdy-review').addEventListener('click', e => { const d = $('rdy-d'); d.hidden = !d.hidden; e.currentTarget.setAttribute('aria-expanded', String(!d.hidden)); });
   $('rdy-go').addEventListener('click', () => { const t = document.body.classList.contains('m-pro') ? $('c-one') : $('r-one'); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
   window.ppReadiness = () => rd.last;
-  window.ppReadinessRefresh = () => { if (rd.scan && !$('rdy').hidden) rdShow(); };
+  window.ppReadinessRefresh = () => { if (rd.scan && !rd.example && !$('rdy').hidden) rdShow(); };
+  // A folder in memory, shaped like the browser's directory handle: the example projects, and the folder picked
+  // where showDirectoryPicker isn't available (an <input webkitdirectory> gives the files with their paths)
+  function memDir(name, list) {  // list: [[path, { size, text() }]]
+    const tree = { dirs: new Map(), files: new Map() };
+    for (const [p, f] of list) {
+      const parts = p.split('/'); let n = tree;
+      for (const d of parts.slice(0, -1)) { if (!n.dirs.has(d)) n.dirs.set(d, { dirs: new Map(), files: new Map() }); n = n.dirs.get(d); }
+      n.files.set(parts[parts.length - 1], f);
+    }
+    const h = (n, nm) => ({
+      kind: 'directory', name: nm,
+      entries: async function* () { for (const [k, c] of n.dirs) yield [k, h(c, k)]; for (const k of n.files.keys()) yield [k, { kind: 'file', name: k }]; },
+      getFileHandle: async f => { const x = n.files.get(f); if (!x) throw new Error('none'); return { kind: 'file', getFile: async () => x }; },
+      getDirectoryHandle: async d => { const c = n.dirs.get(d); if (!c) throw new Error('none'); return h(c, d); },
+      readPath: async p => { const parts = p.split('/'); let c = n; for (const d of parts.slice(0, -1)) { c = c.dirs.get(d); if (!c) return null; } const x = c.files.get(parts[parts.length - 1]); return x ? x.text() : null; }
+    });
+    return h(tree, name);
+  }
+  const txt = t => ({ size: t.length, text: async () => t });
+  const EXAMPLES = [
+    { id: 'django', label: 'Django, PostgreSQL not configured', name: 'shop', files: {
+      'manage.py': 'import os\nimport sys\n\nif __name__ == "__main__":\n    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "shop.settings")\n    from django.core.management import execute_from_command_line\n    execute_from_command_line(sys.argv)\n',
+      'requirements.txt': 'Django==5.1.4\npsycopg2-binary==2.9.10\n',
+      'shop/__init__.py': '', 'shop/wsgi.py': 'import os\nfrom django.core.wsgi import get_wsgi_application\nos.environ.setdefault("DJANGO_SETTINGS_MODULE", "shop.settings")\napplication = get_wsgi_application()\n',
+      'shop/settings.py': 'import os\n\nSECRET_KEY = os.environ["SECRET_KEY"]\nDEBUG = False\nALLOWED_HOSTS = ["*"]\nINSTALLED_APPS = ["django.contrib.contenttypes", "django.contrib.auth", "orders"]\nROOT_URLCONF = "shop.urls"\nDATABASES = {\n    "default": {\n        "ENGINE": "django.db.backends.postgresql",\n        "NAME": os.environ["DB_NAME"],\n        "HOST": os.environ["DB_HOST"],\n        "USER": os.environ["DB_USER"],\n        "PASSWORD": os.environ["DB_PASSWORD"],\n    }\n}\n',
+      'shop/urls.py': 'from django.urls import path\nfrom orders import views\n\nurlpatterns = [path("", views.index)]\n',
+      'orders/__init__.py': '', 'orders/views.py': 'from django.http import HttpResponse\n\n\ndef index(request):\n    return HttpResponse("ok")\n',
+      'orders/tests.py': 'from django.test import SimpleTestCase\n\n\nclass IndexTest(SimpleTestCase):\n    def test_index(self):\n        self.assertEqual(self.client.get("/").status_code, 200)\n' } },
+    { id: 'node', label: 'Node.js, no lockfile', name: 'api', files: {
+      'package.json': JSON.stringify({ name: 'api', version: '1.0.0', scripts: { start: 'node server.js', test: 'node --test' }, dependencies: { express: '^4.21.2' } }, null, 2) + '\n',
+      'server.js': 'const express = require("express");\nconst app = express();\napp.get("/", (req, res) => res.send("ok"));\napp.listen(process.env.PORT || 3000);\nmodule.exports = app;\n',
+      'test/server.test.js': 'const test = require("node:test");\nconst assert = require("node:assert");\ntest("loads", () => assert.ok(require("../server.js")));\n' } },
+    { id: 'go', label: 'Go, port written in the code', name: 'backend', files: {
+      'go.mod': 'module example.com/backend\n\ngo 1.22\n',
+      'main.go': 'package main\n\nimport "net/http"\n\nfunc main() {\n\thttp.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ok")) })\n\thttp.ListenAndServe(":80", nil)\n}\n',
+      'main_test.go': 'package main\n\nimport "testing"\n\nfunc TestNothing(t *testing.T) {}\n' } },
+    { id: 'ready', label: 'Ready to deploy', name: 'hello', files: {
+      'package.json': JSON.stringify({ name: 'hello', version: '1.0.0', scripts: { start: 'node server.js', test: 'node --test' }, dependencies: { express: '^4.21.2' } }, null, 2) + '\n',
+      'package-lock.json': JSON.stringify({ name: 'hello', version: '1.0.0', lockfileVersion: 3, requires: true, packages: {} }) + '\n',
+      'server.js': 'const express = require("express");\nconst app = express();\napp.get("/", (req, res) => res.send("ok"));\napp.listen(process.env.PORT || 3000);\nmodule.exports = app;\n',
+      'test/server.test.js': 'const test = require("node:test");\nconst assert = require("node:assert");\ntest("loads", () => assert.ok(require("../server.js")));\n' } }
+  ];
+  // An example is checked exactly like a dropped folder, then your own settings are put back: trying one changes nothing.
+  async function tryExample(ex) {
+    const keep = { S: JSON.parse(JSON.stringify(S)), prov: JSON.parse(JSON.stringify(prov)), folder, seen };
+    await detect(memDir(ex.name, Object.entries(ex.files).map(([p, t]) => [p, txt(t)])));
+    const r = rd.last, found = $('found').textContent;
+    Object.keys(S).forEach(k => delete S[k]); Object.assign(S, keep.S);
+    Object.keys(prov).forEach(k => delete prov[k]); Object.assign(prov, keep.prov); store.set('kg.prov', prov);
+    folder = keep.folder; seen = keep.seen; rd.scan = null; rd.det = null;
+    syncForm(); window.ppRender();
+    $('found').textContent = '';
+    if (!r) return;
+    rd.example = ex.id; rdRender(r);
+    $('rdy-ex').textContent = 'Example project "' + ex.name + '" (' + ex.label + '). ' + found + ' Your own settings below are unchanged: drop your folder to check your application.';
+    $('rdy-ex').hidden = false;
+    document.querySelectorAll('#ex-b button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ex === ex.id)));
+  }
+  for (const ex of EXAMPLES) {
+    const b = document.createElement('button'); b.type = 'button'; b.textContent = ex.label; b.dataset.ex = ex.id; b.setAttribute('aria-pressed', 'false');
+    b.addEventListener('click', () => tryExample(ex)); $('ex-b').appendChild(b);
+  }
+  window.ppTryExample = id => tryExample(EXAMPLES.find(e => e.id === id));
+  // Choose folder: the folder picker where the browser has one, else a folder upload field (read here, never sent)
+  async function pickFolder() {
+    if (window.showDirectoryPicker) { try { const d = await window.showDirectoryPicker({ mode: 'read' }); $('check').scrollIntoView({ behavior: 'smooth' }); await detect(d); } catch (x) {} return; }
+    $('drop-input').click();
+  }
+  $('drop-input').addEventListener('change', async e => {
+    const fl = [...e.target.files]; if (!fl.length) return;
+    const root = fl[0].webkitRelativePath.split('/')[0];
+    $('check').scrollIntoView({ behavior: 'smooth' });
+    await detect(memDir(root, fl.map(f => [f.webkitRelativePath.split('/').slice(1).join('/'), f])));
+    e.target.value = '';
+  });
+  $('drop-pick').addEventListener('click', pickFolder); $('c-pick').addEventListener('click', pickFolder);
   window.ppReadinessScan = async d => { rd.scan = await rdScan(d); rdShow(); return rd.last; };
   const drop = $('drop');
   drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
@@ -2023,14 +2133,8 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
     getDirectoryHandle: n => new Promise((ok, no) => en.getDirectory(n, {}, d => ok(wrapDir(d)), no))
   });
   async function detectEntry(en) { return detect(wrapDir(en)); }
-  if (window.showDirectoryPicker) {
-    $('drop-pick').hidden = false;
-    $('drop-pick').addEventListener('click', async () => { try { detect(await window.showDirectoryPicker({ mode: 'read' })); } catch (x) {} });
-  }
 
   function setMode(m) {
-    // the readiness table goes with the flow: in the drop box in Quick start, under the configuration in Customize
-    const rb = $('rdy'), slot = $(m === 'pro' ? 'rdy-pro' : 'rdy-easy'); if (rb && slot && rb.previousElementSibling !== slot) slot.after(rb);
     document.body.classList.toggle('m-easy', m === 'easy'); document.body.classList.toggle('m-pro', m === 'pro');
     document.querySelectorAll('.mswitch button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
     $('mhint').textContent = m === 'easy' ? 'Want to change a detail or read the files first? Switch to Customize: your taps carry over.' : 'Same as Quick start, but you can change every detail and read each file before you use it.';
