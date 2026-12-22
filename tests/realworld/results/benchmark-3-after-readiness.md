@@ -40,3 +40,20 @@ Unedited output:
 | spring-guides/gs-spring-boot/complete | both a Maven and a Gradle build in one folder |  | ✓ | ✓ tests pass, / answers HTTP 200 |
 | testdrivenio/django-on-docker/app | app in app/, its own Dockerfiles and entrypoint scripts | DJANGO_ALLOWED_HOSTS (it crashes without it) and SECRET_KEY; PostgreSQL optional (SQLite by default) | ✓ | ✗ tests fail (exit 1), run: no HTTP answer on port 8000 |
 | vercel/next.js/examples/hello-world | an example inside the Next.js repository, no lockfile, next.config.ts |  | ✓ | ✓ no tests, / answers HTTP 200 |
+
+## After pyproject.toml support (dev f107d22, workflow run 51055885448)
+
+Same 20 repositories again; still not an independent measurement. pallets/flask/examples/tutorial now installs from pyproject.toml, its tests pass in the generated CI step, and the image builds and starts. It answers HTTP 500: its SQLite tables exist only after `flask init-db`, which nothing runs (the readiness table flags its SQLite file). So it still isn't a success.
+
+| Measure | Cases | Result |
+| Detection matches the expected answer | 20 | 18 (90%) |
+| Image builds | 20 | 16 (80%) |
+| Container starts (answers HTTP at all) | 20 | 11 (55%) |
+| Expected endpoint answers correctly (GET / answering 2xx: a default, not defined before the run) | 20 | 9 (45%) |
+| Application tests pass | 20 | 3 (15%) |
+| Application has no tests | 20 | 6 (30%) |
+| Application tests fail | 20 | 10 (50%) |
+| **First-run pipeline and container success**, nothing changed by hand | 20 | 7 (35%) |
+| ... apps that need no database, keys or flags | 10 | 6 (60%) |
+| Infrastructure deployment succeeds | - | not measured |
+| Case | Layout | Needs | Detection | First-run pipeline and container |
