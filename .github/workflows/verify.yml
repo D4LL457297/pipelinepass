@@ -205,6 +205,27 @@ jobs:
       - name: Deploy with ssh-deploy.sh, roll back a broken version, refuse an unknown host key
         run: tests/e2e-ssh.sh kg-sample:ci
 
+  # A release requirement: what a visitor sees beside the install command, in a real browser. The warnings must be
+  # there in both flows (Quick start and Customize) and both run modes.
+  page-warnings:
+    name: Install warnings shown in both flows (browser)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Install Playwright and Chromium
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw" && cd "$RUNNER_TEMP/pw" && npm init -y >/dev/null && npm install --no-audit --no-fund playwright@1
+          npx playwright install --with-deps chromium
+      - name: The page as built is the page in git
+        run: |
+          python3 tools/build.py
+          git diff --exit-code -- index.html || (echo "Run: python3 tools/build.py" && exit 1)
+      - name: Security and known-issues warnings beside the command in Quick start and Customize, dry run and install
+        run: cd "$RUNNER_TEMP/pw" && node "$GITHUB_WORKSPACE/tools/test-warnings.mjs"
+
   # A release requirement: no environment file, and no secret in one, reaches an image built from the generated
   # files (dummy credentials, every layer searched). The release job below needs it, so a failure blocks publishing.
   image-secrets:
@@ -223,7 +244,7 @@ jobs:
   # branch (what Cloudflare deploys to pipelinepass.com) to it. If any job failed, this job fails and nothing moves.
   release:
     name: Publish the verified release
-    needs: [generator, runtime, frameworks, setup-helper, ssh-target, image-secrets]
+    needs: [generator, runtime, frameworks, setup-helper, ssh-target, image-secrets, page-warnings]
     if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

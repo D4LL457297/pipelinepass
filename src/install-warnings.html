@@ -1,0 +1,6 @@
+<!-- The warnings beside the install command. One component, shown in both flows (Quick start and Customize):
+     tools/build.py puts it wherever {{INSTALL_WARNINGS}} appears, and tools/test-warnings.mjs checks both. -->
+<div class="iwarns" data-component="install-warnings">
+  <div class="secw" role="note"><h5>⚠️ Already using PipelinePass?</h5><p>Projects generated before v0.12.4 may include environment files in Docker images. <b>Update your <code>.dockerignore</code> before your next build.</b> <a href="https://github.com/D4LL457297/pipelinepass/blob/v0.12.4/KNOWN_ISSUES.md#upgrade-projects-set-up-before-0124" target="_blank" rel="noopener">View upgrade instructions</a></p></div>
+  <p class="kiw" role="note"><b>⚠ Known issues in this version: 2 critical.</b> Commit or back up your work before you run it: files of your own inside <code>chart/</code> and uncommitted edits to <code>requirements.txt</code> or <code>package-lock.json</code> aren't fully protected yet. An app that needs a database or settings such as <code>DATABASE_URL</code> won't start after the first deploy until you add them where it runs. <a href="https://github.com/D4LL457297/pipelinepass/blob/main/KNOWN_ISSUES.md" target="_blank" rel="noopener">See all known issues, by severity, and what to do</a></p>
+</div>

@@ -43,9 +43,21 @@ GitHub Release; the live site shows its version in the footer.
     Maven or Gradle build, a package.json without a server framework is the front end's.
   - **gunicorn before version 22 crashed on start** (`No module named 'pkg_resources'`): Python 3.12 images
     no longer include setuptools. The image adds it only when the installed gunicorn needs it.
-- **Actions on Node.js 24.** Generated pipelines use `azure/setup-helm@v5` and
-  `gradle/actions/setup-gradle@v5`, so they no longer warn that Node.js 20 is deprecated; the project's own
-  checks use `upload-artifact@v6` and `download-artifact@v7`.
+- **Actions on Node.js 24.** The project's own real-world checks use `upload-artifact@v6` and
+  `download-artifact@v7`.
+
+## 0.12.5 (2026-12-22)
+
+- **The warnings beside the install command now show in Customize too.** They were only in Quick start, so in
+  Customize the security warning, the known-issues warning and the link to the upgrade steps were missing while
+  "Existing files protected" still showed. Both flows now use the same warnings component.
+- **A browser test for it, required for every release:** `tools/test-warnings.mjs` opens the page in Chromium and
+  checks both flows, for the dry run and the install.
+- **The security warning speaks to existing projects.** New projects are protected since 0.12.4, so it now says:
+  projects generated before v0.12.4 may include environment files in Docker images; update your `.dockerignore`
+  before your next build, with a link to the upgrade steps.
+- **No more Node.js 20 deprecation warnings** from `azure/setup-helm`: PipelinePass's own checks and the generated
+  GitHub workflows use `azure/setup-helm@v5`, and generated Gradle workflows `gradle/actions/setup-gradle@v5`.
 
 ## 0.12.4 (2026-12-21)
 

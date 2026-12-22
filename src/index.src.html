@@ -455,8 +455,7 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
         <div class="runas" role="group" aria-label="How to run it"><button type="button" data-run="dry">Dry run first<small>shows every change, makes none</small></button><button type="button" data-run="real">Run it<small>writes the files, asks before setup</small></button></div>
         <div class="one"><code id="r-one"></code><button type="button" id="r-copy">Copy</button></div>
         <div class="copied" id="r-copied"></div>
-        <div class="secw" role="note"><h5>⚠️ Before building your image</h5><p>Files such as <code>.env.production</code> may be included in your Docker image. <b>Add <code>.env.*</code> to your <code>.dockerignore</code> before building.</b> <a href="https://github.com/D4LL457297/pipelinepass/blob/main/KNOWN_ISSUES.md#upgrade-projects-set-up-before-0124" target="_blank" rel="noopener">The exact lines to add</a></p></div>
-        <p class="kiw" role="note"><b>⚠ Known issues in this version: 2 critical.</b> Commit or back up your work before you run it: files of your own inside <code>chart/</code> and uncommitted edits to <code>requirements.txt</code> or <code>package-lock.json</code> aren't fully protected yet. An app that needs a database or settings such as <code>DATABASE_URL</code> won't start after the first deploy until you add them where it runs. <a href="https://github.com/D4LL457297/pipelinepass/blob/main/KNOWN_ISSUES.md" target="_blank" rel="noopener">See all known issues, by severity, and what to do</a></p>
+        {{INSTALL_WARNINGS}}
         <ul class="assure"><li>Existing files protected</li><li>Automatic backups</li><li>Reversible local file changes</li></ul><p class="assure-n"><b>Undo restores files in this folder only.</b> It doesn't undo commits or pushes, CI settings and secrets, or cloud resources the setup helper creates.</p>
       </div></div>
       <div class="st"><i>4</i><h4>Run the installation</h4><div>
@@ -583,6 +582,7 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
     <div class="st"><i>3</i><h4 class="r-cmdh">Copy the dry-run command</h4><div>
       <div class="runas" role="group" aria-label="How to run it"><button type="button" data-run="dry">Dry run first<small>shows every change, makes none</small></button><button type="button" data-run="real">Run it<small>writes the files, asks before setup</small></button></div>
       <div class="one"><code id="c-one"></code><button type="button" id="c-copy">Copy</button></div><div class="copied" id="c-copied"></div>
+      {{INSTALL_WARNINGS}}
       <ul class="assure"><li>Existing files protected</li><li>Automatic backups</li><li>Reversible local file changes</li></ul><p class="assure-n"><b>Undo restores files in this folder only.</b> It doesn't undo commits or pushes, CI settings and secrets, or cloud resources the setup helper creates.</p>
     </div></div>
     <div class="st"><i>4</i><h4>Run the installation</h4><div><p class="r-runp">When the dry run shows what you expect, pick <b>Run it</b> above and paste that command. It writes the files, asking before it replaces any of yours, then starts the setup helper, which asks before it changes anything in your CI or cloud.</p></div></div>
