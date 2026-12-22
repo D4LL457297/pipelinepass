@@ -1,0 +1,1287 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>PipelinePass · Django interactive tour</title>
+    <link rel="icon" href="/favicon.svg" />
+    <link rel="stylesheet" href="/assets/fonts/fonts.css" />
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      :root {
+        color-scheme: dark;
+        --bg: #0d1116;
+        --panel: #121820;
+        --card: #161e28;
+        --line: #263342;
+        --text: #eef3f8;
+        --muted: #a2b1c1;
+        --green: #22c55e;
+        --mint: #48df89;
+        --blue: #70b4ff;
+        --amber: #f5b442;
+        --mono: 'JetBrains Mono', monospace;
+      }
+      body {
+        margin: 0;
+        color: var(--text);
+        background: var(--bg);
+        font:
+          15px/1.55 Inter,
+          sans-serif;
+      }
+      button,
+      a {
+        color: inherit;
+        cursor: pointer;
+        font: inherit;
+        text-decoration: none;
+        touch-action: manipulation;
+      }
+      button {
+        border: none;
+        background: none;
+        padding: 0;
+      }
+      button,
+      a,
+      .flex,
+      .meta,
+      .tag {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        gap: 9px;
+      }
+      button:focus-visible,
+      a:focus-visible,
+      summary:focus-visible {
+        outline: 3px solid var(--blue);
+        outline-offset: 4px;
+      }
+      button:hover,
+      a:hover {
+        color: white;
+        filter: brightness(1.13);
+      }
+      button:active {
+        transform: translateY(1px);
+      }
+      button:disabled {
+        opacity: 0.42;
+        cursor: default;
+      }
+      svg {
+        flex: none;
+        vertical-align: middle;
+      }
+      .ico {
+        width: 19px;
+        height: 19px;
+      }
+      #shell {
+        min-height: 100svh;
+        display: grid;
+        grid-template-rows: auto 1fr auto;
+        background: radial-gradient(ellipse at 71% 43%, #12221f70, transparent 51%);
+      }
+      .wrap {
+        width: min(90%, 1250px);
+        margin: auto;
+      }
+      header,
+      footer {
+        background: #10161df5;
+      }
+      header {
+        border-bottom: 1px solid var(--line);
+      }
+      footer {
+        border-top: 1px solid var(--line);
+      }
+      .bar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        min-height: 78px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 18px;
+      }
+      .brand span {
+        border-left: 1px solid #33404d;
+        padding-left: 18px;
+        color: var(--muted);
+        font-size: 14px;
+      }
+      .quiet {
+        color: var(--muted);
+        font-weight: 500;
+        font-size: 14px;
+        padding: 10px 0;
+      }
+      .quiet:hover {
+        color: #fff;
+      }
+      main {
+        width: min(88%, 1170px);
+        margin: auto;
+        display: grid;
+        grid-template-columns: 42fr 55fr;
+        align-items: center;
+        gap: 5%;
+        padding: 48px 0;
+        min-width: 0;
+      }
+      main > * {
+        min-width: 0;
+      }
+      .copy {
+        animation: appear 0.38s ease-out both;
+      }
+      .kicker,
+      .cap,
+      .tag,
+      .num {
+        font: 600 12px/1.5 var(--mono);
+        letter-spacing: 1.55px;
+        text-transform: uppercase;
+      }
+      .kicker {
+        color: var(--mint);
+        display: flex;
+        align-items: center;
+        gap: 12px;
+        margin-bottom: 21px;
+      }
+      .kicker:before {
+        content: '';
+        width: 30px;
+        height: 2px;
+        background: var(--green);
+      }
+      h1,
+      h2,
+      h3 {
+        font-family: 'Inter Tight', Inter, sans-serif;
+        margin: 0;
+      }
+      h1 {
+        font-size: clamp(39px, 4.35vw, 64px);
+        line-height: 1.055;
+        letter-spacing: -0.017em;
+        font-weight: 700;
+        text-wrap: balance;
+      }
+      .intro h1 {
+        font-size: clamp(42px, 4.4vw, 65px);
+      }
+      em {
+        color: var(--green);
+        font-style: normal;
+      }
+      p {
+        margin: 0;
+      }
+      .copy > p {
+        font-size: clamp(16px, 1.35vw, 19px);
+        line-height: 1.66;
+        color: #acbbc9;
+        margin: 22px 0 0;
+        max-width: 455px;
+      }
+      .meta {
+        margin-top: 30px;
+        color: var(--muted);
+        font-size: 13px;
+        gap: 9px;
+        justify-content: start;
+        flex-wrap: wrap;
+      }
+      .meta .ico {
+        width: 16px;
+        height: 16px;
+      }
+      .sep {
+        width: 4px;
+        height: 4px;
+        background: #546474;
+        border-radius: 100%;
+        margin: 0 6px;
+      }
+      .primary,
+      .secondary {
+        padding: 13px 22px;
+        min-height: 48px;
+        border-radius: 9px;
+        font-weight: 650;
+        font-size: 15px;
+      }
+      .primary,
+      .primary:hover {
+        color: #05170d;
+        background: var(--green);
+      }
+      .secondary {
+        background: var(--card);
+        border: 1px solid #344355;
+        color: #e4ebf3;
+      }
+      .primary .ico {
+        stroke-width: 2.4;
+      }
+      .nav {
+        min-height: 98px;
+        position: relative;
+      }
+      .nav .flex {
+        gap: 25px;
+      }
+      .counter {
+        font: 13px var(--mono);
+        color: #afbdcb;
+        letter-spacing: 0;
+        white-space: nowrap;
+      }
+      .progress {
+        position: absolute;
+        left: 50%;
+        transform: translateX(-50%);
+        display: flex;
+        gap: 4px;
+        align-items: center;
+      }
+      .progress button {
+        height: 42px;
+        width: 25px;
+      }
+      .progress button:before {
+        content: '';
+        height: 5px;
+        border-radius: 8px;
+        background: #33404e;
+        width: 100%;
+      }
+      .progress button.done:before {
+        background: #21834c;
+      }
+      .progress button.active:before {
+        background: #32df76;
+        box-shadow: 0 0 13px #22c55e52;
+      }
+      .progress button:hover:before {
+        background: #b3c5d3;
+      }
+      .progress .counter {
+        margin-left: 14px;
+      }
+      .art {
+        width: 110%;
+        margin-left: -5%;
+        display: block;
+        overflow: visible;
+      }
+      .float {
+        animation: float 5s ease-in-out infinite;
+      }
+      .pulse {
+        animation: pulse 2.6s ease infinite;
+      }
+      .flow {
+        stroke-dasharray: 6 28;
+        animation: draw 3s linear infinite;
+      }
+      @keyframes float {
+        50% {
+          transform: translateY(-6px);
+        }
+      }
+      @keyframes pulse {
+        50% {
+          opacity: 0.32;
+        }
+      }
+      @keyframes draw {
+        to {
+          stroke-dashoffset: -68;
+        }
+      }
+      @keyframes appear {
+        from {
+          opacity: 0;
+          transform: translateY(9px);
+        }
+        to {
+          opacity: 1;
+          transform: none;
+        }
+      }
+      .stage {
+        animation: appear 0.4s ease both;
+      }
+      .window {
+        border: 1px solid #324254;
+        border-radius: 17px;
+        background: #121922;
+        box-shadow: 0 24px 70px #0004;
+        overflow: hidden;
+      }
+      .winhead,
+      .row,
+      .foot,
+      .tabs,
+      .between {
+        display: flex;
+        align-items: center;
+        gap: 12px;
+      }
+      .winhead {
+        background: #19232e;
+        border-bottom: 1px solid var(--line);
+        padding: 16px 21px;
+        font-weight: 600;
+      }
+      .winhead > .ico {
+        color: var(--mint);
+      }
+      .tag {
+        font-size: 10px;
+        padding: 4px 8px;
+        letter-spacing: 1px;
+        color: #b9c9d9;
+        border: 1px solid #374556;
+        border-radius: 5px;
+        margin-left: auto;
+      }
+      .pad {
+        padding: 22px;
+      }
+      .row {
+        padding: 13px 0;
+        justify-content: space-between;
+        border-bottom: 1px solid var(--line);
+        font-size: 14px;
+      }
+      .row:last-child {
+        border: 0;
+      }
+      .row > span:first-child {
+        color: #afbfce;
+      }
+      .row > strong {
+        font-weight: 550;
+        text-align: right;
+      }
+      .row .ico {
+        width: 16px;
+        height: 16px;
+      }
+      .green {
+        color: var(--mint);
+      }
+      .amber {
+        color: var(--amber);
+      }
+      .blue {
+        color: var(--blue);
+      }
+      .bad {
+        color: #ff7870;
+      }
+      .muted {
+        color: var(--muted);
+      }
+      small {
+        font-size: 13px;
+        color: var(--muted);
+      }
+      code,
+      pre,
+      .mono {
+        font: 13px/1.75 var(--mono);
+      }
+      pre {
+        margin: 0;
+        padding: 19px;
+        background: #0a1016;
+        color: #cfdded;
+        white-space: pre-wrap;
+        overflow-wrap: anywhere;
+        tab-size: 2;
+      }
+      .foot {
+        padding: 15px 21px;
+        background: #0e151c;
+        border-top: 1px solid var(--line);
+        justify-content: space-between;
+        flex-wrap: wrap;
+        font-size: 13px;
+      }
+      .foot small {
+        flex: 1;
+      }
+      .action {
+        color: var(--blue);
+        font-size: 14px;
+        font-weight: 600;
+      }
+      .action .ico {
+        width: 16px;
+        height: 16px;
+      }
+      .copy .action {
+        margin-top: 22px;
+      }
+      .drop {
+        width: 100%;
+        padding: 31px 12px;
+        background: #10262077;
+        border: 1.5px dashed #3d8662;
+        border-radius: 12px;
+        flex-direction: column;
+        gap: 8px;
+      }
+      .drop:hover {
+        background: #143426;
+      }
+      .drop > .ico {
+        width: 54px;
+        height: 54px;
+        stroke: var(--mint);
+        stroke-width: 1.25;
+      }
+      .drop b {
+        font-size: 18px;
+      }
+      details {
+        border-top: 1px solid var(--line);
+        padding: 13px 0;
+        font-size: 14px;
+      }
+      summary {
+        cursor: pointer;
+        color: var(--blue);
+      }
+      details p {
+        padding: 9px 0;
+        color: #b3c3d4;
+      }
+      .options {
+        display: flex;
+        gap: 9px;
+        margin: 9px 0 19px;
+        flex-wrap: wrap;
+      }
+      .option,
+      .tab {
+        border: 1px solid #344454;
+        border-radius: 8px;
+        font-size: 13px;
+        color: #bdcbd9;
+        padding: 12px 14px;
+        flex: 1;
+      }
+      .option[aria-pressed='true'],
+      .tab[aria-pressed='true'] {
+        border-color: #28c76a;
+        color: #67eb9b;
+        background: #173229;
+      }
+      .tabs {
+        gap: 6px;
+        padding: 12px;
+        flex-wrap: wrap;
+      }
+      .tab {
+        padding: 8px 10px;
+      }
+      .cap {
+        color: #9baec1;
+        font-size: 11px;
+      }
+      .between {
+        justify-content: space-between;
+      }
+      .alert {
+        background: #2c2317;
+        color: #ffd691;
+        padding: 12px 15px;
+        border-radius: 8px;
+        font-size: 13px;
+        margin: 14px 0;
+      }
+      .alert.ok {
+        background: #123024;
+        color: #8ceeb1;
+      }
+      .run {
+        display: grid;
+        grid-template-columns: 24px 1fr auto;
+        align-items: center;
+        gap: 12px;
+        padding: 14px 0;
+        font-size: 14px;
+      }
+      .run + .run {
+        border-top: 1px solid var(--line);
+      }
+      dialog {
+        background: var(--panel);
+        color: var(--text);
+        border: 1px solid #354453;
+        width: min(92%, 460px);
+        border-radius: 16px;
+        padding: 21px;
+        max-height: 88svh;
+      }
+      dialog::backdrop {
+        background: #03060bd6;
+        backdrop-filter: blur(5px);
+      }
+      dialog .between {
+        margin-bottom: 14px;
+      }
+      .chapter {
+        width: 100%;
+        justify-content: start;
+        padding: 10px;
+        border-radius: 7px;
+        gap: 15px;
+        text-align: left;
+        font-size: 14px;
+      }
+      .chapter:hover {
+        background: #202a35;
+      }
+      .chapter.active {
+        color: var(--mint);
+        background: #142c24;
+      }
+      .chapter .num {
+        color: var(--muted);
+      }
+      .buttons {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        margin-top: 24px;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      @media (max-width: 980px) {
+        main {
+          width: 91%;
+          gap: 3%;
+          grid-template-columns: 41fr 55fr;
+        }
+        .progress button {
+          width: 16px;
+        }
+        .option {
+          padding: 10px;
+        }
+        .nav .flex {
+          gap: 12px;
+        }
+        .art {
+          width: 104%;
+          margin-left: -2%;
+        }
+        .intro h1 {
+          font-size: 4.5vw;
+        }
+      }
+      @media (max-width: 760px) {
+        .brand span {
+          display: none;
+        }
+        .brand svg {
+          width: 139px;
+        }
+        .bar {
+          min-height: 60px;
+        }
+        .quiet {
+          font-size: 13px;
+        }
+        .wrap {
+          width: 91%;
+        }
+        main {
+          grid-template-columns: 1fr;
+          width: min(90%, 550px);
+          padding: 26px 0;
+          gap: 23px;
+        }
+        .kicker {
+          font-size: 11px;
+          margin-bottom: 12px;
+        }
+        h1,
+        .intro h1 {
+          font-size: clamp(35px, 9vw, 48px);
+        }
+        .copy > p {
+          font-size: 15px;
+          margin-top: 13px;
+          line-height: 1.5;
+        }
+        .meta {
+          margin-top: 15px;
+          font-size: 12px;
+        }
+        .art {
+          width: min(100%, 410px);
+          margin: auto;
+        }
+        .nav {
+          min-height: 91px;
+          padding-top: 22px;
+        }
+        .progress {
+          top: 0;
+          gap: 4px;
+          width: 100%;
+        }
+        .progress button {
+          height: 24px;
+          flex: 1;
+        }
+        .progress button:before {
+          height: 4px;
+        }
+        .progress .counter {
+          font-size: 11px;
+          margin-left: 6px;
+        }
+        .nav .flex {
+          gap: 14px;
+        }
+        .primary,
+        .secondary {
+          font-size: 14px;
+          padding: 11px 16px;
+          min-height: 43px;
+        }
+        .pad {
+          padding: 14px;
+        }
+        .winhead,
+        .foot {
+          padding: 13px 14px;
+        }
+        .row {
+          font-size: 13px;
+          padding: 10px 0;
+        }
+        .window {
+          border-radius: 12px;
+        }
+        .foot small {
+          flex: auto;
+        }
+        .winhead {
+          font-size: 14px;
+        }
+        .option {
+          font-size: 12px;
+        }
+        .tag {
+          font-size: 9px;
+        }
+        .nav .quiet {
+          gap: 5px;
+        }
+        .copy .action {
+          margin-top: 12px;
+        }
+        .tab {
+          font-size: 12px;
+        }
+        pre {
+          font-size: 12px;
+        }
+        .intro {
+          gap: 5px;
+        }
+        footer {
+          position: sticky;
+          bottom: 0;
+          z-index: 3;
+          backdrop-filter: blur(12px);
+        }
+      }
+      @media (max-width: 390px) {
+        .nav .quiet span {
+          display: none;
+        }
+        .nav .flex {
+          gap: 9px;
+        }
+        .primary {
+          padding: 10px 12px;
+        }
+        .nav .quiet {
+          min-width: 34px;
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        * {
+          animation: none !important;
+          scroll-behavior: auto !important;
+        }
+      }
+      h1:focus {
+        outline: none;
+      }
+      @media (max-width: 760px) {
+        .intro h1 {
+          font-size: min(10.85vw, 55px);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="shell">
+      <header>
+        <div class="wrap bar">
+          <div class="brand">
+            <svg width="160" height="32" viewBox="0 0 160 32" aria-hidden="true">
+              <path fill="#ff493d" d="M14 0 28 8v16l-14 8L0 24V8Z" />
+              <path fill="#ff8976" d="M0 8 14 0l14 8-14 8Z" />
+              <path fill="#c42032" d="M0 8l14 8v16L0 24Z" />
+              <path
+                transform="matrix(1 .5714 0 1 0 8)"
+                fill="white"
+                fill-rule="evenodd"
+                d="M2.5 13.5v-11H8a3.75 3.75 0 0 1 0 7.5H5.4v3.5Zm2.9-6H8a1.25 1.25 0 0 0 0-2.5H5.4Z"
+              />
+              <path stroke="#14191f" stroke-width="2.8" fill="none" d="m16.4 21.3 3.3 3.1 6-10" />
+              <text
+                x="36"
+                y="23"
+                textLength="123"
+                lengthAdjust="spacingAndGlyphs"
+                font-family="Inter,Helvetica Neue,Arial,sans-serif"
+                font-weight="750"
+                font-size="21"
+                letter-spacing="-.7"
+                fill="#f3f6fa"
+              >
+                Pipeline
+                <tspan fill="#ff5449">Pass</tspan>
+              </text></svg
+            ><span id="label">Interactive tour</span>
+          </div>
+          <button class="quiet" id="exit">Exit tour</button>
+        </div>
+      </header>
+      <main id="main"></main>
+      <footer id="footer">
+        <div class="wrap bar nav">
+          <button id="chapters" class="quiet" aria-label="Tour chapters"></button>
+          <nav class="progress" aria-label="Tour progress" id="steps"></nav>
+          <div class="flex" id="controls"></div>
+        </div>
+      </footer>
+    </div>
+    <dialog id="menu" aria-label="Tour chapters"></dialog>
+    <dialog id="practice" aria-labelledby="practiceTitle"></dialog>
+    <script>
+      // This tour uses in-memory examples only. It never requests an installer or opens project files.
+      const $ = (id) => document.getElementById(id),
+        paths = {
+          right: 'M4 12h16m-7-7 7 7-7 7',
+          left: 'M20 12H4m7-7-7 7 7 7',
+          x: 'M6 6l12 12M6 18 18 6',
+          list: 'M8 5h13M8 12h13M8 19h13M3 5h.2M3 12h.2M3 19h.2',
+          clock: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 7v5l3 2',
+          shield: 'M12 2l8 3v6q0 7-8 11Q4 18 4 11V5zM8 12l3 3 5-6',
+          folder: 'M2 19V5q0-2 2-2h5l3 3h8q2 0 2 2v11q0 2-2 2H4q-2 0-2-2ZM2 10h20',
+          check: 'M5 12l5 5L20 6',
+          ok: 'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M7 12l3 3 6-7',
+          warn: 'M12 3 1 21h22L12 3ZM12 10v4m0 3v.1',
+          code: 'M7 7l-5 5 5 5m10-10 5 5-5 5M14 4l-4 16',
+          term: 'M4 6l6 6-6 6m9 0h7',
+          play: 'M6 3l14 9-14 9z',
+          repeat: 'M3 11a9 9 0 1 1 2 7M3 4v7h7',
+          out: 'M6 18 18 6M7 6h11v11',
+          box: 'M12 2 2 7v10l10 5 10-5V7ZM2 7l10 5 10-5M12 12v10',
+          branch: 'M6 3v12m0 0a3 3 0 1 0 0 6 3 3 0 1 0 0-6Zm3 3q9 0 9-9m0 0a3 3 0 1 0 0-6 3 3 0 1 0 0 6Z',
+          circle: 'M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0',
+        };
+      const icon = (k) =>
+        '<svg class="ico" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="' +
+        paths[k] +
+        '"/></svg>';
+      function art() {
+        let layer = (y, n, c) => `<g transform="translate(300 ${y})">
+<path d="M-148 0v28q0 7 11 13L-13 105q13 6 26 0l124-64q11-6 11-13V0Z" fill="url(#edge)" stroke="#486078"/>
+<path d="M-148 18q0 7 11 13L-13 95q13 6 26 0l124-64q11-6 11-13" fill="none" stroke="#0a1119" stroke-width="3"/>
+<path d="M-148 17q0 7 11 13L-13 94q13 6 26 0l124-64q11-6 11-13" fill="none" stroke="${c}" stroke-opacity=".62"/>
+<path d="M-137 -9 -13 -73Q0 -79 13 -73L137 -9Q159 2 137 13L13 77Q0 83-13 77L-137 13Q-159 2-137-9" stroke="${c}" stroke-width="1.6" fill="url(#${n == 2 ? 'jade' : 'steel'})"/>
+<path d="M-125 2 0 -62 125 2 0 66Z" stroke="${c}" stroke-opacity=".4" fill="none"/>
+<g transform="translate(-124 28) skewY(27)"><rect width="43" height="6" rx="3" fill="#060e15"/>${[0, 1, 2].map((a) => '<circle cx="' + (55 + 10 * a) + '" cy="3" r="2.8" fill="' + c + '"/>').join('')}</g>
+<g transform="translate(59 61) skewY(-27)">${Array.from({ length: 11 }, (_, a) => '<rect x="' + a * 6 + '" width="3" height="7" rx="1" fill="#070e15"/>').join('')}</g></g>`;
+        return `<svg class="art" viewBox="0 0 610 480" role="img" aria-label="Django application on a stack of servers connected to a repository, database and cloud">
+<defs>
+<linearGradient id="edge"><stop stop-color="#293b4e"/><stop offset=".48" stop-color="#1b2b39"/><stop offset=".52" stop-color="#101c29"/><stop offset="1" stop-color="#223449"/></linearGradient>
+<linearGradient id="steel" x2="0" y2="1"><stop stop-color="#0d1723"/><stop offset="1" stop-color="#2a4057"/></linearGradient>
+<linearGradient id="jade" x2="1" y2=".6"><stop stop-color="#0c382c"/><stop offset=".6" stop-color="#126044"/><stop offset="1" stop-color="#104732"/></linearGradient>
+<radialGradient id="glow"><stop stop-color="#1bea82" stop-opacity=".21"/><stop offset="1" stop-color="#1bea82" stop-opacity="0"/></radialGradient>
+<pattern id="dots" width="18" height="18" patternUnits="userSpaceOnUse"><circle cx="2" cy="2" r="1" fill="#66849c" opacity=".5"/></pattern>
+<radialGradient id="fade"><stop stop-color="white"/><stop offset="1" stop-color="white" stop-opacity="0"/></radialGradient>
+<mask id="f"><ellipse cx="305" cy="240" rx="310" ry="240" fill="url(#fade)"/></mask>
+</defs>
+<rect width="610" height="480" fill="url(#dots)" mask="url(#f)"/>
+<ellipse cx="300" cy="257" rx="275" ry="230" fill="url(#glow)"/>
+<g fill="none" stroke="#2b4853"><path d="M18 248 300 396 587 246M79 335 240 417l56-29m-158-56-60 31M69 213l228-119 246 129M463 336l63 32M184 97l59-31 63 32 66-34 47 24" stroke-dasharray="4 6"/>
+<path d="M300 226 98 123V82M390 228l135-70v-44M166 292l-83 43v49M392 300l122 64v28" stroke="#368567" stroke-width="1.8"/>
+<path d="M300 226 98 123V82M390 228l135-70v-44M166 292l-83 43v49M392 300l122 64v28" class="flow" stroke="#67ffc0" stroke-width="2.5"/>
+<path d="M300 207 487 304 300 402 113 304Z" fill="#0c151c" stroke="#365268"/>
+<path d="M300 221 461 304 300 388 139 304Z" stroke="#467185"/></g>
+${layer(267, 0, '#5ca9eb')}${layer(190, 1, '#6ca3cf')}
+<g class="float">${layer(110, 2, '#44e88b')}
+<g transform="translate(300 109) matrix(1 .51 -.93 .51 0 0)"><text text-anchor="middle" y="16" font-family="Inter Tight" font-size="38" font-weight="800" letter-spacing="-2" fill="#edfff5">django</text></g></g>
+${[
+  [98, 85, 'branch', '#6cafff'],
+  [525, 118, 'cloud', '#48df89'],
+  [83, 373, 'db', '#6cafff'],
+  [514, 382, 'ok', '#48df89'],
+]
+  .map(
+    ([x, y, k, c]) =>
+      `<g transform="translate(${x} ${y})"><rect x="-32" y="-32" width="64" height="64" rx="17" fill="#111f29" stroke="${c}" stroke-opacity=".62"/><rect x="-28" y="-28" width="56" height="56" rx="14" fill="${c}" opacity=".06"/><g transform="translate(-17 -17) scale(1.42)" stroke="${c}" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round"><path d="${k == 'db' ? 'M4 5a8 3 0 1 0 16 0 8 3 0 1 0-16 0v14a8 3 0 0 0 16 0V5M4 12a8 3 0 0 0 16 0' : k == 'cloud' ? 'M6 19a5 5 0 0 1-.7-10A7 7 0 0 1 19 10a4.5 4.5 0 0 1-.5 9Z' : paths[k]}"/></g></g>`,
+  )
+  .join('')}
+<g class="pulse" fill="#53e29c"><circle cx="127" cy="138" r="4"/><circle cx="477" cy="183" r="4"/><circle cx="126" cy="313" r="4"/><circle cx="470" cy="341" r="4"/></g>
+</svg>`;
+      }
+      const tour = [
+        [
+          'Overview',
+          'From Django<br>to <em>deployment.</em>',
+          'Take a Django app from a local folder to a running service. Check what’s missing, review the pipeline and watch the first deployment succeed.',
+        ],
+        [
+          'Sample project',
+          'Meet <em>Bookshop.</em>',
+          'Bookshop is a Django storefront backed by PostgreSQL. In PipelinePass, choosing a folder starts a local check. Here, use the built-in example.',
+        ],
+        [
+          'Detection',
+          'See what’s <em>detected.</em>',
+          'PipelinePass looks for clues in the project files. Select a file to see how it shapes the deployment settings.',
+        ],
+        [
+          'Readiness',
+          'Catch blockers <em>before you push.</em>',
+          'Bookshop needs PostgreSQL and two environment variables. Review each warning to see what the hosting environment needs.',
+        ],
+        [
+          'Configuration',
+          'Choose where to <em>run the app.</em>',
+          'Pick a CI provider and a destination. We’ll use the choices in the sample pipeline. Keep passwords and connection strings in the hosting platform’s secret settings.',
+        ],
+        [
+          'Generated files',
+          'Read the files <em>before installing.</em>',
+          'Explore the generated file excerpts. The workflow runs the tests, the Dockerfile packages Django and the preflight checklist covers setup.',
+        ],
+        [
+          'Safe install',
+          'Preview <em>every change.</em>',
+          'A dry run shows the plan without writing files. Bookshop already has a Dockerfile. Choose whether to keep it or back it up and replace it.',
+        ],
+        [
+          'Pipeline',
+          'Follow the <em>first push.</em>',
+          'Watch the sample pipeline test, build and scan Bookshop. In this example, a release task applies the Django migrations before the app starts serving traffic.',
+        ],
+        [
+          'Health check',
+          'Bookshop is <em>up and running.</em>',
+          'The sample deployment succeeded. The books page queried PostgreSQL and returned HTTP 200. Continue to the summary or try a separate troubleshooting exercise.',
+        ],
+        [
+          'Finish',
+          'Ready for <em>your project?</em>',
+          'Choose a folder in the live generator to check dependencies, review the planned changes and try a dry run. The sample settings stay in this tour.',
+        ],
+      ];
+      let i = 0,
+        loaded = false,
+        file = 0,
+        db = false,
+        env = false,
+        ci = 0,
+        target = 0,
+        tab = 0,
+        choice = 0,
+        fixed = false,
+        phase = 0,
+        timer;
+      const cis = ['GitHub Actions', 'GitLab CI'],
+        hosts = ['Cloud Run', 'Kubernetes'],
+        files = ['requirements.txt', 'bookshop/wsgi.py', 'bookshop/settings.py'],
+        next = [
+          'Start tour',
+          'Detect stack',
+          'Check readiness',
+          'Configure',
+          'View files',
+          'Preview install',
+          'Watch pipeline',
+          'Check result',
+          'See summary',
+          'Open generator',
+        ];
+      const act = (txt, fn, cls = 'action', ico = 'right') =>
+        `<button class="${cls}" onclick="${fn}">${txt} ${ico ? icon(ico) : ''}</button>`;
+      const windowBox = (title, body, foot = '', ico = 'box', tag = 'Sample') =>
+        `<div class="window"><div class="winhead">${icon(ico)}${title}<span class="tag">${tag}</span></div>${body}${foot ? '<div class="foot">' + foot + '</div>' : ''}</div>`;
+      const pad = (t) => '<div class="pad">' + t + '</div>',
+        row = (a, b, c = '') => `<div class="row"><span>${a}</span><strong class="${c}">${b}</strong></div>`;
+      const opts = (a, v, key, cls = 'option') =>
+        a
+          .map(
+            (s, k) =>
+              `<button class="${cls}" aria-pressed="${v === k}" onclick="${key}=${k};update()">${v === k && cls === 'option' ? icon('check') : ''}${s}</button>`,
+          )
+          .join('');
+      const proj = () =>
+        windowBox(
+          'Project folder',
+          pad(
+            loaded
+              ? `<div class="green flex">${icon('ok')} Bookshop loaded</div>${['manage.py', ...files, 'catalog/migrations/'].map((x) => row('<code>' + x + '</code>', icon('check'), 'green')).join('')}`
+              : `<button class="drop" onclick="loaded=true;update()">${icon('folder')}<b>bookshop/</b><small>Django · Python · PostgreSQL</small><span class="primary">Load sample folder ${icon('right')}</span></button>`,
+          ),
+          '<small>Built-in project · No folder access required</small>',
+          'folder',
+        );
+      function detect() {
+        let info = [
+          [
+            'Python · Django',
+            'Django==5.2.0\npsycopg[binary]\ngunicorn',
+            'Django identifies the framework. The PostgreSQL driver suggests a database connection.',
+          ],
+          [
+            'Application entry point',
+            'application = get_wsgi_application()',
+            'Gunicorn serves bookshop.wsgi:application on port 8000 inside this example container.',
+          ],
+          [
+            'Required settings',
+            'SECRET_KEY = os.environ["SECRET_KEY"]\nDATABASE_URL = os.environ["DATABASE_URL"]',
+            'These names tell us which settings to look for. The values stay out of the tour.',
+          ],
+        ][file];
+        return windowBox(
+          'bookshop/',
+          pad(
+            files
+              .map(
+                (s, j) =>
+                  `<button class="chapter ${j === file ? 'active' : ''}" aria-pressed="${j === file}" onclick="file=${j};update()">${icon('code')}<code>${s}</code></button>`,
+              )
+              .join(''),
+          ) +
+            '<pre>' +
+            info[1] +
+            '</pre>' +
+            pad(
+              '<b class="green">' +
+                info[0] +
+                '</b><p class="muted" style="margin-top:7px">' +
+                info[2] +
+                '</p>',
+            ),
+          '',
+          'folder',
+          'Detected',
+        );
+      }
+      function ready() {
+        let count = 2 - db - env;
+        return windowBox(
+          'Application readiness',
+          pad(
+            row('Framework', 'Django', 'green') +
+              row('Entry point', 'bookshop.wsgi', 'green') +
+              row('Deployment port', '8000', 'green') +
+              [
+                [
+                  db,
+                  'Database',
+                  'PostgreSQL',
+                  'Connect a PostgreSQL database and make it reachable from the service. Schema migrations are a separate step.',
+                ],
+                [
+                  env,
+                  'Environment',
+                  '2 required settings',
+                  'Set DATABASE_URL and SECRET_KEY in the deployment environment. Keep real values out of the repository.',
+                ],
+              ]
+                .map(
+                  ([ok, a, b, h], k) =>
+                    `<details ${!ok && (!k || db) ? 'open' : ''}><summary class="${ok ? 'green' : 'amber'}">${a} · ${ok ? 'Configured' : b}</summary><p>${h}</p>${act(ok ? 'Reset example' : k ? 'Simulate setting both variables' : 'Simulate connecting PostgreSQL', (k ? 'env' : 'db') + '=' + !ok + ';update()', 'action', ok ? 'repeat' : 'check')}</details>`,
+                )
+                .join(''),
+          ),
+          `<b class="${count ? 'amber' : 'green'}">${count ? count + ' of 2 still need attention' : 'Both sample requirements met'}</b><small>Simulation only</small>`,
+          'shield',
+        );
+      }
+      function config() {
+        return windowBox(
+          'Pipeline settings',
+          pad(
+            '<div class="cap">CI provider</div><div class="options">' +
+              opts(cis, ci, 'ci') +
+              '</div><div class="cap">Deployment target</div><div class="options">' +
+              opts(hosts, target, 'target') +
+              '</div>' +
+              row('Framework', 'Django') +
+              row('Database', 'PostgreSQL') +
+              row('Branch', 'main'),
+          ),
+          '<small>Choices apply only to this walkthrough.</small>',
+          'branch',
+        );
+      }
+      function review() {
+        let name = ci ? '.gitlab-ci.yml' : '.github/workflows/ci.yml',
+          text = [
+            ci
+              ? 'test:\n  image: python:3.12\n  script:\n    - pip install -r requirements.txt\n    - python manage.py test'
+              : 'jobs:\n  test:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: actions/checkout@v5\n      - run: pip install -r requirements.txt\n      - run: python manage.py test',
+            'FROM python:3.12-slim\nWORKDIR /app\nCOPY requirements.txt .\nRUN pip install -r requirements.txt\nCOPY . .\nUSER 10001\nEXPOSE 8000\nCMD ["gunicorn", "bookshop.wsgi:application", "--bind", "0.0.0.0:8000"]',
+            '# Bookshop preflight\n\n- Run tests with ' +
+              cis[ci] +
+              '\n- Configure access to ' +
+              hosts[target] +
+              '\n- Set the container port to 8000\n- Connect PostgreSQL\n- Set DATABASE_URL and SECRET_KEY\n- Apply migrations before serving traffic',
+          ][tab];
+        return windowBox(
+          'File preview',
+          '<div class="tabs">' +
+            opts(['Workflow', 'Dockerfile', 'Preflight'], tab, 'tab', 'tab') +
+            '</div><pre><span class="green">' +
+            [name, 'Dockerfile', 'PREFLIGHT.md'][tab] +
+            '</span>\n\n' +
+            text +
+            '</pre>',
+          '<small>Illustrative excerpts · ' + hosts[target] + '</small>',
+          'code',
+          'Preview',
+        );
+      }
+      function install() {
+        return windowBox(
+          'Dry run',
+          '<pre><span class="muted">$</span> ./setup.sh --dry-run\n\n<span class="green">+ Create</span>   ' +
+            (ci ? '.gitlab-ci.yml' : '.github/workflows/ci.yml') +
+            '\n<span class="green">+ Create</span>   .dockerignore\n<span class="green">+ Create</span>   PREFLIGHT.md\n<span class="amber">! Differs</span>  Dockerfile</pre>' +
+            pad(
+              '<b>Existing Dockerfile</b><div class="options">' +
+                opts(['Keep mine', 'Back up & replace'], choice, 'choice') +
+                '</div><small>' +
+                (choice
+                  ? 'The installer saves the original first. The backup’s undo.sh can restore local files. It cannot reverse pushes or cloud changes.'
+                  : 'The original stays in place. For this sample it already starts Gunicorn on port 8000.') +
+                '</small>',
+            ),
+          '<span class="green">No files changed</span><small>Preview only</small>',
+          'term',
+        );
+      }
+      function pipeline() {
+        let labels = ['Test', 'Build', 'Scan', 'Publish', 'Deploy'],
+          done = ['Django tests passed', 'Image built', 'Scan passed', 'Image pushed', 'Health check passed'];
+        return windowBox(
+          cis[ci],
+          pad(
+            '<div class="between"><b>bookshop / main</b><small>' +
+              hosts[target] +
+              '</small></div><div style="margin-top:12px">' +
+              labels
+                .map((l, n) => {
+                  let hit = phase > n,
+                    active = n === phase,
+                    c = hit ? 'green' : active ? 'blue pulse' : 'muted';
+                  return `<div class="run"><span class="${c}">${icon(hit ? 'ok' : active ? 'clock' : 'circle')}</span><b>${l}</b><small class="${c}">${hit ? done[n] : active ? 'Running' : 'Queued'}</small></div>`;
+                })
+                .join('') +
+              '</div>',
+          ),
+          `<small>${phase === 5 ? '<b class="green" role="status">Deployment successful · HTTP 200</b>' : 'Running the sample pipeline…'}</small>${act('Replay', 'startRun()', 'action', 'repeat')}`,
+          'branch',
+          'Simulated',
+        );
+      }
+      function result() {
+        return windowBox(
+          'Bookshop · /books/',
+          pad(
+            '<div class="alert ok flex" style="margin-top:0">' +
+              icon('ok') +
+              ' Deployment successful</div>' +
+              row('Destination', hosts[target]) +
+              row('Migrations', 'Applied', 'green') +
+              row('GET /books/', '200 OK', 'green'),
+          ) +
+            '<pre><span class="muted"># Sample response</span>\n[\n  { "title": "The Wind in the Willows" },\n  { "title": "Little Women" }\n]</pre>',
+          '<small>Simulated response · No live service created</small>',
+          'box',
+          'Simulated',
+        );
+      }
+      function exercise() {
+        const d = $('practice');
+        d.innerHTML = `<div class="between"><div class="cap blue">Optional exercise · Simulated</div><button aria-label="Close exercise" onclick="$('practice').close()">${icon('x')}</button></div>
+<h2 id="practiceTitle">${fixed ? 'The books page works again.' : 'What if a migration was missed?'}</h2>
+<p class="muted" style="margin:14px 0">${fixed ? 'Django created the missing table. The retry returned HTTP 200.' : 'Imagine a separate copy of Bookshop with an empty database. The migration file exists, but nobody has applied it yet.'}</p>
+<pre>${fixed ? '<span class="green">Applying catalog.0001_initial... OK\nGET /books/ → HTTP 200</span>' : '<span class="bad">HTTP 500 · GET /books/</span>\nProgrammingError: relation "catalog_book" does not exist\n\n<span class="muted"># Apply the migration</span>\n$ python manage.py migrate'}</pre>
+<div class="buttons">${fixed ? act('Return to tour', "$('practice').close()", 'primary') : act('Simulate migration & retry', 'fixed=true;exercise()', 'primary', 'repeat')}${fixed ? '<a class="action" href="/#fix" target="_blank" rel="noopener">Explore the live error tool ' + icon('right') + '</a>' : act('Skip exercise', "$('practice').close()", 'quiet', '')}</div>`;
+        if (!d.open) d.showModal();
+        d.querySelector('.primary').focus();
+      }
+      function finish() {
+        return windowBox(
+          'Bookshop',
+          pad(
+            '<div class="green flex">' +
+              icon('ok') +
+              ' Sample deployment complete</div>' +
+              row('Application', 'Django') +
+              row('Pipeline', cis[ci]) +
+              row('Hosting', hosts[target]) +
+              row('Dockerfile', choice ? 'Backed up & replaced' : 'Kept original') +
+              row('GET /books/', '200 OK', 'green'),
+          ),
+          '<small>Simulation complete · No live service created</small>',
+          'box',
+          'Simulated',
+        );
+      }
+      const panels = [art, proj, detect, ready, config, review, install, pipeline, result, finish];
+      const link = '<a class="primary" href="/#start">Open generator ' + icon('right') + '</a>';
+      function update() {
+        let focus = document.activeElement.getAttribute('onclick');
+        $('stage').innerHTML = panels[i]();
+        let label = i === 1 && !loaded ? 'Load sample' : i === 3 && (!env || !db) ? 'Resolve next' : next[i];
+        $('controls').innerHTML =
+          (i ? act(icon('left') + '<span>Back</span>', 'go(i-1)', 'quiet', '') : '') +
+          (i === 9 ? link : act(label, 'advance()', 'primary'));
+        if (i === 7 && phase < 5) {
+          let b = $('controls').querySelector('.primary');
+          b.disabled = true;
+          b.textContent = 'Running…';
+        }
+        let back = $('controls').querySelector('.quiet');
+        if (back) back.setAttribute('aria-label', 'Back');
+        if (focus) {
+          let b = Array.from(document.querySelectorAll('button')).find(
+            (b) => b.getAttribute('onclick') === focus,
+          );
+          if (b) b.focus({ preventScroll: true });
+        }
+      }
+      function startRun() {
+        clearInterval(timer);
+        phase = 0;
+        update();
+        timer = setInterval(() => {
+          if (i !== 7) return clearInterval(timer);
+          phase++;
+          if (phase >= 5) clearInterval(timer);
+          update();
+        }, 660);
+      }
+      function go(n) {
+        if (n < 0 || n > 9) return;
+        clearInterval(timer);
+        i = n;
+        $('menu').close();
+        $('label').textContent = 'Interactive tour';
+        $('exit').innerHTML = 'Exit tour ' + icon('x');
+        $('main').className = i === 0 ? 'intro' : '';
+        let [title, headline, sub] = tour[i];
+        $('main').innerHTML =
+          `<article class="copy"><div class="kicker">${title}</div><h1 tabindex="-1">${headline}</h1><p>${sub}</p>${!i ? '<div class="meta">' + icon('clock') + '90 seconds <span class="sep"></span>' + icon('shield') + 'No setup required</div>' : i === 9 ? act('Replay tour', 'restart()', 'action', 'repeat') : i === 8 ? act('What if something goes wrong?', 'fixed=false;exercise()', 'action', 'right') : ''}</article><div id="stage" class="stage" aria-live="polite"></div>`;
+        $('steps').innerHTML =
+          tour
+            .map(
+              ([s], n) =>
+                `<button title="${n + 1}. ${s}" aria-label="Step ${n + 1}, ${s}" ${n === i ? 'aria-current="step"' : ''} class="${i === n ? 'active' : i > n ? 'done' : ''}" onclick="jump(${n})"></button>`,
+            )
+            .join('') +
+          '<span class="counter">' +
+          String(i + 1).padStart(2, '0') +
+          ' / 10</span>';
+        if (i === 7) {
+          fixed = false;
+          startRun();
+        } else update();
+        document.querySelector('main h1').focus({ preventScroll: true });
+        window.scrollTo(0, 0);
+      }
+      function jump(n) {
+        if (n > 1) loaded = true;
+        if (n > 3) db = env = true;
+        go(n);
+      }
+      function advance() {
+        if (i === 1 && !loaded) {
+          loaded = true;
+          update();
+        } else if (i === 3 && (!env || !db)) {
+          if (!db) db = true;
+          else env = true;
+          update();
+        } else if (i === 9) document.querySelector('#controls a').click();
+        else go(i + 1);
+      }
+      function restart() {
+        file = ci = target = tab = choice = phase = 0;
+        loaded = db = env = fixed = false;
+        go(0);
+      }
+      function exitTour() {
+        location.assign('/#cta-tour');
+      }
+      $('exit').onclick = exitTour;
+      $('chapters').innerHTML = icon('list') + '<span>Chapters</span>';
+      $('chapters').onclick = () => {
+        $('menu').innerHTML =
+          '<div class="between"><h2>Tour chapters</h2><button aria-label="Close chapters" onclick="$(\'menu\').close()">' +
+          icon('x') +
+          '</button></div>' +
+          tour
+            .map(
+              ([s], n) =>
+                `<button class="chapter ${n === i ? 'active' : ''}" onclick="jump(${n})"><span class="num">${String(n + 1).padStart(2, '0')}</span>${s}</button>`,
+            )
+            .join('') +
+          '<small>Arrow keys to navigate · Esc to exit</small>';
+        $('menu').showModal();
+      };
+      document.addEventListener('keydown', (e) => {
+        if ($('menu').open || $('practice').open || e.altKey || e.ctrlKey || e.metaKey) return;
+        if (e.key === 'ArrowRight' && i < 9) jump(i + 1);
+        if (e.key === 'ArrowLeft') go(i - 1);
+        if (e.key === 'Escape') exitTour();
+      });
+      go(0);
+    </script>
+  </body>
+</html>
