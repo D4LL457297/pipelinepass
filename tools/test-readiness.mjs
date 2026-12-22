@@ -81,6 +81,8 @@ async function newPage(dir) {
   await page.goto(url);
   return { page, errors };
 }
+// smooth scrolling takes longer on a longer page: wait up to 3 s for the element to be fully in view
+const inView = async (page, sel) => { for (let i = 0; i < 30; i++) { if (await page.locator(sel).evaluate(e => { const b = e.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; })) return true; await page.waitForTimeout(100); } return false; };
 const row = async (page, name) => page.evaluate(n => { const tr = [...document.querySelectorAll('#rdy-t tr')].find(r => r.cells[0].textContent === n); return tr ? { status: tr.dataset.status, text: tr.cells[1].textContent } : null; }, name);
 
 try {
@@ -97,14 +99,14 @@ try {
     check(!opened.includes('.env') && !opened.includes('.env.production'), '.env and .env.production are never opened (' + opened.filter(f => /env/.test(f)).join(', ') + ')');
     check(!(await page.content()).includes(SECRET), 'no secret value anywhere on the page');
     await page.click('#rdy-review'); check(await page.locator('#rdy-d').isVisible() && /SECRET_KEY/.test(await page.locator('#rdy-d').textContent()), 'Review requirements opens the details and what to do');
-    await page.click('#rdy-go'); await page.waitForTimeout(600);
-    check(await page.locator('#r-one').isVisible() && await page.locator('#r-one').evaluate(e => { const b = e.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; }), 'Generate pipeline brings the install command into view');
+    await page.click('#rdy-go');
+    check(await page.locator('#r-one').isVisible() && await inView(page, '#r-one'), 'Generate pipeline brings the install command into view');
     // Customize: the same table, under the configuration
     await page.click('.mswitch button[data-mode="pro"]');
     check(await page.locator('#rdy').isVisible() && await page.locator('#check #rdy').count() === 1, 'Customize: the readiness table stays shown (one section for both flows)');
     check(await page.locator('#c-pick').isVisible() && await page.locator('#drop-pick').isVisible(), 'Customize: a folder button right in the configuration step, and the one in Check your application');
-    await page.click('#rdy-go'); await page.waitForTimeout(600);
-    check(await page.locator('#c-one').evaluate(e => { const b = e.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; }), 'Customize: Generate pipeline brings the install command into view');
+    await page.click('#rdy-go');
+    check(await inView(page, '#c-one'), 'Customize: Generate pipeline brings the install command into view');
     check(errors.length === 0, 'Django: no page errors' + (errors.length ? ' (' + errors[0] + ')' : ''));
     await page.close(); }
 
