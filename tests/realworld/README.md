@@ -36,6 +36,14 @@ recorded before the first run. That run, with the generator frozen, is kept uned
 `results/holdout-1-initial.md`: it is the honest measure. Fixes made from it are measured again in later
 `results/` files, but those cases count as tuned from then on, so the next honest measure needs new ones.
 
+## Benchmark 3
+
+`benchmark-3.json` is a second fresh batch of 20 (6 Python, 6 Node.js, 4 Go, 4 Java), chosen and answered on
+2026-12-22, before any run, with the generator frozen at release 0.13.0 (`206a0f6`). It leans on unconventional
+layouts: samples inside large monorepos (`"sparse": true` checks out only that folder), projects with their own
+Dockerfiles, a pyproject-only app, both Maven and Gradle in one folder, and 10 of 20 that need a database or
+settings. Its first run is kept unedited in `results/benchmark-3-initial.md`.
+
 ## Adding cases
 
 Add the repository with the answer you expect *before* running it, and prefer repositories the detection rules

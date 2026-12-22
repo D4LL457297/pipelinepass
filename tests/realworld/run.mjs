@@ -131,7 +131,9 @@ const results = [];
 for (const c of cases) {
   const repoDir = path.join(WORK, 'src', c.repo.replace('/', '__'));
   // the same commit on every run: cases.json pins it once known
-  if (!fs.existsSync(repoDir)) execFileSync('git', ['clone', '-q', '--depth', '1', 'https://github.com/' + c.repo, repoDir]);
+  // "sparse": a large monorepo, where only the case's folder is checked out (the repository root's files too)
+  if (!fs.existsSync(repoDir)) execFileSync('git', ['clone', '-q', '--depth', '1', ...(c.sparse ? ['--filter=blob:none', '--sparse'] : []), 'https://github.com/' + c.repo, repoDir]);
+  if (c.sparse) execFileSync('git', ['-C', repoDir, 'sparse-checkout', 'add', c.path]);
   if (c.sha && execFileSync('git', ['-C', repoDir, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim() !== c.sha) {
     execFileSync('git', ['-C', repoDir, 'fetch', '-q', '--depth', '1', 'origin', c.sha]);
     execFileSync('git', ['-C', repoDir, 'checkout', '-q', c.sha]);
