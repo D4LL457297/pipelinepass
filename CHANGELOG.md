@@ -18,6 +18,11 @@ GitHub Release; the live site shows its version in the footer.
 - **Claims match the benchmarks.** "Classic first-run failures already handled" is gone. The page now says
   which pipeline failures the generated files handle, and that your app's own needs (a database, services,
   settings) aren't set up for you: the readiness check lists them before you deploy.
+- **TypeScript Express.** An Express app written in TypeScript (a `tsconfig.json` and a `build` script) is now
+  detected as Express, not "Other". Its image compiles it with every dependency, keeps the output and drops the
+  dev dependencies. Plain JavaScript Express apps skip that step and get an image with the same files as before.
+  A new sample app gets a real build and run in CI. The readiness table warns when the start script runs a
+  development tool that isn't in the image, such as nodemon or ts-node.
 - Django's `tests.py` and Java's `*Test.java` files now count as tests in the readiness table.
 
 ## 0.14.0 (2026-12-22)

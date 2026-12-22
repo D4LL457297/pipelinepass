@@ -134,7 +134,7 @@ jobs:
       fail-fast: false
       matrix:
         # One sample app per framework that isn't its language's default (those run in the runtime job).
-        sample: [node-next, node-nest, node-generic, python-fastapi, python-django, python-generic, python-pyproject, go-custom, java-gradle]
+        sample: [node-next, node-nest, node-generic, node-express-ts, python-fastapi, python-django, python-generic, python-pyproject, go-custom, java-gradle]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
