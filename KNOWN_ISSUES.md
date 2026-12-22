@@ -15,15 +15,13 @@ security problem, see [SECURITY.md](SECURITY.md) instead.
 
 | Status | Meaning |
 | --- | --- |
-| Fix shipped, being verified | The fix is in this version and its automated test passes. The warning stays until the fix has also been checked independently. |
+| Resolved | Fixed and verified. Listed while projects set up before the fix may still need a step from you. |
 | Fixed next | The fix is done and tested, and ships in the next release. |
 | Open | Not fixed yet. |
 
 ## 🔴 Critical
 
-| Issue | Status | Until then |
-| --- | --- | --- |
-| **Secrets in the image.** Up to 0.12.3, the generated `.dockerignore` excluded only `.env`, so `.env.production`, `.env.local` and other environment files could be copied into the Docker image by `COPY . .`. From 0.12.4 it excludes them all, in any folder, and the one-line install adds the same rules to a `.dockerignore` of your own (asking first). Every release now has to pass a test that builds real images with dummy credentials and searches every layer for them. | Fix shipped, being verified | Projects set up before 0.12.4, or where you kept your own `.dockerignore`: [add the lines below](#upgrade-projects-set-up-before-0124) before you build an image. |
+None open.
 
 ## 🟠 High
 
@@ -40,6 +38,12 @@ security problem, see [SECURITY.md](SECURITY.md) instead.
 | Maven projects split into several modules aren't supported: the image only builds the top-level `pom.xml` and `src`. | Open | None yet. |
 | Very old Python apps (3.6-era pinned packages) fail: the image uses Python 3.12. | Open | Update the pinned packages to versions that support Python 3.12. |
 | Gradle wrappers older than 8.5 fail on the image's Java 21. | Open | Update the wrapper: `./gradlew wrapper --gradle-version 8.10`. |
+
+## Resolved
+
+| Severity | Issue | Status | What to do |
+| --- | --- | --- | --- |
+| 🔴 Critical | **Secrets in the image.** Up to 0.12.3, the generated `.dockerignore` excluded only `.env`, so `.env.production`, `.env.local` and other environment files could be copied into the Docker image by `COPY . .`. Since 0.12.4 it excludes them all, in any folder, and the one-line install adds the same rules to a `.dockerignore` of your own (asking first). Every release has to pass a test that builds real images with dummy credentials and searches every layer for them. | Resolved in 0.12.4 | Nothing for new projects. Projects set up before 0.12.4, or where you kept your own `.dockerignore`: [add the lines below](#upgrade-projects-set-up-before-0124) before your next build. |
 
 ## Upgrade projects set up before 0.12.4
 

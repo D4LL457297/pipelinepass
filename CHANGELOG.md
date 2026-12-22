@@ -45,6 +45,13 @@ GitHub Release; the live site shows its version in the footer.
     no longer include setuptools. The image adds it only when the installed gunicorn needs it.
 - **Actions on Node.js 24.** The project's own real-world checks use `upload-artifact@v6` and
   `download-artifact@v7`.
+- **Dependency files that aren't in git yet are yours to commit.** The setup helper committed an untracked
+  `requirements.txt`, or a `package-lock.json` it hadn't created, as if they were its own. It now asks first
+  ("Include it, as it is, in this commit?"); no leaves the file untracked and unchanged, with a to-do. A
+  `package-lock.json` the helper creates is still committed with its files. One that git ignores is reported,
+  since CI can't build without it. Covered by four new scenarios in `tests/file-safety.sh`.
+- **The `.env.*` issue is resolved** in [KNOWN_ISSUES.md](KNOWN_ISSUES.md): no critical issue is open. The upgrade
+  steps for projects set up before 0.12.4 stay, as does the warning for them beside the install command.
 - **Known issues:** the fixes above are off [KNOWN_ISSUES.md](KNOWN_ISSUES.md), and the warning beside the
   install command no longer asks you to back up your work first. It now names what's still open: apps that
   need a database or settings, and the setups that aren't supported yet.

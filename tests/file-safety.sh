@@ -169,6 +169,53 @@ grep -q "This repository has no commits yet" "$W/out.txt" || fail "6: no warning
 [ "$(git -C "$W/new" status --porcelain | tr '\n' ' ')" = "A  NOTES.md ?? app.py " ] || fail "6: a repository with no commits: your staged and untracked files changed"
 pass "6b a repository with no commits yet: the first commit holds only PipelinePass's files and requirements.txt (listed first), NOTES.md stays staged, and it warns that your app isn't committed"
 
+# Dependency files git doesn't have yet. Yours (one this run didn't create) only go in the commit if you say so;
+# one git ignores is reported, since CI can't build without it; one the helper just created is its own to commit.
+depr() {  # a committed app whose dependency file isn't in git: $1 = python|node, $2 = untracked|ignored|none
+  rm -rf "$W/dep" "$W/dep.git"; git init -q --bare "$W/dep.git"; mkdir -p "$W/dep"; cp -R "$ROOT/examples/$1/." "$W/dep/"
+  rm -f "$W/dep/Dockerfile" "$W/dep/.dockerignore"
+  [ "$1" = python ] && printf 'flask==3.1.0\ngunicorn\n' > "$W/dep/requirements.txt"
+  local f; f="$([ "$1" = python ] && echo requirements.txt || echo package-lock.json)"
+  (cd "$W/dep" && git init -q -b main && git config user.email ci@example.com && git config user.name ci && git remote add origin "$W/dep.git" \
+    && { [ "$2" = ignored ] && echo "$f" > .gitignore || true; } && { [ "$2" = none ] && rm -f "$f" || true; } \
+    && git add -A && git rm -q --cached --ignore-unmatch -- "$f" && git commit -qm app && git push -q origin main 2>/dev/null)
+  mk "{ci:'github',lang:'$1',app:'kg-sample',deploy:'none'}" > "$W/dep.sh"
+  (cd "$W/dep" && PP_EXISTING=replace PP_NO_RUN=1 setsid bash "$W/dep.sh" > "$W/out.txt" 2>&1) || fail "dependency files: install failed"
+}
+dephelper() { (cd "$W/dep" && printf '%b' "$1" | PATH="$STUB:$PATH" script -qec "bash ./pipelinepass-up.sh" /dev/null > "$W/out.txt" 2>&1); }
+depcommit() { git -C "$W/dep" show --name-only --format= HEAD; }
+
+depr python untracked; R0="$(sha256sum < "$W/dep/requirements.txt")"
+dephelper 'n\ny\n' || fail "6c: helper failed"
+grep -q "Your requirements.txt isn't in git yet, and CI needs it to build. Include it, as it is, in this commit?" "$W/out.txt" || fail "6c: didn't ask about your untracked requirements.txt"
+depcommit | grep -qx requirements.txt && fail "6c: committed requirements.txt after you said no"
+grep -q 'Commit requirements.txt yourself (git add requirements.txt): CI can.t build without it.' "$W/out.txt" || fail "6c: no to-do after you said no"
+[ "$(sha256sum < "$W/dep/requirements.txt")" = "$R0" ] && [ "$(git -C "$W/dep" status --porcelain -- requirements.txt)" = '?? requirements.txt' ] || fail "6c: requirements.txt changed or isn't untracked any more"
+depr python untracked; dephelper 'y\ny\n' || fail "6c: helper failed (yes)"
+depcommit | grep -qx requirements.txt && [ "$(git -C "$W/dep" show HEAD:requirements.txt | sha256sum)" = "$R0" ] || fail "6c: saying yes didn't commit requirements.txt as it is"
+grep -q '^    requirements.txt (yours, as it is: you agreed to include it)' "$W/out.txt" || fail "6c: the commit list doesn't say requirements.txt is yours"
+pass "6c your untracked requirements.txt: asked first; no keeps it out of the commit, untracked and unchanged, with a to-do; yes commits it as it is"
+
+depr node untracked; L0="$(sha256sum < "$W/dep/package-lock.json")"
+dephelper 'n\ny\n' || fail "6d: helper failed"
+grep -q "Your package-lock.json isn't in git yet" "$W/out.txt" || fail "6d: didn't ask about your untracked package-lock.json"
+depcommit | grep -qx package-lock.json && fail "6d: committed your package-lock.json after you said no"
+[ "$(sha256sum < "$W/dep/package-lock.json")" = "$L0" ] && [ "$(git -C "$W/dep" status --porcelain -- package-lock.json)" = '?? package-lock.json' ] || fail "6d: package-lock.json changed or isn't untracked any more"
+pass "6d your untracked package-lock.json: asked first; no keeps it out of the commit, untracked and unchanged"
+
+depr python ignored; dephelper 'y\n' || fail "6e: helper failed"
+grep -q 'requirements.txt is ignored by git (see .gitignore), so CI won.t have it and the build fails' "$W/out.txt" || fail "6e: an ignored requirements.txt wasn't reported"
+depcommit | grep -qx requirements.txt && fail "6e: committed an ignored requirements.txt"
+[ "$(cat "$W/dep/.gitignore")" = requirements.txt ] || fail "6e: .gitignore changed"
+pass "6e an ignored requirements.txt: reported as a to-do, not committed, .gitignore untouched"
+
+if command -v npm >/dev/null; then
+  depr node none; dephelper 'y\n' || fail "6f: helper failed"
+  grep -q "isn't in git yet" "$W/out.txt" && fail "6f: asked about the package-lock.json it created itself"
+  depcommit | grep -qx package-lock.json || fail "6f: the package-lock.json it created isn't in the commit"
+  pass "6f a package-lock.json the helper creates is its own: committed without asking, and listed"
+fi
+
 # ---- 8. Running it twice
 B1="$(snap)"; N="$(ls "$R/.pipelinepass-backup" | wc -l)"
 inst plain.sh || fail "8: second install failed"

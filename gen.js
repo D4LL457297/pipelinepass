@@ -1321,6 +1321,7 @@ printf '%sPipelinePass setup for @APP@%s\n%s\n' "$B" "$N" "@LABEL@"
 [ "$DRY" = 1 ] && printf '%sDry run: nothing will be changed.%s\n' "$Y" "$N"
 
 # ------------------------------------------------------------------ 1. project
+PP_MADE_LOCK=0  # 1 once this run has created package-lock.json: only then is it PipelinePass's to commit
 step "Checking your project"
 [ -f "$\{PP_FILES_DIR:-.}/@CIFILE@" ] || die "@CIFILE@ is missing. Run this from your repository root after adding the PipelinePass files."
 #@if node
@@ -1329,7 +1330,7 @@ if [ -f package-lock.json ]; then ok "package-lock.json is there"
 else
   need npm "Install Node.js 24 from https://nodejs.org"
   pp_track package-lock.json
-  run npm install --package-lock-only --ignore-scripts --no-audit --no-fund >/dev/null && pp_written package-lock.json && ok "Created package-lock.json"
+  run npm install --package-lock-only --ignore-scripts --no-audit --no-fund >/dev/null && pp_written package-lock.json && PP_MADE_LOCK=1 && ok "Created package-lock.json"
 fi
 grep -q '"start"' package.json 2>/dev/null || [ -f server.js ] || warn "The container starts your app with \"@START@\". Check that file exists, or change the start command on pipelinepass.com."
 #@end
@@ -2174,17 +2175,32 @@ FILES=(@FILES@)
 # What goes in the commit: PipelinePass's files, a package-lock.json it may have created, and of requirements.txt
 # only the line it adds. The commit is built in a separate index, so your working files and anything you have
 # staged stay exactly as they are, and a change of yours in requirements.txt is never committed for you.
-PP_PATHS=(); PP_REQ=0
+# A dependency file the build needs but git doesn't have (package-lock.json, requirements.txt) is yours unless this
+# run created it: it goes in only if you say so, and one git ignores is reported, since CI can't build without it.
+PP_PATHS=(); PP_REQ=0; PP_ASKDEP=()
+PP_DEP=""
+#@if node
+PP_DEP=package-lock.json
+#@end
+#@if python
+PP_DEP=requirements.txt
+#@end
+if git rev-parse --git-dir >/dev/null 2>&1; then
+  PP_CAND=("$\{FILES[@]}")
+  if [ -n "$PP_DEP" ] && [ -f "$PP_DEP" ] && ! git cat-file -e "HEAD:$PP_DEP" 2>/dev/null && ! git ls-files --error-unmatch -- "$PP_DEP" >/dev/null 2>&1; then
+    if git check-ignore -q -- "$PP_DEP"; then todo "$PP_DEP is ignored by git (see .gitignore), so CI won't have it and the build fails. Take it out of .gitignore and commit it."
+    elif [ "$PP_DEP" = package-lock.json ] && [ "$PP_MADE_LOCK" = 1 ]; then PP_CAND+=(package-lock.json)
+    elif [ "$DRY" = 1 ]; then would "ask whether to include your $PP_DEP in the commit: it isn't in git yet, and CI needs it\n"
+    else PP_ASKDEP+=("$PP_DEP"); fi
+  fi
+fi
 if [ "$DRY" = 0 ] && git rev-parse --git-dir >/dev/null 2>&1; then
-  # package-lock.json only if it isn't in git yet: one you already track keeps your own changes out of this commit.
-  PP_CAND=("$\{FILES[@]}"); git cat-file -e HEAD:package-lock.json 2>/dev/null || PP_CAND+=(package-lock.json)
   for f in "$\{PP_CAND[@]}"; do
     { [ -e "$f" ] || [ -L "$f" ]; } && ! git check-ignore -q -- "$f" && [ -n "$(git status --porcelain -- "$f")" ] && PP_PATHS+=("$f")
   done
 #@if pyserver
-  if grep -qi '^@PYSERVER@' requirements.txt 2>/dev/null; then
-    if git cat-file -e HEAD:requirements.txt 2>/dev/null; then grep -qi '^@PYSERVER@' < <(git show HEAD:requirements.txt) || PP_REQ=1
-    elif ! git check-ignore -q requirements.txt; then PP_REQ=2; fi
+  if grep -qi '^@PYSERVER@' requirements.txt 2>/dev/null && git cat-file -e HEAD:requirements.txt 2>/dev/null; then
+    grep -qi '^@PYSERVER@' < <(git show HEAD:requirements.txt) || PP_REQ=1
   fi
 #@end
 fi
@@ -2198,8 +2214,9 @@ pp_commit() {
     mode="$(git ls-tree HEAD -- requirements.txt | cut -d' ' -f1)"
     blob="$({ git show HEAD:requirements.txt; printf '\n%s\n' '@PYSERVER@'; } | git hash-object -w --stdin)"
     GIT_INDEX_FILE="$idx" git update-index --cacheinfo "$mode,$blob,requirements.txt"
-  elif [ "$PP_REQ" = 2 ]; then GIT_INDEX_FILE="$idx" git add -- requirements.txt; fi
+  fi
 #@end
+  if [ "$PP_REQ" = 2 ]; then GIT_INDEX_FILE="$idx" git add -- requirements.txt; fi
   GIT_INDEX_FILE="$idx" git commit -q -m "Add PipelinePass pipeline" || return 1
   # Your index: a path you hadn't staged anything for now matches the new commit; one you had keeps what you staged.
   for p in $\{PP_PATHS[@]+"$\{PP_PATHS[@]}"} $([ "$PP_REQ" != 0 ] && echo requirements.txt); do
@@ -2218,8 +2235,13 @@ pp_commit() {
 step "First push"
 if [ "$DRY" = 1 ]; then would 'offer to commit and push the PipelinePass files (only those)\n'
 elif ! git rev-parse --git-dir >/dev/null 2>&1; then todo "This folder isn't a git repository yet. Commit the files and push to @BRANCH@."
-elif [ "$\{#PP_PATHS[@]}" -eq 0 ] && [ "$PP_REQ" = 0 ]; then ok "Files are already committed"
+elif [ "$\{#PP_PATHS[@]}" -eq 0 ] && [ "$PP_REQ" = 0 ] && [ "$\{#PP_ASKDEP[@]}" -eq 0 ]; then ok "Files are already committed"
 else
+  for f in $\{PP_ASKDEP[@]+"$\{PP_ASKDEP[@]}"}; do
+    if confirm "Your $f isn't in git yet, and CI needs it to build. Include it, as it is, in this commit?"; then
+      if [ "$f" = requirements.txt ]; then PP_REQ=2; else PP_PATHS+=("$f"); fi
+    else todo "Commit $f yourself (git add $f): CI can't build without it."; fi
+  done
   BR="$(git symbolic-ref --short -q HEAD || git rev-parse --abbrev-ref HEAD)"
   git rev-parse -q --verify HEAD >/dev/null || warn "This repository has no commits yet, so your own code isn't in git: only the files listed below go in this first commit. Commit your app as well, or the first pipeline has nothing to build."
   AHEAD="$(git rev-list --count HEAD --not --remotes 2>/dev/null || echo 0)"
@@ -2228,8 +2250,8 @@ else
   for f in $\{PP_PATHS[@]+"$\{PP_PATHS[@]}"}; do printf '    %s\n' "$f"; done
 #@if pyserver
   [ "$PP_REQ" = 1 ] && printf '    requirements.txt (only the @PYSERVER@ line)\n'
-  [ "$PP_REQ" = 2 ] && printf '    requirements.txt (not in git yet, and your app needs it)\n'
 #@end
+  [ "$PP_REQ" = 2 ] && printf '    requirements.txt (yours, as it is: you agreed to include it)\n'
   [ -n "$OTHER" ] && ok "Your other changes, staged or not, stay as they are and won't be part of this commit"
   [ "$\{AHEAD:-0}" -gt 0 ] && warn "$BR has $AHEAD earlier commit(s) that aren't on origin yet: pushing sends them too"
   if confirm "Commit these and push $BR now? This starts your first pipeline$([ "$PROD_BLOCKED" = 1 ] && printf ' (staging deploys, production stays blocked)')."; then
