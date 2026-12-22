@@ -33,7 +33,8 @@ None open.
 
 | Issue | Status | Until then |
 | --- | --- | --- |
-| Python projects without a `requirements.txt` (Poetry, uv, Pipenv) aren't supported. | Open | Export one: `poetry export -o requirements.txt`, `uv export --no-hashes -o requirements.txt` or `pipenv requirements > requirements.txt`. |
+| Python projects with only a `pyproject.toml` aren't supported. | Fixed next, for a standard `pyproject.toml` (a `[project]` table: setuptools, Hatch, Flit, PDM, uv, Poetry 2). The build will install what it lists. | Export a `requirements.txt`: `uv export --no-hashes -o requirements.txt`. |
+| Poetry 1 (`[tool.poetry]` only), Pipenv, or dependencies declared as `dynamic` in `pyproject.toml`. | Open | Export a `requirements.txt`: `poetry export -o requirements.txt` or `pipenv requirements > requirements.txt`. |
 | pnpm workspaces aren't supported. pnpm, Yarn and Bun projects build with npm: the setup helper creates a `package-lock.json`, so package versions can differ from your own lockfile's. | Open | Check the created `package-lock.json` before committing it. |
 | Maven projects split into several modules aren't supported: the image only builds the top-level `pom.xml` and `src`. | Open | None yet. |
 | Very old Python apps (3.6-era pinned packages) fail: the image uses Python 3.12. | Open | Update the pinned packages to versions that support Python 3.12. |

@@ -1,0 +1,14 @@
+# A sample app with only a pyproject.toml (no requirements.txt): the generated CI and Dockerfile install what
+# [project] lists, and gunicorn, which isn't listed here, is added by the image.
+[project]
+name = "hello"
+version = "1.0.0"
+requires-python = ">=3.10"
+dependencies = ["flask>=3"]
+
+[project.optional-dependencies]
+test = ["pytest"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"

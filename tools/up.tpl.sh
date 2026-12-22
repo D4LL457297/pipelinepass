@@ -109,7 +109,16 @@ fi
 grep -q '"start"' package.json 2>/dev/null || [ -f server.js ] || warn "The container starts your app with \"@START@\". Check that file exists, or change the start command on pipelinepass.com."
 #@end
 #@if python
-[ -f requirements.txt ] || die "No requirements.txt here. Create one (pip freeze > requirements.txt) and run this again."
+if [ ! -f requirements.txt ] && [ -f pyproject.toml ]; then
+  # pyproject.toml alone: the build installs what its [project] table lists. Nothing here edits it.
+  grep -q '^\[project\]' pyproject.toml || die "No requirements.txt here, and pyproject.toml has no [project] table (Poetry 1 and Pipenv keep dependencies elsewhere). Export one (poetry export -f requirements.txt --output requirements.txt, or pipenv requirements > requirements.txt) and run this again."
+  ok "pyproject.toml is there: the build installs the dependencies its [project] table lists"
+  [ -f uv.lock ] || [ -f poetry.lock ] || [ -f pdm.lock ] && warn "Your lockfile isn't used: the build installs the version ranges in pyproject.toml. For the exact versions, export a requirements.txt from it."
+#@if pyserver
+  grep -qiE '^[[:space:]]*"@PYSERVER@([^a-z0-9_-]|$)' pyproject.toml || ok "The image adds @PYSERVER@ when it builds (it starts your app; pyproject.toml doesn't list it, and isn't changed)"
+#@end
+else
+[ -f requirements.txt ] || die "No requirements.txt or pyproject.toml here. Create one (pip freeze > requirements.txt) and run this again."
 #@if pyserver
 if grep -qi '^@PYSERVER@' requirements.txt; then ok "@PYSERVER@ is in requirements.txt"
 elif [ "$DRY" = 1 ]; then would 'add @PYSERVER@ to requirements.txt (asks first)\n'
@@ -119,6 +128,7 @@ elif confirm "Add @PYSERVER@ to requirements.txt? Your app's container starts wi
 else todo "Add @PYSERVER@ to requirements.txt: the container starts your app with it."; fi
 #@end
 ok "requirements.txt is there"
+fi
 #@end
 #@if go
 [ -f go.mod ] || die "No go.mod here. Run this from your Go module's root folder (go mod init your/module)."
@@ -958,6 +968,7 @@ PP_DEP=package-lock.json
 #@end
 #@if python
 PP_DEP=requirements.txt
+[ ! -f requirements.txt ] && [ -f pyproject.toml ] && PP_DEP=pyproject.toml
 #@end
 if git rev-parse --git-dir >/dev/null 2>&1; then
   PP_CAND=("${FILES[@]}")

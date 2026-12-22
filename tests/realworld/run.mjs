@@ -95,9 +95,12 @@ async function deploy(c, st, dir, log) {
     if (!step('0-lockfile', r)) return { stage: 'prepare', why: 'npm install --package-lock-only failed', log: tail(r.stderr) };
   }
   if (n.lang === 'python') {
-    if (!fs.existsSync(dir + '/requirements.txt')) return { stage: 'prepare', why: 'setup helper stops: no requirements.txt' };
+    // as the helper does: requirements.txt gets the server added; pyproject.toml alone (a [project] table) is left as
+    // it is, and the image adds the server
+    const pyproject = !fs.existsSync(dir + '/requirements.txt') && fs.existsSync(dir + '/pyproject.toml') && /^\[project\]\s*$/m.test(fs.readFileSync(dir + '/pyproject.toml', 'utf8'));
+    if (!fs.existsSync(dir + '/requirements.txt') && !pyproject) return { stage: 'prepare', why: 'setup helper stops: no requirements.txt, and no pyproject.toml with a [project] table' };
     const srvr = (/^(gunicorn|uvicorn)\b/.exec(n.start) || [])[1];
-    if (srvr && !new RegExp('^' + srvr, 'im').test(fs.readFileSync(dir + '/requirements.txt', 'utf8'))) fs.appendFileSync(dir + '/requirements.txt', '\n' + srvr + '\n');
+    if (!pyproject && srvr && !new RegExp('^' + srvr, 'im').test(fs.readFileSync(dir + '/requirements.txt', 'utf8'))) fs.appendFileSync(dir + '/requirements.txt', '\n' + srvr + '\n');
   }
   if (n.lang === 'java' && n.fw !== 'gradle' && !fs.existsSync(dir + '/pom.xml')) return { stage: 'prepare', why: 'setup helper stops: no pom.xml' };
   if (n.lang === 'go' && !fs.existsSync(dir + '/go.mod')) return { stage: 'prepare', why: 'setup helper stops: no go.mod' };

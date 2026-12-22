@@ -27,6 +27,16 @@ GitHub Release; the live site shows its version in the footer.
   packages ask for versions that don't fit together (`ERESOLVE`), it now stops, names the packages that
   disagree, and says how to fix it. Before, it carried on without a lockfile. It never retries with
   `--legacy-peer-deps` or `--force`, which ignore what packages say they need.
+- **Python projects with only a `pyproject.toml`.** A standard `pyproject.toml` (a `[project]` table, as written
+  by setuptools, Hatch, Flit, PDM, uv and Poetry 2) no longer needs a `requirements.txt`. The CI test job and the
+  image install what it lists, read when they run, so there's no second file to keep in step. CI also adds the
+  `test`, `tests`, `testing` and `dev` extras and dependency groups, and installs the project itself so tests
+  can import it. The image adds gunicorn or uvicorn when the start command needs it and the project doesn't list
+  it. The setup helper never edits `pyproject.toml`. It says when a `uv.lock`, `poetry.lock` or `pdm.lock` isn't
+  used, because the build installs the version ranges, not the locked versions. Poetry 1, Pipenv and dynamic
+  dependencies still need an exported `requirements.txt`, and the helper stops with the command for it. The
+  generated GitHub workflow now names its pip cache files, because `setup-python` stops a job that has no
+  `requirements.txt`.
 - **Flask application factories detected.** A package whose `__init__.py` defines `create_app()` now starts as
   `gunicorn ... flaskr:create_app()`.
 - **Benchmark scoring, stage by stage.** The real-world check now reports each stage separately: image

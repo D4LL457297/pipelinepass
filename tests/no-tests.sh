@@ -29,7 +29,7 @@ pass "$SAMPLE: tests present, Require tests passes"
 cp -R "$SRC" "$W/none"
 case "$LANG_" in
   node) (cd "$W/none" && rm -rf test && npm pkg delete scripts.test) ;;
-  python) rm -f "$W/none"/test_*.py ;;
+  python) rm -rf "$W/none"/test_*.py "$W/none/tests" ;;
   go) find "$W/none" -name '*_test.go' -delete ;;
   java) rm -rf "$W/none/src/test" ;;
 esac

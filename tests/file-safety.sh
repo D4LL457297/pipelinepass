@@ -250,6 +250,23 @@ grep -qE 'legacy-peer-deps|--force' "$W_NPMLOG" && fail "6g: npm was run with --
 [ ! -e "$W/dep/package-lock.json" ] && [ "$(git -C "$W/dep" rev-parse HEAD)" = "$H0" ] || fail "6g: a lockfile or a commit was made"
 pass "6g npm can't create package-lock.json (peer conflict): stops, names the packages that disagree, never forces it, commits nothing"
 
+# 6h: a Python project with only pyproject.toml: the helper goes on, never edits pyproject.toml, commits nothing of
+# yours, and a Poetry 1 pyproject.toml (no [project] table) stops with the export command
+depr python untracked; rm -f "$W/dep/requirements.txt"
+printf '[project]\nname = "kg-sample"\nversion = "1.0.0"\ndependencies = ["flask"]\n' > "$W/dep/pyproject.toml"; : > "$W/dep/uv.lock"
+(cd "$W/dep" && git add pyproject.toml uv.lock && git commit -qm pyproject && git push -q origin main 2>/dev/null); P0="$(sha256sum < "$W/dep/pyproject.toml")"
+dephelper 'y\n' || fail "6h: helper failed on a pyproject.toml project"
+grep -q 'pyproject.toml is there: the build installs the dependencies its \[project\] table lists' "$W/out.txt" || fail "6h: didn't say it installs from pyproject.toml"
+grep -q 'The image adds gunicorn when it builds' "$W/out.txt" || fail "6h: didn't say the image adds gunicorn"
+grep -q "Your lockfile isn't used" "$W/out.txt" || fail "6h: didn't say uv.lock isn't used"
+[ "$(sha256sum < "$W/dep/pyproject.toml")" = "$P0" ] && [ ! -e "$W/dep/requirements.txt" ] || fail "6h: pyproject.toml changed or a requirements.txt appeared"
+depcommit | grep -qxE 'pyproject.toml|uv.lock|requirements.txt' && fail "6h: committed a file of yours"
+depcommit | grep -qx Dockerfile || fail "6h: PipelinePass's files weren't committed"
+depr python untracked; rm -f "$W/dep/requirements.txt"; printf '[tool.poetry]\nname = "kg"\n' > "$W/dep/pyproject.toml"
+dephelper 'y\n' && fail "6h: went on with a Poetry 1 pyproject.toml"
+grep -q 'pyproject.toml has no \[project\] table' "$W/out.txt" && grep -q 'poetry export -f requirements.txt' "$W/out.txt" || fail "6h: Poetry 1 stop doesn't say how to export"
+pass "6h pyproject.toml only: the helper goes on without editing it (gunicorn comes from the image, a lockfile it won't use is named); Poetry 1 stops with the export command"
+
 # ---- 8. Running it twice
 B1="$(snap)"; N="$(ls "$R/.pipelinepass-backup" | wc -l)"
 inst plain.sh || fail "8: second install failed"

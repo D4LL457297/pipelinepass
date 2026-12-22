@@ -31,9 +31,11 @@ if (what === 'lint') {
   }
   console.log('wrote', i, 'workflows');
 } else {
-  const [lang, fw] = what.split('-');
+  // python-pyproject: a Flask app with only a pyproject.toml, started from an application factory
+  const pyproject = what === 'python-pyproject';
+  const [lang, fw] = pyproject ? ['python', 'flask'] : what.split('-');
   if (!KG.LANGS[lang] || (fw && !KG.FWS[lang][fw])) throw new Error('unknown sample ' + what);
-  const S = { app: 'kg-sample', fw };
+  const S = Object.assign({ app: 'kg-sample', fw }, pyproject ? { start: 'gunicorn --bind 0.0.0.0:8000 hello:create_app()' } : {});
   const g = KG.generate(Object.assign({ ci: 'gitlab', lang, deploy: 'helm', ingress: true, hpa: true }, S));
   let dir = path.join(__dirname, '..', 'examples', what);
   if (!fs.existsSync(dir)) dir = path.join(__dirname, '..', 'examples', lang);
