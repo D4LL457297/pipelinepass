@@ -115,20 +115,22 @@ try {
     check(/post \{\s*always \{\s*sh 'docker rm -f/.test(stage), 'jenkins: the services are also removed when the build is aborted');
     check(!/\s(-p|--publish)\s/.test(sh), 'jenkins: no port published on the agent');
     const build = tag + '-jk';
-    const p = spawn('sh', ['-xe', '-c', sh], { env: Object.assign({}, process.env, { WORKSPACE: copy(), BUILD_TAG: build }) });
-    let out = ''; p.stdout.on('data', d => out += d); p.stderr.on('data', d => out += d);
+    // output to a file, not a pipe: the checks below block this process for a while
+    const logf = path.join(fs.mkdtempSync(path.join(os.tmpdir(), 'pp-jk-')), 'log'), fd = fs.openSync(logf, 'w');
+    const p = spawn('sh', ['-xe', '-c', sh], { stdio: ['ignore', fd, fd], env: Object.assign({}, process.env, { WORKSPACE: copy(), BUILD_TAG: build }) });
     const done = new Promise(res => p.on('exit', res));
     // While the stage runs: its services are on a network of their own, out of reach from Docker's default one
-    let id = '';
-    for (let i = 0; i < 90 && !id; i++) { id = docker('ps', '-q', '--filter', 'label=pipelinepass-build=' + build).stdout.trim().split('\n')[0]; if (!id) execFileSync('sleep', ['1']); }
-    if (id) {
-      const nets = JSON.parse(docker('inspect', '-f', '{{json .NetworkSettings.Networks}}', id).stdout);
-      const [netName, net] = Object.entries(nets)[0];
+    let netName = '';
+    for (let i = 0; i < 90 && !netName; i++) { netName = docker('network', 'ls', '--format', '{{.Name}}', '--filter', 'label=pipelinepass-build=' + build).stdout.trim().split('\n')[0]; if (!netName) execFileSync('sleep', ['1']); }
+    let ip = '';
+    for (let i = 0; i < 30 && netName && !ip; i++) { ip = (Object.values(JSON.parse(docker('network', 'inspect', netName).stdout)[0].Containers || {})[0] || {}).IPv4Address || ''; if (!ip) execFileSync('sleep', ['1']); }
+    if (ip) {
       const port = Object.values(K.TEST_SVCS).find(t => t.key === Object.keys(S.on)[0]).port;
-      check(netName.startsWith('pipelinepass-') && !reachFromBridge(net.IPAddress, port), 'jenkins: on its own network (' + netName + '), not reachable from Docker\'s default network');
+      check(netName.startsWith('pipelinepass-') && !reachFromBridge(ip.split('/')[0], port), 'jenkins: on its own network (' + netName + '), not reachable from Docker\'s default network');
     } else check(false, 'jenkins: the services started');
     const code = await done;
-    if (code !== 0) console.log(out.slice(-4000));
+    fs.closeSync(fd);
+    if (code !== 0) console.log(fs.readFileSync(logf, 'utf8').slice(-4000));
     check(code === 0, 'jenkins: the Test stage starts ' + labels + ', migrates and the tests pass');
     check(docker('ps', '-aq', '--filter', 'label=pipelinepass-build=' + build).stdout.trim() === '' && docker('network', 'ls', '-q', '--filter', 'label=pipelinepass-build=' + build).stdout.trim() === '', 'jenkins: no service container or network left behind'); }
 } finally {

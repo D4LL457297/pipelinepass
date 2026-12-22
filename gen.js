@@ -265,12 +265,12 @@
   }
   // MySQL 8 lets a password account log in over a plain connection only once it has logged in over an encrypted
   // one (it caches the check), and drivers rightly won't fall back to sending the password unprotected. So one
-  // encrypted login, with the mysql client (installed if the image has none): as root, to let app create test_*
+  // encrypted login, over TCP (localhost would mean the socket), with the mysql client (installed if the image has none, with MySQL 8's login plugin): as root, to let app create test_*
   // databases (Django's test runner does), then as app. After that, the app's own driver connects as usual.
   function mysqlSetup() {
-    return 'command -v mysql >/dev/null 2>&1 || { apk add --no-cache mariadb-client || if [ "$(id -u)" = 0 ]; then apt-get update && apt-get install -y default-mysql-client; else sudo apt-get update && sudo apt-get install -y default-mysql-client; fi; } >/dev/null 2>&1; '
+    return 'command -v mysql >/dev/null 2>&1 || { apk add --no-cache mariadb-client mariadb-connector-c || if [ "$(id -u)" = 0 ]; then apt-get update && apt-get install -y default-mysql-client; else sudo apt-get update && sudo apt-get install -y default-mysql-client; fi; } >/dev/null 2>&1; '
       + 'case "$(mysql --version)" in *[Mm]aria[Dd][Bb]*) set -- --ssl --skip-ssl-verify-server-cert ;; *) set -- --ssl-mode=REQUIRED ;; esac; '
-      + 'mysql -h "$MYSQL_HOST" -P 3306 -u root -p' + MYSQL_ROOT + ' "$@" -e "GRANT ALL PRIVILEGES ON \\`test_%\\`.* TO app" && mysql -h "$MYSQL_HOST" -P 3306 -u app -papp "$@" -e \'SELECT 1\' app >/dev/null';
+      + 'mysql --protocol=TCP -h "$MYSQL_HOST" -P 3306 -u root -p' + MYSQL_ROOT + ' "$@" -e "GRANT ALL PRIVILEGES ON \\`test_%\\`.* TO app" && mysql --protocol=TCP -h "$MYSQL_HOST" -P 3306 -u app -papp "$@" -e \'SELECT 1\' app >/dev/null';
   }
   // The project's own migration command, when it has one PipelinePass can recognise. Django's and Spring's test
   // runs set up their schema themselves (Django migrates its test database; Flyway and Liquibase run at startup).
