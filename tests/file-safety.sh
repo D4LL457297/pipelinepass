@@ -216,6 +216,40 @@ if command -v npm >/dev/null; then
   pass "6f a package-lock.json the helper creates is its own: committed without asking, and listed"
 fi
 
+# 6g: npm can't create the lockfile (a peer dependency conflict): stop and say which packages disagree, never force it
+mkdir -p "$W/npmstub"; cat > "$W/npmstub/npm" <<'EOF2'
+#!/usr/bin/env bash
+echo "npm $*" >> "$W_NPMLOG"
+case "$*" in *legacy-peer-deps*|*--force*) exit 0 ;; esac
+cat >&2 <<'E'
+npm error code ERESOLVE
+npm error ERESOLVE unable to resolve dependency tree
+npm error
+npm error While resolving: cats-app@1.0.0
+npm error Found: typescript@5.9.3
+npm error node_modules/typescript
+npm error   dev typescript@"5.9.3" from the root project
+npm error
+npm error Could not resolve dependency:
+npm error peer typescript@">=6.0.0" from @nestjs/schematics@11.1.0
+npm error node_modules/@nestjs/schematics
+npm error   dev @nestjs/schematics@"^11.1.0" from the root project
+npm error
+npm error Fix the upstream dependency conflict, or retry
+npm error this command with --force or --legacy-peer-deps
+E
+exit 1
+EOF2
+chmod +x "$W/npmstub/npm"
+depr node none; export W_NPMLOG="$W/npm.log"; : > "$W_NPMLOG"; H0="$(git -C "$W/dep" rev-parse HEAD)"
+(cd "$W/dep" && printf 'y\n' | PATH="$W/npmstub:$STUB:$PATH" script -qec "bash ./pipelinepass-up.sh" /dev/null > "$W/out.txt" 2>&1) && fail "6g: helper went on after npm failed"
+grep -q "npm couldn't create package-lock.json: some of your dependencies ask for versions of the same package" "$W/out.txt" || fail "6g: no explanation of the conflict"
+grep -q 'Found: typescript@5.9.3' "$W/out.txt" && grep -q 'peer typescript@">=6.0.0" from @nestjs/schematics@11.1.0' "$W/out.txt" || fail "6g: the packages that disagree aren't named"
+grep -q "doesn't use --legacy-peer-deps or --force" "$W/out.txt" || fail "6g: doesn't say it won't force the install"
+grep -qE 'legacy-peer-deps|--force' "$W_NPMLOG" && fail "6g: npm was run with --legacy-peer-deps or --force"
+[ ! -e "$W/dep/package-lock.json" ] && [ "$(git -C "$W/dep" rev-parse HEAD)" = "$H0" ] || fail "6g: a lockfile or a commit was made"
+pass "6g npm can't create package-lock.json (peer conflict): stops, names the packages that disagree, never forces it, commits nothing"
+
 # ---- 8. Running it twice
 B1="$(snap)"; N="$(ls "$R/.pipelinepass-backup" | wc -l)"
 inst plain.sh || fail "8: second install failed"

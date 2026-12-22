@@ -1,0 +1,144 @@
+// The application readiness table: after a folder is dropped, the page says what the app needs before its first
+// deploy (database, settings, cloud-dependent tests, a port written in the code, several programs, a missing
+// lockfile), in both flows. Files holding real secrets (.env, .env.production) are never opened.
+// A browser test on small projects written here, read through a directory handle like the browser's own.
+//   python3 tools/build.py && node tools/test-readiness.mjs     (needs Playwright and Chromium)
+import http from 'http'; import fs from 'fs'; import os from 'os'; import path from 'path'; import { createRequire } from 'module';
+const require = createRequire(path.join(process.cwd(), 'x.js'));
+const { chromium } = require('playwright');
+const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..');
+const TYPES = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.svg': 'image/svg+xml' };
+const server = http.createServer((req, res) => {
+  let p = decodeURIComponent(new URL(req.url, 'http://x').pathname); if (p.endsWith('/')) p += 'index.html';
+  const f = path.join(ROOT, p);
+  if (!f.startsWith(ROOT) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end(); }
+  res.writeHead(200, { 'content-type': TYPES[path.extname(f)] || 'application/octet-stream' }); fs.createReadStream(f).pipe(res);
+}).listen(0);
+const url = 'http://127.0.0.1:' + server.address().port + '/';
+let failed = 0;
+const check = (ok, what) => { console.log((ok ? 'PASS: ' : 'FAIL: ') + what); if (!ok) failed++; };
+
+const W = fs.mkdtempSync(path.join(os.tmpdir(), 'pp-rdy-'));
+const make = (name, files) => { const d = path.join(W, name); for (const [f, t] of Object.entries(files)) { fs.mkdirSync(path.dirname(path.join(d, f)), { recursive: true }); fs.writeFileSync(path.join(d, f), t); } return d; };
+const SECRET = 'pp-must-never-be-read-' + Math.random().toString(36).slice(2);
+const P = {
+  django: make('shop', {
+    'manage.py': 'import os\nos.environ.setdefault("DJANGO_SETTINGS_MODULE", "shop.settings")\nfrom django.core.management import execute_from_command_line\n',
+    'requirements.txt': 'Django==5.1\npsycopg2-binary==2.9.9\ngunicorn\n',
+    'shop/__init__.py': '', 'shop/wsgi.py': 'from django.core.wsgi import get_wsgi_application\napplication = get_wsgi_application()\n',
+    'shop/settings.py': 'import os\nSECRET_KEY = os.environ["SECRET_KEY"]\nDATABASES = {"default": {"ENGINE": "django.db.backends.postgresql", "HOST": os.environ["DB_HOST"]}}\n',
+    '.env': 'SECRET_KEY=' + SECRET + '\n', '.env.production': 'SECRET_KEY=' + SECRET + '\n'
+  }),
+  cloud: make('hello', {
+    'package.json': JSON.stringify({ name: 'hello', scripts: { start: 'node index.js', test: 'mocha test/*.test.js' }, dependencies: { express: '^4.21.0' }, devDependencies: { mocha: '^10.0.0' } }),
+    'package-lock.json': '{"lockfileVersion":3}',
+    'index.js': 'const express = require("express");\nconst app = express();\napp.get("/", (q, r) => r.send("hi"));\napp.listen(parseInt(process.env.PORT) || 8080);\n',
+    'test/system.test.js': 'const {GOOGLE_CLOUD_PROJECT} = process.env;\nif (!GOOGLE_CLOUD_PROJECT) throw Error("GOOGLE_CLOUD_PROJECT env var not found.");\n'
+  }),
+  port80: make('backend', {
+    'go.mod': 'module example.com/backend\n\ngo 1.22\n',
+    'main.go': 'package main\n\nimport "net/http"\n\nfunc main() {\n\thttp.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ok")) })\n\thttp.ListenAndServe(":80", nil)\n}\n'
+  }),
+  multi: make('service', {
+    'go.mod': 'module example.com/service\n\ngo 1.22\n',
+    'api/services/sales/main.go': 'package main\n\nimport "os"\n\nfunc main() { _ = os.Getenv("PORT") }\n',
+    'api/services/auth/main.go': 'package main\n\nimport "os"\n\nfunc main() { _ = os.Getenv("PORT") }\n',
+    'business/sales.go': 'package business\n'
+  }),
+  nolock: make('cats', {
+    'package.json': JSON.stringify({ name: 'cats', scripts: { build: 'nest build', start: 'node dist/main', test: 'jest' }, dependencies: { '@nestjs/core': '^11.0.0' }, devDependencies: { typescript: '5.9.3' } }),
+    'src/main.ts': 'async function bootstrap() { const app = await NestFactory.create(AppModule); await app.listen(process.env.PORT ?? 3000); }\n',
+    'src/app.spec.ts': 'it("works", () => {});\n'
+  }),
+  factory: make('tutorial', {
+    'requirements.txt': 'flask\ngunicorn\n',
+    'flaskr/__init__.py': 'from flask import Flask\n\ndef create_app(test_config=None):\n    app = Flask(__name__)\n    return app\n'
+  })
+};
+
+const browser = await chromium.launch();
+const opened = [];
+async function drop(page, dir) {
+  // A directory handle like the browser's File System Access API gives, backed by the folder; every file read is logged.
+  return page.evaluate(async name => {
+    const handle = (rel, n) => ({
+      kind: 'directory', name: n,
+      entries: async function* () { for (const [k, d] of (await window.rdList(rel)) || []) yield [k, d ? handle(rel + '/' + k, k) : { kind: 'file', name: k }]; },
+      getFileHandle: async f => { const t = await window.rdRead(rel + '/' + f); if (t == null) throw new Error('none'); return { getFile: async () => ({ size: t.length, text: async () => t }) }; },
+      getDirectoryHandle: async d => { const l = await window.rdList(rel + '/' + d); if (!l) throw new Error('none'); return handle(rel + '/' + d, d); },
+      readPath: async p => window.rdRead(rel + '/' + p)
+    });
+    await window.ppDetect(handle('.', name));
+    return window.ppReadiness();
+  }, path.basename(dir));
+}
+async function newPage(dir) {
+  const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
+  const errors = []; page.on('pageerror', e => errors.push(e.message));
+  const inside = x => { const f = path.resolve(dir, x); return f.startsWith(dir) ? f : null; };
+  await page.exposeFunction('rdList', x => { try { return fs.readdirSync(inside(x), { withFileTypes: true }).map(e => [e.name, e.isDirectory()]); } catch (e) { return null; } });
+  await page.exposeFunction('rdRead', x => { const f = inside(x); try { if (!fs.statSync(f).isFile()) return null; opened.push(path.relative(dir, f)); return fs.readFileSync(f, 'utf8'); } catch (e) { return null; } });
+  await page.goto(url);
+  return { page, errors };
+}
+const row = async (page, name) => page.evaluate(n => { const tr = [...document.querySelectorAll('#rdy-t tr')].find(r => r.cells[0].textContent === n); return tr ? { status: tr.dataset.status, text: tr.cells[1].textContent } : null; }, name);
+
+try {
+  // Django with PostgreSQL and required settings, in Quick start
+  { opened.length = 0; const { page, errors } = await newPage(P.django);
+    await page.click('.mswitch button[data-mode="easy"]');
+    const r = await drop(page, P.django);
+    check(await page.locator('#rdy').isVisible(), 'Quick start: the readiness table is shown after the folder is read');
+    check(/Django detected/.test((await row(page, 'Framework')).text), 'Django: framework detected');
+    const db = await row(page, 'Database'); check(db.status === 'warn' && /PostgreSQL required/.test(db.text), 'Django: PostgreSQL required');
+    const env = await row(page, 'Environment variables'); check(env.status === 'warn' && /2 missing/.test(env.text) && /SECRET_KEY/.test(env.text) && /DB_HOST/.test(env.text), 'Django: 2 settings missing, named');
+    check((await row(page, 'Deployment port')).text.includes('8000'), 'Django: deployment port 8000');
+    check(/^\d+ requirements? needs? attention before your first deployment\.$/.test(await page.locator('#rdy-n').textContent()) && r.attention >= 2, 'Django: says how many requirements need attention');
+    check(!opened.includes('.env') && !opened.includes('.env.production'), '.env and .env.production are never opened (' + opened.filter(f => /env/.test(f)).join(', ') + ')');
+    check(!(await page.content()).includes(SECRET), 'no secret value anywhere on the page');
+    await page.click('#rdy-review'); check(await page.locator('#rdy-d').isVisible() && /SECRET_KEY/.test(await page.locator('#rdy-d').textContent()), 'Review requirements opens the details and what to do');
+    await page.click('#rdy-go'); await page.waitForTimeout(600);
+    check(await page.locator('#r-one').isVisible() && await page.locator('#r-one').evaluate(e => { const b = e.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; }), 'Generate pipeline brings the install command into view');
+    // Customize: the same table, under the configuration
+    await page.click('.mswitch button[data-mode="pro"]');
+    check(await page.locator('#rdy').isVisible() && await page.locator('#czrun #rdy').count() === 1, 'Customize: the same readiness table is shown under the configuration');
+    await page.click('#rdy-go'); await page.waitForTimeout(600);
+    check(await page.locator('#c-one').evaluate(e => { const b = e.getBoundingClientRect(); return b.top >= 0 && b.bottom <= innerHeight; }), 'Customize: Generate pipeline brings the install command into view');
+    check(errors.length === 0, 'Django: no page errors' + (errors.length ? ' (' + errors[0] + ')' : ''));
+    await page.close(); }
+
+  // Tests that need Google Cloud settings
+  { const { page } = await newPage(P.cloud); await drop(page, P.cloud);
+    const t = await row(page, 'Application tests'); check(t.status === 'warn' && /External service required/.test(t.text) && /GOOGLE_CLOUD_PROJECT/.test(t.text), 'cloud-dependent tests: flagged, the setting named');
+    const r = await page.evaluate(() => window.ppReadiness());
+    check(r.actions.some(a => /GOOGLE_CLOUD_PROJECT/.test(a.text) && /CI provider/.test(a.text)), 'cloud-dependent tests: says to set it in CI, never to skip the tests');
+    await page.close(); }
+
+  // A port written in the code
+  { const { page } = await newPage(P.port80); await drop(page, P.port80);
+    check(String((await page.evaluate(() => window.ppState())).port) === '80', 'port written in the code: the generated files use it (80)');
+    const p = await row(page, 'Deployment port'); check(p.status === 'ok' && /80/.test(p.text) && /main\.go/.test(p.text), 'port written in the code: shown with the file');
+    await page.close(); }
+
+  // Several programs: the user chooses
+  { const { page } = await newPage(P.multi); await drop(page, P.multi);
+    const e = await row(page, 'Application entry point'); check(e.status === 'warn' && /2 programs: choose one/.test(e.text), 'several Go programs: the user is asked to choose');
+    await page.locator('#rdy-pick button', { hasText: './api/services/sales' }).click();
+    const st = await page.evaluate(() => window.ppState());
+    check(st.gomain === './api/services/sales' && st.fw === 'custom', 'several Go programs: choosing one sets the build path');
+    check(await page.locator('#rdy-pick button[aria-pressed=true]').textContent() === './api/services/sales', 'several Go programs: the choice is shown');
+    await page.close(); }
+
+  // No lockfile
+  { const { page } = await newPage(P.nolock); await drop(page, P.nolock);
+    const d = await row(page, 'Dependencies'); check(d.status === 'warn' && /No lockfile/.test(d.text), 'no package-lock.json: flagged');
+    check(/never forces|PipelinePass never forces/.test(JSON.stringify(await page.evaluate(() => window.ppReadiness().checks))), 'no package-lock.json: says it never forces the install');
+    await page.close(); }
+
+  // A Flask application factory
+  { const { page } = await newPage(P.factory); await drop(page, P.factory);
+    check((await page.evaluate(() => window.ppState())).start.endsWith(' flaskr:create_app()'), 'Flask application factory: gunicorn calls flaskr:create_app()');
+    await page.close(); }
+} finally { await browser.close(); server.close(); fs.rmSync(W, { recursive: true, force: true }); }
+console.log(failed ? failed + ' check(s) failed' : 'all readiness checks passed');
+process.exit(failed ? 1 : 0);

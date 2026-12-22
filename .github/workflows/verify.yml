@@ -208,7 +208,7 @@ jobs:
   # A release requirement: what a visitor sees beside the install command, in a real browser. The warnings must be
   # there in both flows (Quick start and Customize) and both run modes.
   page-warnings:
-    name: Install warnings shown in both flows (browser)
+    name: Install warnings and readiness in both flows (browser)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
@@ -225,6 +225,8 @@ jobs:
           git diff --exit-code -- index.html || (echo "Run: python3 tools/build.py" && exit 1)
       - name: Security and known-issues warnings beside the command in Quick start and Customize, dry run and install
         run: cd "$RUNNER_TEMP/pw" && node "$GITHUB_WORKSPACE/tools/test-warnings.mjs"
+      - name: Application readiness after a folder drop, in Quick start and Customize; .env files never opened
+        run: cd "$RUNNER_TEMP/pw" && node "$GITHUB_WORKSPACE/tools/test-readiness.mjs"
 
   # A release requirement: no environment file, and no secret in one, reaches an image built from the generated
   # files (dummy credentials, every layer searched). The release job below needs it, so a failure blocks publishing.

@@ -88,7 +88,23 @@ if [ -f package-lock.json ]; then ok "package-lock.json is there"
 else
   need npm "Install Node.js 24 from https://nodejs.org"
   pp_track package-lock.json
-  run npm install --package-lock-only --ignore-scripts --no-audit --no-fund >/dev/null && pp_written package-lock.json && PP_MADE_LOCK=1 && ok "Created package-lock.json"
+  if [ "$DRY" = 1 ]; then run npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+  else
+    PP_NPMLOG="$(mktemp)"
+    if npm install --package-lock-only --ignore-scripts --no-audit --no-fund >"$PP_NPMLOG" 2>&1; then
+      rm -f "$PP_NPMLOG"; pp_written package-lock.json; PP_MADE_LOCK=1; ok "Created package-lock.json"
+    elif grep -q ERESOLVE "$PP_NPMLOG"; then
+      # A peer dependency conflict: say which packages disagree. Never --legacy-peer-deps or --force: they ignore
+      # what the packages say they need, and the app can then break at runtime.
+      printf '\n' >&2
+      grep -E '^npm (error|ERR!) +(While resolving|Found|Could not resolve dependency|peer|dev|Conflicting peer dependency|node_modules/)' "$PP_NPMLOG" | head -14 | sed -E 's/^npm (error|ERR!) +/    /' >&2
+      rm -f "$PP_NPMLOG"
+      die "npm couldn't create package-lock.json: some of your dependencies ask for versions of the same package that don't fit together (above). Change one of them so they agree, run npm install to check, then run this again. PipelinePass doesn't use --legacy-peer-deps or --force: they ignore what your packages need."
+    else
+      tail -15 "$PP_NPMLOG" >&2; rm -f "$PP_NPMLOG"
+      die "npm couldn't create package-lock.json (above). Fix that, then run this again."
+    fi
+  fi
 fi
 grep -q '"start"' package.json 2>/dev/null || [ -f server.js ] || warn "The container starts your app with \"@START@\". Check that file exists, or change the start command on pipelinepass.com."
 #@end

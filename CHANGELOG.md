@@ -4,6 +4,37 @@ Versions follow `MAJOR.MINOR.PATCH`. While PipelinePass is in beta the major ver
 new features bump the middle number, fixes bump the last one. Every release is a git tag and a
 GitHub Release; the live site shows its version in the footer.
 
+## Unreleased
+
+- **Application readiness, before the install command.** Drop your project folder and PipelinePass now shows
+  what your app needs before its first deployment, in one table: framework, Docker compatibility, entry point,
+  database, other services, environment variables, dependencies, application tests and deployment port, with
+  how many need attention. *Review requirements* lists each one and what to do. The table appears in Quick
+  start and, under the configuration, in Customize. It's read in your browser and nothing is uploaded. Files
+  that hold real secrets (`.env`, `.env.production`, ...) are never opened. The page also stopped reading
+  `.env` to find `FLASK_APP`: only `.flaskenv` is read for that now.
+- **New readiness checks** from the third benchmark's failures:
+  - Tests that read cloud settings (`GOOGLE_CLOUD_PROJECT`, `AWS_*`, ...) are flagged with what to set in CI.
+    PipelinePass never skips tests for you.
+  - A port written in the code (Go `ListenAndServe(":80")`, Node `listen(3000)` with no `PORT`) is shown and
+    used by the generated files.
+  - A Go module with several programs asks you to choose one, rather than guessing.
+  - A missing `package-lock.json` is flagged.
+  - A database "default" that points to the same machine or a compose service (`postgresql://localhost/app`)
+    counts as a required setting.
+  - A Go app that opens a database connection in its code is marked as likely needing that database.
+- **npm dependency conflicts explained.** When the setup helper can't create `package-lock.json` because
+  packages ask for versions that don't fit together (`ERESOLVE`), it now stops, names the packages that
+  disagree, and says how to fix it. Before, it carried on without a lockfile. It never retries with
+  `--legacy-peer-deps` or `--force`, which ignore what packages say they need.
+- **Flask application factories detected.** A package whose `__init__.py` defines `create_app()` now starts as
+  `gunicorn ... flaskr:create_app()`.
+- **Benchmark scoring, stage by stage.** The real-world check now reports each stage separately: image
+  builds, container starts, expected endpoint answers correctly, tests pass, no tests, tests fail. Each case
+  names its endpoint and accepted status codes before the run, so a 404 or 401 no longer counts. "No tests" is
+  never counted as passing. The combined figure is now called *First-run pipeline and container success*, and
+  infrastructure deployment is reported as not measured.
+
 ## 0.13.0 (2026-12-22)
 
 - **Your project's files, tested in twelve scenarios.** A new check (`tests/file-safety.sh`, on every change)

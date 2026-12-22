@@ -288,6 +288,22 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 .drop b{color:var(--ink)}
 .drop button{margin-top:6px;min-height:36px;padding:0 12px;border:1px solid var(--ink);background:var(--card);color:var(--ink);font:600 13px Inter,sans-serif;border-radius:8px}
 .drop .found{margin-top:6px;color:var(--ink);font-weight:600}
+.rdy{margin-top:12px;text-align:left;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
+.rdy h4{margin:0 0 8px;font:700 15px Inter,sans-serif}
+.rdy table{width:100%;border-collapse:collapse;font-size:13.5px}
+.rdy td{padding:5px 6px;border-top:1px solid var(--line);vertical-align:top}
+.rdy td:first-child{white-space:nowrap;color:var(--mute);width:1%}
+.rdy td small{display:block;color:var(--mute);font-size:12px;margin-top:1px;overflow-wrap:anywhere}
+.rdy .rdy-n{margin:10px 0 0;font-weight:700}
+.rdy .rdy-b{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
+.rdy .rdy-b button{margin:0}
+.rdy .rdy-b button.go{background:var(--ink);color:var(--bg)}
+.rdy-pick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;font-size:13px}
+.rdy-pick button{margin:0;min-height:30px;font:500 12.5px "JetBrains Mono",monospace}
+.rdy-pick button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.rdy ul{margin:8px 0 0;padding-left:18px;font-size:13px}
+.rdy li{margin:4px 0}
+.rdy .rdy-x{color:var(--mute);font-size:12px;margin:8px 0 0}
 .ready{position:sticky;top:76px;border:2px solid var(--ink);border-radius:14px;background:var(--card);overflow:hidden}
 .ready-h{display:flex;gap:10px;align-items:center;padding:14px 16px;background:#0f1214;color:#fff}
 .ready-h b{font:800 18px "Inter Tight",sans-serif}
@@ -437,6 +453,16 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
       <span>We read file names, a few config files and your git remote, right here in your browser. Nothing is uploaded. Then the planned changes show which of your files it would touch.</span><br>
       <button type="button" id="drop-pick" hidden>Choose folder</button>
       <div class="found" id="found"></div>
+      <div id="rdy-easy"></div>
+      <div class="rdy" id="rdy" hidden aria-live="polite">
+        <h4>Your application readiness</h4>
+        <table><tbody id="rdy-t"></tbody></table>
+        <div class="rdy-pick" id="rdy-pick"></div>
+        <p class="rdy-n" id="rdy-n"></p>
+        <div class="rdy-b"><button type="button" id="rdy-review" aria-expanded="false">Review requirements</button><button type="button" class="go" id="rdy-go">Generate pipeline</button></div>
+        <div id="rdy-d" hidden></div>
+        <p class="rdy-x">Read in your browser from your folder: nothing is uploaded, and files holding real secrets (.env, .env.production, ...) are never opened.</p>
+      </div>
     </div>
   </div>
   <aside class="ready" aria-live="polite">
@@ -577,7 +603,7 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 <section class="czrun pro-only" id="czrun"><div class="wrap">
   <h2>Review, then run it</h2>
   <div class="czsteps">
-    <div class="st"><i>1</i><h4>Check your configuration</h4><div><div class="cfgsum" id="c-sum"></div></div></div>
+    <div class="st"><i>1</i><h4>Check your configuration</h4><div><div class="cfgsum" id="c-sum"></div><div id="rdy-pro"></div></div></div>
     <div class="st"><i>2</i><h4>Review the planned changes</h4><div><details class="plan" id="c-plan" open><summary></summary><div class="plan-b"></div></details></div></div>
     <div class="st"><i>3</i><h4 class="r-cmdh">Copy the dry-run command</h4><div>
       <div class="runas" role="group" aria-label="How to run it"><button type="button" data-run="dry">Dry run first<small>shows every change, makes none</small></button><button type="button" data-run="real">Run it<small>writes the files, asks before setup</small></button></div>
@@ -833,7 +859,7 @@ function render() {
   store.set('kg.cfg', S); store.set('kg.done', ui.done);
   if (window.ppEasy) window.ppEasy.render();
 }
-window.ppRender = render;
+window.ppRender = (...a) => { render(...a); if (window.ppReadinessRefresh) window.ppReadinessRefresh(); };
 const fileText = p => p === 'setup.sh' ? script() : G.files[p];
 
 let msgT;
@@ -1794,6 +1820,7 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
   // cmd/ (Go), <folder>/wsgi.py (Django) and .git/config. What it sets is recorded in prov, shown as Detected.
   async function detect(dir) {
     const names = new Set(), dirs = [], found = [];
+    rd.scan = null; rd.det = null; $('rdy').hidden = true;
     for await (const [n, h] of dir.entries()) { names.add(n); if ((h.kind === 'directory' || h.isDirectory) && n[0] !== '.') dirs.push(n); }
     const readP = dir.readPath || (p => readAt(dir, p));
     const read = async (n) => { try { return await (await (await dir.getFileHandle(n)).getFile()).text(); } catch (x) { return ''; } };
@@ -1844,10 +1871,11 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
       S.fw = djangoManage || /^\s*["']?django\b/m.test(req) ? 'django' : /^\s*["']?fastapi\b/m.test(req) ? 'fastapi' : /^\s*["']?flask\b/m.test(req) ? 'flask' : '';
       const port = K.LANGS.python.port;
       if (S.fw === 'django') for (const d of dirs.slice(0, 40)) if (await readP(d + '/wsgi.py') != null) { S.start = 'gunicorn --bind 0.0.0.0:' + port + ' ' + d + '.wsgi'; break; }
-      // The app object: the Procfile's gunicorn/uvicorn line or .flaskenv's FLASK_APP when they name one,
+      // The app object: the Procfile's gunicorn/uvicorn line or .flaskenv's FLASK_APP when they name one (never .env:
+      // it can hold real secrets, and the page doesn't open it),
       // else main.py / app.py / app/main.py
       const proc = (await read('Procfile')).match(/^web:.*?\b(?:gunicorn|uvicorn)\b.*?\s([\w.]+:[\w]+)/m);
-      const flaskApp = ((await read('.flaskenv')) + '\n' + (await read('.env'))).match(/^FLASK_APP=["']?([\w./]+?)(?:\.py)?(?::(\w+))?["']?\s*$/m);
+      const flaskApp = (await read('.flaskenv')).match(/^FLASK_APP=["']?([\w./]+?)(?:\.py)?(?::(\w+))?["']?\s*$/m);
       let mod = proc ? proc[1] : flaskApp ? flaskApp[1].replace(/\//g, '.') + ':' + (flaskApp[2] || 'app') : '';
       // Flask: the usual entry files, then a package that creates the app in its __init__.py
       if (!mod && S.fw === 'flask' && !names.has('app.py')) {
@@ -1856,6 +1884,9 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
           if (/^\s*(?:app\s*=|from\s+\S+\s+import\s+(?:[\w\s,(]*\b)?app\b)/m.test(await read(f + '.py'))) { mod = f + ':app'; break; }
         }
         if (!mod) for (const d of dirs.slice(0, 40)) if (/^app\s*=\s*Flask\(/m.test((await readP(d + '/__init__.py')) || '')) { mod = d + ':app'; break; }
+        // an application factory: gunicorn calls it ('pkg:create_app()')
+        if (!mod) for (const f of ['app', 'wsgi', 'main', 'server', 'application']) if (names.has(f + '.py') && /^def (create_app|make_app)\(\s*(\w+\s*=[^)]*)?\)/m.test(await read(f + '.py'))) { mod = f + ':' + RegExp.$1 + '()'; break; }
+        if (!mod) for (const d of dirs.slice(0, 40)) { const m = ((await readP(d + '/__init__.py')) || '').match(/^def (create_app|make_app)\(\s*(?:\w+\s*=[^)]*)?\)/m); if (m) { mod = d + ':' + m[1] + '()'; break; } }
       }
       if (!mod && S.fw === 'fastapi') mod = names.has('main.py') ? '' : names.has('app.py') ? 'app:app' : (await readP('app/main.py')) != null ? 'app.main:app' : '';
       if (mod && S.fw === 'fastapi') S.start = 'uvicorn ' + mod + ' --host 0.0.0.0 --port ' + port;
@@ -1894,7 +1925,77 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
     syncForm(); window.ppRender();
     $('found').textContent = mono ? 'This folder holds several apps (' + mono + '). Drop the folder of the app to deploy.'
       : lang || ci ? 'Picked: ' + found.join(', ') + '.' + hint : 'No Node.js, Python, Go or Java project found in that folder.';
+    rd.det = { lang, mono, startFound: lang === 'node' ? !hint : lang === 'python' ? !!S.start : true };
+    rd.scan = null; $('rdy').hidden = true;
+    try { rd.scan = await rdScan(dir); } catch (x) { rd.scan = null; }
+    // a port written in the code wins over the default: the app listens there whatever PORT says
+    if (rd.scan && lang && !mono) {
+      const r0 = K.readiness(S, rd.det, rd.scan);
+      if (r0.port && String(K.normalize(S).port) !== String(r0.port.port)) { S.port = String(r0.port.port); prov.port = S.port; store.set('kg.prov', prov); syncForm(); window.ppRender(); }
+    }
+    rdShow();
   }
+  // ---- application readiness: what the app needs before its first deploy, from the dropped folder
+  const rd = { det: null, scan: null, last: null };
+  async function rdScan(root) {
+    const files = {}, paths = []; let bytes = 0, truncated = false;
+    const walk = async (dir, rel, depth) => {
+      const kids = [];
+      for await (const [n, h] of dir.entries()) kids.push([n, h]);
+      kids.sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
+      for (const [n, h] of kids) {
+        const p = rel ? rel + '/' + n : n, isDir = h.kind === 'directory' || h.isDirectory;
+        if (isDir) { if (!K.RD_PRUNE.test(n) && depth < K.RD_LIMITS.depth) { try { await walk(h.entries ? h : await dir.getDirectoryHandle(n), p, depth + 1); } catch (x) {} } continue; }
+        if (paths.length >= K.RD_LIMITS.paths) { truncated = true; return; }
+        paths.push(p);
+        if (!K.readinessWants(p, 0)) continue;  // never opens .env and the like
+        if (Object.keys(files).length >= K.RD_LIMITS.files) { truncated = true; continue; }
+        try {
+          const f = await (await dir.getFileHandle(n)).getFile();
+          if (f.size != null && (!K.readinessWants(p, f.size) || bytes + f.size > K.RD_LIMITS.bytes)) { if (K.readinessWants(p, 0) && f.size <= 262144) truncated = true; continue; }
+          const t = await f.text(); if (!K.readinessWants(p, t.length)) continue;
+          files[p] = t; bytes += t.length;
+        } catch (x) {}
+      }
+    };
+    await walk(root, '', 0);
+    return { files, paths, truncated };
+  }
+  function rdShow() {
+    const box = $('rdy');
+    if (!rd.scan || !rd.det || (!rd.det.lang && !rd.det.mono)) { box.hidden = true; rd.last = null; return; }
+    const r = K.readiness(S, rd.det, rd.scan); rd.last = r;
+    const I = { ok: '✅', warn: '⚠️', block: '⛔', note: 'ℹ️' };
+    const tb = $('rdy-t'); tb.textContent = '';
+    for (const x of r.summary) {
+      const tr = tb.insertRow(), a = tr.insertCell(), b = tr.insertCell();
+      a.textContent = x.check; tr.dataset.status = x.status;
+      b.textContent = I[x.status] + ' ' + x.result;
+      if (x.detail) { const sm = document.createElement('small'); sm.textContent = x.detail; b.appendChild(sm); }
+    }
+    $('rdy-n').textContent = r.attention ? r.attention + ' requirement' + (r.attention > 1 ? 's need' : ' needs') + ' attention before your first deployment.' : 'Nothing that PipelinePass can see needs attention before your first deployment.';
+    const d = $('rdy-d'); d.textContent = '';
+    // several programs: the user chooses which to deploy (Customize shows it as the build path)
+    const ch = $('rdy-pick'); ch.textContent = '';
+    if (r.entries && r.entries.length > 1) {
+      const t = document.createElement('span'); t.textContent = 'Which program is the app to deploy? '; ch.appendChild(t);
+      for (const e of r.entries.slice(0, 8)) {
+        const b = document.createElement('button'); b.type = 'button'; b.textContent = e; b.setAttribute('aria-pressed', String((S.gomain || '.') === e));
+        b.addEventListener('click', () => { S.fw = e === '.' ? 'std' : 'custom'; S.gomain = e === '.' ? '' : e; prov.fw = S.fw; prov.gomain = S.gomain; store.set('kg.prov', prov); syncForm(); window.ppRender(); });
+        ch.appendChild(b);
+      }
+    }
+    const ul = document.createElement('ul');
+    for (const c of r.checks.filter(c => c.status !== 'ready' && c.status !== 'info' || c.group === 'Tests')) { const li = document.createElement('li'); li.textContent = c.label + (c.detail ? ': ' + c.detail : ''); ul.appendChild(li); }
+    if (ul.children.length) { const h = document.createElement('b'); h.textContent = 'Requirements'; d.append(h, ul); }
+    if (r.actions.length) { const h = document.createElement('b'), ol = document.createElement('ul'); h.textContent = 'What to do'; for (const a of r.actions) { const li = document.createElement('li'); li.textContent = a.text; ol.appendChild(li); } d.append(h, ol); }
+    box.hidden = false;
+  }
+  $('rdy-review').addEventListener('click', e => { const d = $('rdy-d'); d.hidden = !d.hidden; e.currentTarget.setAttribute('aria-expanded', String(!d.hidden)); });
+  $('rdy-go').addEventListener('click', () => { const t = document.body.classList.contains('m-pro') ? $('c-one') : $('r-one'); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
+  window.ppReadiness = () => rd.last;
+  window.ppReadinessRefresh = () => { if (rd.scan && !$('rdy').hidden) rdShow(); };
+  window.ppReadinessScan = async d => { rd.scan = await rdScan(d); rdShow(); return rd.last; };
   const drop = $('drop');
   drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('over'); });
   drop.addEventListener('dragleave', () => drop.classList.remove('over'));
@@ -1910,26 +2011,26 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
     } catch (x) { $('found').textContent = 'Your browser didn\'t let us read that folder. Tap the tiles instead.'; }
   });
   // Safari/Firefox: same detection through the older entries API.
-  async function detectEntry(en) {
-    const kids = await new Promise((ok, no) => en.createReader().readEntries(ok, no));
-    const map = new Map(kids.map(k => [k.name, k]));
-    const fileText = n => new Promise(ok => { const k = map.get(n); if (!k || !k.isFile) return ok(''); k.file(f => f.text().then(ok), () => ok('')); });
-    const shim = {
-      name: en.name,
-      readPath: p => new Promise(ok => en.getFile(p, {}, x => x.file(y => y.text().then(ok, () => ok(null)), () => ok(null)), () => ok(null))),
-      entries: async function* () { for (const k of kids) yield [k.name, k]; },
-      getFileHandle: async n => ({ getFile: async () => ({ text: () => fileText(n) }) }),
-      getDirectoryHandle: async n => { const d = map.get(n); if (!d || !d.isDirectory) throw new Error('none');
-        return { getFileHandle: async f => ({ getFile: async () => ({ text: () => new Promise(ok => d.getFile(f, {}, x => x.file(y => y.text().then(ok)), () => ok(''))) }) }) }; }
-    };
-    return detect(shim);
-  }
+  const wrapDir = en => ({
+    kind: 'directory', name: en.name,
+    readPath: p => new Promise(ok => en.getFile(p, {}, x => x.file(y => y.text().then(ok, () => ok(null)), () => ok(null)), () => ok(null))),
+    entries: async function* () {
+      const rdr = en.createReader(); let all = [], b;
+      do { b = await new Promise((ok, no) => rdr.readEntries(ok, no)); all = all.concat(b); } while (b.length);
+      for (const k of all) yield [k.name, k.isDirectory ? wrapDir(k) : { kind: 'file', name: k.name }];
+    },
+    getFileHandle: n => new Promise((ok, no) => en.getFile(n, {}, f => ok({ kind: 'file', getFile: () => new Promise((a, b) => f.file(a, b)) }), no)),
+    getDirectoryHandle: n => new Promise((ok, no) => en.getDirectory(n, {}, d => ok(wrapDir(d)), no))
+  });
+  async function detectEntry(en) { return detect(wrapDir(en)); }
   if (window.showDirectoryPicker) {
     $('drop-pick').hidden = false;
     $('drop-pick').addEventListener('click', async () => { try { detect(await window.showDirectoryPicker({ mode: 'read' })); } catch (x) {} });
   }
 
   function setMode(m) {
+    // the readiness table goes with the flow: in the drop box in Quick start, under the configuration in Customize
+    const rb = $('rdy'), slot = $(m === 'pro' ? 'rdy-pro' : 'rdy-easy'); if (rb && slot && rb.previousElementSibling !== slot) slot.after(rb);
     document.body.classList.toggle('m-easy', m === 'easy'); document.body.classList.toggle('m-pro', m === 'pro');
     document.querySelectorAll('.mswitch button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.mode === m)));
     $('mhint').textContent = m === 'easy' ? 'Want to change a detail or read the files first? Switch to Customize: your taps carry over.' : 'Same as Quick start, but you can change every detail and read each file before you use it.';
