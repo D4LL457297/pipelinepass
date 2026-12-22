@@ -157,6 +157,27 @@ try {
     check(errors.length === 0, 'MySQL and Redis: no page errors' + (errors.length ? ' (' + errors[0] + ')' : ''));
     await page.close(); }
 
+  // Back from an example: your project's check returns as it was, without choosing the folder again
+  { const { page, errors } = await newPage(P.django);
+    await drop(page, P.django);
+    await page.locator('#ex-b button', { hasText: 'Ready' }).click(); await page.waitForTimeout(300);
+    check(/^Nothing that PipelinePass can see needs attention/.test(await page.locator('#rdy-n').textContent()) && await page.locator('#rdy-back').textContent() === 'Return to my project', 'example over your project: Return to my project offered');
+    await page.click('#ex-b button[data-ex="go"]'); await page.waitForTimeout(300);
+    await page.click('#rdy-back'); await page.waitForTimeout(200);
+    check(/PostgreSQL required/.test((await row(page, 'Database')).text) && /SECRET_KEY/.test((await row(page, 'Environment variables')).text), 'Return to my project: your project\'s report is back, after two examples');
+    check(await page.locator('#rdy-ex').isHidden() && await page.locator('#rdy-back').isHidden() && await page.locator('#ex-b button[aria-pressed="true"]').count() === 0, 'Return to my project: the example note and button are gone');
+    check(/Django/.test(await page.locator('#found').textContent()), 'Return to my project: what was detected in your folder is shown again');
+    await page.check('#rdy-cipg'); await page.waitForTimeout(200);
+    check((await page.evaluate(() => window.ppState())).cipg === true, 'after returning, the report works as before (checkboxes change your settings)');
+    check(errors.length === 0, 'Return to my project: no page errors' + (errors.length ? ' (' + errors[0] + ')' : ''));
+    await page.close(); }
+  { const { page } = await newPage(P.django);
+    await page.locator('#ex-b button', { hasText: 'Django' }).click(); await page.waitForTimeout(300);
+    check(await page.locator('#rdy-back').textContent() === 'Close the example', 'no project of yours checked yet: Close the example');
+    await page.click('#rdy-back'); await page.waitForTimeout(200);
+    check(await page.locator('#rdy').isHidden(), 'Close the example: the report closes');
+    await page.close(); }
+
   // The hero leads with readiness; examples work without a folder and change nothing
   { const { page, errors } = await newPage(P.django);
     check(/Is your application ready to deploy\?/.test(await page.locator('.hero h1').textContent()), 'hero: asks whether your application is ready to deploy');

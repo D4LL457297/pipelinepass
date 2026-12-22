@@ -45,7 +45,7 @@ footer{background:var(--panel);border-top:1px solid var(--line);padding:20px 0;f
 <h2>How to fix it</h2>
 <p>An administrator can approve the exact signature under Manage Jenkins → In-process Script Approval. Only approve methods you understand: some let any pipeline author run arbitrary code on the controller.</p>
 <p>Often there&#39;s a sandbox-safe way instead, such as readJSON (Pipeline Utility Steps) instead of JsonSlurper, or a sh step instead of Groovy file and process APIs.</p>
-<div class="ok"><strong>Setting up a new pipeline?</strong> PipelinePass generates the CI file, Dockerfile and Helm chart with the classic first-run failures handled, plus a checklist of what to configure first.
+<div class="ok"><strong>Setting up a new pipeline?</strong> PipelinePass generates the CI file, Dockerfile and Helm chart plus a readiness check of your project and a checklist of what to configure first.
 <br><a class="cta" href="/#generator">Generate a pipeline</a></div>
 <h2>Related errors</h2><ul class="list"><li><a href="/errors/jenkins-stage-skipped-when-branch">Jenkins: Stage &quot;Deploy&quot; skipped due to when conditional</a></li><li><a href="/errors/jenkins-docker-not-found">docker: not found (script returned exit code 127)</a></li><li><a href="/errors/jenkins-no-such-dsl-method">java.lang.NoSuchMethodError: No such DSL method &#39;dockerBuild&#39; found among steps</a></li><li><a href="/errors/jenkins-could-not-find-credentials">ERROR: Could not find credentials matching registry-creds</a></li><li><a href="/errors/jenkins-expected-a-step">WorkflowScript: 14: Expected a step @ line 14, column 9.</a></li><li><a href="/errors/jenkins-no-nodes-with-label">There are no nodes with the label &#39;docker&#39;</a></li></ul>
 </div></main>

@@ -29,9 +29,15 @@ GitHub Release; the live site shows its version in the footer.
     `POSTGRES_*`, `MYSQL_*`, and `REDIS_URL` and `REDIS_*`. With PostgreSQL and MySQL both on, `DATABASE_URL` and
     `DB_*` point at PostgreSQL.
   - The services are removed when the job ends. On Jenkins they're also removed when a build is aborted.
-  - The credentials are test-only. No production database is created or changed. MySQL's root has an empty
-    password: with one, MySQL 8's first login needs TLS or the server's RSA key, which drivers rightly won't
-    fetch over a plain connection.
+  - The credentials are test-only. No production database is created or changed.
+  - MySQL: your tests connect as a dedicated `app` account, with rights on the `app` database and on `test_*`
+    databases (which test runners such as Django's create) only. Root has a test-only password and is used once,
+    by a setup step that makes one encrypted login. MySQL 8 needs that before it accepts a password over a plain
+    connection, and drivers rightly won't send one unprotected.
+  - Isolation, as far as the generated files set it up: on GitHub the ports are published on 127.0.0.1 only;
+    on GitLab and Bitbucket no port is published; on Jenkins the services run on a Docker network of their own,
+    shared only with the test container, with no published port. On a self-hosted runner, other jobs or users
+    on the same machine may still reach the services while the job runs. The generated comments say so.
 
   The readiness check warns when your CI files already start the service for the tests, or your tests start their
   own (Testcontainers, pytest-postgresql, pg-mem, fakeredis and similar). The setup helper, and its dry run, say
@@ -39,6 +45,17 @@ GitHub Release; the live site shows its version in the footer.
   need PostgreSQL, MySQL or Redis (alone and together) run each provider's generated test job against the real
   services in CI. The local Postgres and Redis add-ons (docker compose on your computer) are now labelled *Local
   Postgres* and *Local Redis*, so they aren't mistaken for these.
+  The MySQL and Redis services also run on a real GitHub-hosted runner in CI, exactly as generated, and the tests
+  check that GitHub's ports don't answer on the machine's network address, that Jenkins' network can't be reached
+  from Docker's default one, and what the MySQL `app` account can and can't do.
+- **The "Ready to deploy" example is real.** Its lockfile is a genuine npm lockfile, and it has a real test (an
+  HTTP request to the app). CI runs it through the generated pipeline on every push: the generated test step
+  (which must finish), the generated image (built, scanned, started), and an HTTP 200 from the running container.
+  The page's examples now live in `examples/try/` and are built into the page.
+- **Return to my project.** After you try an example, one button brings back the readiness check of your own
+  project, from the folder already read. Without a project of yours checked, it closes the example.
+- **No "first-run failures already handled" in the page's description or the error guides.** They now mention
+  the readiness check instead.
 - **TypeScript Express.** An Express app written in TypeScript (a `tsconfig.json` and a `build` script) is now
   detected as Express, not "Other". Its image compiles it with every dependency, keeps the output and drops the
   dev dependencies. Plain JavaScript Express apps skip that step and get an image with the same files as before.

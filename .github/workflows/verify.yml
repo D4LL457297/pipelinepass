@@ -134,7 +134,7 @@ jobs:
       fail-fast: false
       matrix:
         # One sample app per framework that isn't its language's default (those run in the runtime job).
-        sample: [node-next, node-nest, node-generic, node-express-ts, python-fastapi, python-django, python-generic, python-pyproject, go-custom, java-gradle]
+        sample: [node-next, node-nest, node-generic, node-express-ts, node-ready, python-fastapi, python-django, python-generic, python-pyproject, go-custom, java-gradle]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5
@@ -167,6 +167,12 @@ jobs:
           done
           docker logs app
           exit 1
+      - name: The page's "Ready to deploy" example answers 200 OK
+        if: matrix.sample == 'node-ready'
+        run: |
+          code=$(curl -s -o /dev/null -w '%{http_code}' http://localhost:18080/)
+          echo "HTTP $code"
+          [ "$code" = 200 ]
 
   test-database:
     name: Temporary services for CI tests (${{ matrix.sample }})
@@ -184,6 +190,54 @@ jobs:
         run: cd tools && npm install --no-audit --no-fund
       - name: Each CI provider's generated test job, against real temporary services
         run: node tests/test-db.mjs ${{ matrix.sample }}
+
+  test-services-github:
+    name: Temporary MySQL and Redis on GitHub's own runner
+    runs-on: ubuntu-latest
+    # The services and settings below are what PipelinePass generates for a Node.js app with MySQL and Redis on;
+    # tests/test-db.mjs fails if they ever differ. So the generated services run on GitHub itself here, not only
+    # in the Docker stand-ins of the test-database job.
+    services:
+      mysql:
+        image: mysql:8.4
+        env:
+          MYSQL_ROOT_PASSWORD: test-only-root
+          MYSQL_DATABASE: app
+          MYSQL_USER: app
+          MYSQL_PASSWORD: app
+        ports:
+          - 127.0.0.1:3306:3306
+        options: --health-cmd "mysqladmin ping -h 127.0.0.1 -uroot -ptest-only-root" --health-interval 2s --health-timeout 5s --health-retries 60
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 127.0.0.1:6379:6379
+        options: --health-cmd "redis-cli ping" --health-interval 2s --health-timeout 5s --health-retries 30
+    env:
+      DATABASE_URL: mysql://app:app@localhost:3306/app
+      DB_HOST: localhost
+      DB_PORT: "3306"
+      DB_USER: app
+      DB_PASSWORD: app
+      DB_NAME: app
+      MYSQL_HOST: localhost
+      MYSQL_PORT: "3306"
+      MYSQL_DATABASE: app
+      MYSQL_USER: app
+      MYSQL_PASSWORD: app
+      REDIS_URL: redis://localhost:6379
+      REDIS_HOST: localhost
+      REDIS_PORT: "6379"
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: The generated test steps, on the runner, against the node-mysql sample app
+        run: |
+          node -e "const K = require('./gen.js'); const w = K.generate({ ci: 'github', lang: 'node', cimysql: true, ciredis: true, deploy: 'none' }).files['.github/workflows/ci.yml'].split('\\n'); console.log(w.slice(w.indexOf('  test:'), w.indexOf('  build:')).filter(l => l.startsWith('      - run: ')).map(l => l.slice(13)).join('\\n'))" > "$RUNNER_TEMP/steps.sh"
+          cat "$RUNNER_TEMP/steps.sh"
+          cd examples/node-mysql && bash -e "$RUNNER_TEMP/steps.sh"
 
   setup-helper:
     name: Setup helper on a real cluster (kind)
@@ -263,7 +317,7 @@ jobs:
   # branch (what Cloudflare deploys to pipelinepass.com) to it. If any job failed, this job fails and nothing moves.
   release:
     name: Publish the verified release
-    needs: [generator, runtime, frameworks, test-database, setup-helper, ssh-target, image-secrets, page-warnings]
+    needs: [generator, runtime, frameworks, test-database, test-services-github, setup-helper, ssh-target, image-secrets, page-warnings]
     if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:

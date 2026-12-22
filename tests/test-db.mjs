@@ -7,9 +7,12 @@
 //   Bitbucket: the services sharing the step's network (localhost), the script lines
 //   Jenkins:   the Test stage's own shell, as Jenkins runs it, with docker on this machine
 // Also checks that the sample really needs its service (its tests fail without it), that switching the services
-// off leaves no trace in the files, and that Jenkins leaves no container behind.
+// off leaves no trace in the files, and that Jenkins leaves no container or network behind. Isolation, as far as
+// it can be shown on one machine: GitHub's ports answer on 127.0.0.1 and not on the machine's network address;
+// Jenkins' services can't be reached from a container on Docker's default network. MySQL: the app account
+// can't touch other databases, and root has a password.
 import { createRequire } from 'node:module';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
@@ -43,6 +46,9 @@ const run = (args, script) => {
   if (r.status !== 0) console.log((r.stdout || '').slice(-3000) + (r.stderr || '').slice(-3000));
   return r.status;
 };
+// Can this machine (or a container on Docker's default network) open host:port?
+const reach = (host, port) => spawnSync('node', ['-e', `require('net').connect(${port}, '${host}').on('connect', () => process.exit(0)).on('error', () => process.exit(1)); setTimeout(() => process.exit(2), 3000)`]).status === 0;
+const reachFromBridge = (host, port) => docker('run', '--rm', 'node:24-alpine', 'node', '-e', `require('net').connect(${port}, '${host}').on('connect', () => process.exit(0)).on('error', () => process.exit(1)); setTimeout(() => process.exit(2), 3000)`).status === 0;
 const healthy = (name, cmd) => { for (let i = 0; i < 120; i++) { if (docker('exec', name, 'sh', '-c', cmd).status === 0) return true; execFileSync('sleep', ['1']); } return false; };
 const labels = Object.keys(S.on).map(k => Object.values(K.TEST_SVCS).find(t => t.key === k).label).join(' + ');
 
@@ -51,6 +57,15 @@ try {
   for (const ci of ['github', 'gitlab', 'bitbucket', 'jenkins']) {
     const off = Object.values(K.generate(Object.assign({ ci, lang, deploy: 'none' }, OFF)).files).join('\n');
     check(!/(postgres|mysql|redis):[\d.]+|PGHOST|MYSQL_HOST|REDIS_HOST|Temporary (PostgreSQL|MySQL|Redis)/.test(off), ci + ': switched off, the generated files start no service');
+    const on = Object.values(gen(ci)).join('\n');
+    check(!/nothing outside this job can reach|MYSQL_ALLOW_EMPTY_PASSWORD|-uroot"|mysql:\/\/root/.test(on) && /self-hosted runner/.test(on), ci + ': no unqualified isolation claim, no empty MySQL password; self-hosted runners named');
+  }
+
+  // ---- The real GitHub run (verify.yml, test-services-github) uses exactly the generated services and settings
+  if (sample === 'node-mysql') {
+    const real = yaml.load(fs.readFileSync(path.join(root, '.github/workflows/verify.yml'), 'utf8')).jobs['test-services-github'];
+    const want = yaml.load(gen('github')['.github/workflows/ci.yml']).jobs.test;
+    check(JSON.stringify(real.services) === JSON.stringify(want.services) && JSON.stringify(real.env) === JSON.stringify(want.env), 'verify.yml runs the generated MySQL and Redis services on GitHub itself, unchanged');
   }
 
   // ---- GitHub
@@ -60,12 +75,22 @@ try {
     // Without the services the same tests fail: the sample really needs them (nothing is listening yet)
     const off = yaml.load(K.generate(Object.assign({ ci: 'github', lang, deploy: 'none' }, OFF)).files['.github/workflows/ci.yml']);
     check(run(['--network', 'host', '-v', copy() + ':/src', '-w', '/src', img], off.jobs.test.steps.filter(s => s.run).map(s => s.run).join('\n')) !== 0, 'github: without the services the tests fail (the sample needs them)');
+    const addr = execFileSync('hostname', ['-I'], { encoding: 'utf8' }).trim().split(/\s+/).find(a => /^\d+\.\d+\.\d+\.\d+$/.test(a) && !a.startsWith('127.'));
     for (const id of ids) {
-      const svc = job.services[id], port = String(svc.ports[0]).split(':'), name = tag + '-gh-' + id;
-      start(name, '-p', '127.0.0.1:' + port[0] + ':' + port[1], ...envArgs(svc.env), svc.image);
+      const svc = job.services[id], m = String(svc.ports[0]).match(/^127\.0\.0\.1:(\d+):(\d+)$/), name = tag + '-gh-' + id;
+      check(!!m, 'github: ' + id + ' is published on 127.0.0.1 only (' + svc.ports[0] + ')');
+      if (!m) continue;
+      start(name, '-p', svc.ports[0], ...envArgs(svc.env), svc.image);
       check(healthy(name, svc.options.match(/--health-cmd "([^"]+)"/)[1]), 'github: ' + id + ' passes its health check');
+      check(reach('127.0.0.1', m[1]) && (!addr || !reach(addr, m[1])), 'github: ' + id + ' answers on 127.0.0.1, not on the machine\'s address (' + (addr || 'none found') + ')');
     }
     check(run(['--network', 'host', ...envArgs(job.env), '-v', copy() + ':/src', '-w', '/src', img], job.steps.filter(s => s.run).map(s => s.run).join('\n')) === 0, 'github: wait, migrate and the tests pass against the temporary services');
+    if (ids.includes('mysql')) {
+      const q = (user, sql) => docker('exec', tag + '-gh-mysql', 'mysql', '-u' + user, ...(user === 'app' ? ['-papp'] : []), '-e', sql).status === 0;
+      check(!q('root', 'SELECT 1'), 'mysql: root has a password (no login without one)');
+      check(!q('app', 'CREATE DATABASE other_db') && !q('app', 'SELECT * FROM mysql.user'), 'mysql: the app account can\'t create other databases or read the system tables');
+      check(q('app', 'CREATE DATABASE test_app; DROP DATABASE test_app'), 'mysql: the app account can create and drop test_* databases (test runners such as Django\'s)');
+    }
     for (const id of ids) docker('rm', '-f', tag + '-gh-' + id); }
 
   // ---- GitLab
@@ -85,13 +110,27 @@ try {
   // ---- Jenkins: the Test stage's shell, run as Jenkins runs it
   { const jf = gen('jenkins').Jenkinsfile;
     const stage = jf.slice(jf.indexOf("stage('Test')"), jf.indexOf("stage('Build')"));
-    const sh = stage.match(/script: '''\n([\s\S]*?)\n\s*'''\)/)[1];
+    // as Groovy hands it to the shell: in a ''' string, \\ is one backslash
+    const sh = stage.match(/script: '''\n([\s\S]*?)\n\s*'''\)/)[1].replace(/\\\\/g, '\\');
     check(/post \{\s*always \{\s*sh 'docker rm -f/.test(stage), 'jenkins: the services are also removed when the build is aborted');
+    check(!/\s(-p|--publish)\s/.test(sh), 'jenkins: no port published on the agent');
     const build = tag + '-jk';
-    const r = spawnSync('sh', ['-xe', '-c', sh], { encoding: 'utf8', env: Object.assign({}, process.env, { WORKSPACE: copy(), BUILD_TAG: build }) });
-    if (r.status !== 0) console.log((r.stdout || '').slice(-3000) + (r.stderr || '').slice(-3000));
-    check(r.status === 0, 'jenkins: the Test stage starts ' + labels + ', migrates and the tests pass');
-    check(docker('ps', '-aq', '--filter', 'label=pipelinepass-build=' + build).stdout.trim() === '', 'jenkins: no service container left behind'); }
+    const p = spawn('sh', ['-xe', '-c', sh], { env: Object.assign({}, process.env, { WORKSPACE: copy(), BUILD_TAG: build }) });
+    let out = ''; p.stdout.on('data', d => out += d); p.stderr.on('data', d => out += d);
+    const done = new Promise(res => p.on('exit', res));
+    // While the stage runs: its services are on a network of their own, out of reach from Docker's default one
+    let id = '';
+    for (let i = 0; i < 90 && !id; i++) { id = docker('ps', '-q', '--filter', 'label=pipelinepass-build=' + build).stdout.trim().split('\n')[0]; if (!id) execFileSync('sleep', ['1']); }
+    if (id) {
+      const nets = JSON.parse(docker('inspect', '-f', '{{json .NetworkSettings.Networks}}', id).stdout);
+      const [netName, net] = Object.entries(nets)[0];
+      const port = Object.values(K.TEST_SVCS).find(t => t.key === Object.keys(S.on)[0]).port;
+      check(netName.startsWith('pipelinepass-') && !reachFromBridge(net.IPAddress, port), 'jenkins: on its own network (' + netName + '), not reachable from Docker\'s default network');
+    } else check(false, 'jenkins: the services started');
+    const code = await done;
+    if (code !== 0) console.log(out.slice(-4000));
+    check(code === 0, 'jenkins: the Test stage starts ' + labels + ', migrates and the tests pass');
+    check(docker('ps', '-aq', '--filter', 'label=pipelinepass-build=' + build).stdout.trim() === '' && docker('network', 'ls', '-q', '--filter', 'label=pipelinepass-build=' + build).stdout.trim() === '', 'jenkins: no service container or network left behind'); }
 } finally {
   for (const n of started) docker('rm', '-f', n);
   for (const n of nets) docker('network', 'rm', n);

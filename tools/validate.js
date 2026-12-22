@@ -91,7 +91,8 @@ for (const combo of KG.combos().concat(strictSamples, fwSamples)) {
     let depth = 0;
     for (const ch of stripped) { if (ch === '{') depth++; if (ch === '}') depth--; }
     if (depth !== 0) bad(cfg, 'jenkins braces ' + depth);
-    (j.match(/'''([\s\S]*?)'''/g) || []).forEach(b => shCheck(cfg, 'jenkins block', b.slice(3, -3)));
+    // as Groovy hands it to the shell: in a ''' string, \\ is one backslash
+    (j.match(/'''([\s\S]*?)'''/g) || []).forEach(b => shCheck(cfg, 'jenkins block', b.slice(3, -3).replace(/\\\\/g, '\\')));
     (j.match(/sh '([^'\n]*)'/g) || []).forEach(b => shCheck(cfg, 'jenkins line', b.slice(4, -1)));
   }
 

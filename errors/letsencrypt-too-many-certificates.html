@@ -47,7 +47,7 @@ footer{background:var(--panel);border-top:1px solid var(--line);padding:20px 0;f
 <p>Test against the staging environment until issuing works, then switch:</p>
 <pre>server: https://acme-staging-v02.api.letsencrypt.org/directory</pre>
 <p>Keep the certificate Secret when you reinstall an app, so cert-manager reuses it instead of requesting a new one.</p>
-<div class="ok"><strong>Setting up a new pipeline?</strong> PipelinePass generates the CI file, Dockerfile and Helm chart with the classic first-run failures handled, plus a checklist of what to configure first.
+<div class="ok"><strong>Setting up a new pipeline?</strong> PipelinePass generates the CI file, Dockerfile and Helm chart plus a readiness check of your project and a checklist of what to configure first.
 <br><a class="cta" href="/#generator">Generate a pipeline</a></div>
 <h2>Related errors</h2><ul class="list"><li><a href="/errors/x509-certificate-signed-by-unknown-authority">x509: certificate signed by unknown authority</a></li><li><a href="/errors/x509-certificate-has-expired">x509: certificate has expired or is not yet valid</a></li><li><a href="/errors/x509-certificate-valid-for-other-name">x509: certificate is valid for ingress.local, not app.example.com</a></li><li><a href="/errors/http-response-to-https-client">http: server gave HTTP response to HTTPS client</a></li><li><a href="/errors/cert-manager-http01-challenge-404">Waiting for HTTP-01 challenge propagation: wrong status code &#39;404&#39;, expected &#39;200&#39;</a></li></ul>
 </div></main>

@@ -47,7 +47,7 @@ footer{background:var(--panel);border-top:1px solid var(--line);padding:20px 0;f
 <pre>kubectl -n prod label service app app.kubernetes.io/managed-by=Helm</pre>
 <pre>kubectl -n prod annotate service app meta.helm.sh/release-name=app meta.helm.sh/release-namespace=prod</pre>
 <p>If it belongs to something else, rename the object in the chart instead.</p>
-<div class="ok"><strong>Setting up a new pipeline?</strong> PipelinePass generates the CI file, Dockerfile and Helm chart with the classic first-run failures handled, plus a checklist of what to configure first.
+<div class="ok"><strong>Setting up a new pipeline?</strong> PipelinePass generates the CI file, Dockerfile and Helm chart plus a readiness check of your project and a checklist of what to configure first.
 <br><a class="cta" href="/#generator">Generate a pipeline</a></div>
 <h2>Related errors</h2><ul class="list"><li><a href="/errors/helm-another-operation-in-progress">Error: UPGRADE FAILED: another operation (install/upgrade/rollback) is in progress</a></li><li><a href="/errors/helm-has-no-deployed-releases">Error: UPGRADE FAILED: &quot;&lt;release&gt;&quot; has no deployed releases</a></li><li><a href="/errors/helm-forbidden-secrets">Error: query: failed to query with labels: secrets is forbidden: User cannot list resource &quot;secrets&quot;</a></li><li><a href="/errors/helm-cannot-reuse-name-still-in-use">Error: INSTALLATION FAILED: cannot re-use a name that is still in use</a></li><li><a href="/errors/helm-timed-out-waiting-for-condition">Error: UPGRADE FAILED: timed out waiting for the condition</a></li><li><a href="/errors/helm-chart-requires-kubeversion">Error: chart requires kubeVersion: &gt;=1.29.0-0 which is incompatible with Kubernetes v1.27.3</a></li></ul>
 </div></main>

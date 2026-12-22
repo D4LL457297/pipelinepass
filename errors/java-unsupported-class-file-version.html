@@ -46,7 +46,7 @@ footer{background:var(--panel);border-top:1px solid var(--line);padding:20px 0;f
 <p>Run with the same Java you build with. Versions: 61 = 17, 65 = 21, 69 = 25. In the Dockerfile:</p>
 <pre>FROM eclipse-temurin:21-jre</pre>
 <p>Or compile for the older runtime with &lt;maven.compiler.release&gt;17&lt;/maven.compiler.release&gt; in pom.xml.</p>
-<div class="ok"><strong>Setting up a new pipeline?</strong> PipelinePass generates the CI file, Dockerfile and Helm chart with the classic first-run failures handled, plus a checklist of what to configure first.
+<div class="ok"><strong>Setting up a new pipeline?</strong> PipelinePass generates the CI file, Dockerfile and Helm chart plus a readiness check of your project and a checklist of what to configure first.
 <br><a class="cta" href="/#generator">Generate a pipeline</a></div>
 <h2>Related errors</h2><ul class="list"><li><a href="/errors/maven-could-not-resolve-dependencies">[ERROR] Failed to execute goal on project app: Could not resolve dependencies for project com.example:app:jar:1.0</a></li><li><a href="/errors/maven-release-version-not-supported">Fatal error compiling: error: release version 21 not supported</a></li><li><a href="/errors/maven-there-are-test-failures">[ERROR] There are test failures. Please refer to target/surefire-reports for the individual test results.</a></li><li><a href="/errors/java-no-main-manifest-attribute">no main manifest attribute, in app.jar</a></li></ul>
 </div></main>

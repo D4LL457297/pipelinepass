@@ -47,7 +47,7 @@ footer{background:var(--panel);border-top:1px solid var(--line);padding:20px 0;f
 <p>In a Dockerfile, copy the manifests first, then install:</p>
 <pre>COPY package.json package-lock.json ./
 RUN npm ci</pre>
-<div class="ok"><strong>Setting up a new pipeline?</strong> PipelinePass generates the CI file, Dockerfile and Helm chart with the classic first-run failures handled, plus a checklist of what to configure first.
+<div class="ok"><strong>Setting up a new pipeline?</strong> PipelinePass generates the CI file, Dockerfile and Helm chart plus a readiness check of your project and a checklist of what to configure first.
 <br><a class="cta" href="/#generator">Generate a pipeline</a></div>
 <h2>Related errors</h2><ul class="list"><li><a href="/errors/npm-ci-requires-package-lock">The `npm ci` command can only install with an existing package-lock.json</a></li><li><a href="/errors/npm-eresolve-unable-to-resolve-dependency-tree">npm ERR! code ERESOLVE: unable to resolve dependency tree</a></li><li><a href="/errors/npm-e401-unable-to-authenticate">npm ERR! code E401 Unable to authenticate, need: Basic realm=&quot;...&quot;</a></li><li><a href="/errors/javascript-heap-out-of-memory">FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory</a></li><li><a href="/errors/node-cannot-find-module">Error: Cannot find module &#39;express&#39;</a></li><li><a href="/errors/node-eacces-permission-denied-non-root">Error: EACCES: permission denied, mkdir &#39;/app/node_modules/.cache&#39;</a></li></ul>
 </div></main>

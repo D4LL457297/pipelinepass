@@ -35,12 +35,13 @@ if (what === 'lint') {
 } else {
   // python-pyproject: a Flask app with only a pyproject.toml, started from an application factory
   // node-express-ts: TypeScript Express, started by its start script once the image has compiled it
-  const pyproject = what === 'python-pyproject', expressTs = what === 'node-express-ts';
-  const [lang, fw] = pyproject ? ['python', 'flask'] : what.split('-');
+  // node-ready: the page's "Ready to deploy" example (examples/try/ready), with the settings the page detects for it
+  const pyproject = what === 'python-pyproject', expressTs = what === 'node-express-ts', ready = what === 'node-ready';
+  const [lang, fw] = pyproject ? ['python', 'flask'] : ready ? ['node', 'express'] : what.split('-');
   if (!KG.LANGS[lang] || (fw && !KG.FWS[lang][fw])) throw new Error('unknown sample ' + what);
-  const S = Object.assign({ app: 'kg-sample', fw }, pyproject ? { start: 'gunicorn --bind 0.0.0.0:8000 hello:create_app()' } : expressTs ? { start: 'npm start' } : {});
+  const S = Object.assign({ app: 'kg-sample', fw }, pyproject ? { start: 'gunicorn --bind 0.0.0.0:8000 hello:create_app()' } : expressTs || ready ? { start: 'npm start' } : {});
   const g = KG.generate(Object.assign({ ci: 'gitlab', lang, deploy: 'helm', ingress: true, hpa: true }, S));
-  let dir = path.join(__dirname, '..', 'examples', what);
+  let dir = path.join(__dirname, '..', 'examples', ready ? 'try/ready' : what);
   if (!fs.existsSync(dir)) dir = path.join(__dirname, '..', 'examples', lang);
   fs.writeFileSync(path.join(dir, 'Dockerfile'), g.files['Dockerfile']);
   fs.writeFileSync(path.join(dir, '.dockerignore'), g.files['.dockerignore']);

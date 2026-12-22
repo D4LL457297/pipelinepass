@@ -16,3 +16,9 @@ examples/*/.go/
 examples/*/.m2/
 examples/*/.next/
 examples/*/dist/
+
+# examples/try: generated files and caches when CI runs them
+examples/try/*/Dockerfile
+examples/try/*/.dockerignore
+examples/try/*/node_modules/
+examples/try/*/.npm/

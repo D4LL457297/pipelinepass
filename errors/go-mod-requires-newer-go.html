@@ -48,7 +48,7 @@ footer{background:var(--panel);border-top:1px solid var(--line);padding:20px 0;f
 <pre>- uses: actions/setup-go@v5
   with: { go-version-file: go.mod }</pre>
 <p>Reading the version from go.mod keeps CI and the module in step.</p>
-<div class="ok"><strong>Setting up a new pipeline?</strong> PipelinePass generates the CI file, Dockerfile and Helm chart with the classic first-run failures handled, plus a checklist of what to configure first.
+<div class="ok"><strong>Setting up a new pipeline?</strong> PipelinePass generates the CI file, Dockerfile and Helm chart plus a readiness check of your project and a checklist of what to configure first.
 <br><a class="cta" href="/#generator">Generate a pipeline</a></div>
 <h2>Related errors</h2><ul class="list"><li><a href="/errors/go-binary-no-such-file-or-directory">exec /app: no such file or directory (Go binary on Alpine or distroless)</a></li><li><a href="/errors/go-missing-go-sum-entry">missing go.sum entry for module providing package github.com/x/y; to add: go mod download github.com/x/y</a></li><li><a href="/errors/go-private-module-terminal-prompts-disabled">fatal: could not read Username for &#39;https://github.com&#39;: terminal prompts disabled</a></li><li><a href="/errors/go-cannot-find-main-module">go: cannot find main module, but found .git/config in /src (go.mod file not found in current directory or any parent directory)</a></li></ul>
 </div></main>

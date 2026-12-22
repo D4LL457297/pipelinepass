@@ -46,7 +46,7 @@ footer{background:var(--panel);border-top:1px solid var(--line);padding:20px 0;f
 <p>See which versions the cluster serves for that kind:</p>
 <pre>kubectl api-resources | grep -i ingress</pre>
 <p>Update the apiVersion (Ingress is networking.k8s.io/v1, HPA is autoscaling/v2, CronJob is batch/v1) and adjust fields that changed with it. For custom resources, install the operator or its CRDs first.</p>
-<div class="ok"><strong>Setting up a new pipeline?</strong> PipelinePass generates the CI file, Dockerfile and Helm chart with the classic first-run failures handled, plus a checklist of what to configure first.
+<div class="ok"><strong>Setting up a new pipeline?</strong> PipelinePass generates the CI file, Dockerfile and Helm chart plus a readiness check of your project and a checklist of what to configure first.
 <br><a class="cta" href="/#generator">Generate a pipeline</a></div>
 <h2>Related errors</h2><ul class="list"><li><a href="/errors/imagepullbackoff">ImagePullBackOff / ErrImagePull</a></li><li><a href="/errors/runasnonroot-non-numeric-user">container has runAsNonRoot and image has non-numeric user (node), cannot verify user is non-root</a></li><li><a href="/errors/runasnonroot-image-will-run-as-root">container has runAsNonRoot and image will run as root</a></li><li><a href="/errors/readiness-probe-connection-refused">Readiness probe failed: dial tcp &lt;ip&gt;:&lt;port&gt;: connect: connection refused</a></li><li><a href="/errors/oomkilled-exit-137">OOMKilled (exit code 137)</a></li><li><a href="/errors/kubernetes-cluster-unreachable">Error: Kubernetes cluster unreachable: dial tcp &lt;ip&gt;:443: i/o timeout</a></li></ul>
 </div></main>

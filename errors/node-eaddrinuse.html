@@ -46,7 +46,7 @@ footer{background:var(--panel);border-top:1px solid var(--line);padding:20px 0;f
 <p>Find and stop what holds the port:</p>
 <pre>lsof -i :3000   # or: docker ps --format &quot;{{.Names}} {{.Ports}}&quot;</pre>
 <p>In tests, listen on port 0 to get a free port, and close servers in afterAll.</p>
-<div class="ok"><strong>Setting up a new pipeline?</strong> PipelinePass generates the CI file, Dockerfile and Helm chart with the classic first-run failures handled, plus a checklist of what to configure first.
+<div class="ok"><strong>Setting up a new pipeline?</strong> PipelinePass generates the CI file, Dockerfile and Helm chart plus a readiness check of your project and a checklist of what to configure first.
 <br><a class="cta" href="/#generator">Generate a pipeline</a></div>
 <h2>Related errors</h2><ul class="list"><li><a href="/errors/npm-ci-requires-package-lock">The `npm ci` command can only install with an existing package-lock.json</a></li><li><a href="/errors/npm-eresolve-unable-to-resolve-dependency-tree">npm ERR! code ERESOLVE: unable to resolve dependency tree</a></li><li><a href="/errors/npm-e401-unable-to-authenticate">npm ERR! code E401 Unable to authenticate, need: Basic realm=&quot;...&quot;</a></li><li><a href="/errors/javascript-heap-out-of-memory">FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory</a></li><li><a href="/errors/node-cannot-find-module">Error: Cannot find module &#39;express&#39;</a></li><li><a href="/errors/npm-enoent-package-json">npm ERR! enoent Could not read package.json: Error: ENOENT: no such file or directory</a></li></ul>
 </div></main>

@@ -302,6 +302,7 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 .pickfolder{min-height:36px;padding:0 12px;border:1px solid var(--ink);background:var(--card);color:var(--ink);font:600 13px Inter,sans-serif;border-radius:8px;cursor:pointer}
 .dropnote{margin:14px 0 0;font-size:14px;color:var(--mute)}
 .rdy-ex{margin:0 0 8px;font-size:13px;color:var(--mute)}
+.rdy-back{margin:0 0 10px;min-height:34px;padding:0 12px;border:1px solid var(--ink);background:var(--card);color:var(--ink);font:600 13px Inter,sans-serif;border-radius:8px;cursor:pointer}
 .check .rdy{margin-top:16px}
 .rdy{margin-top:12px;text-align:left;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
 .rdy h4{margin:0 0 8px;font:700 15px Inter,sans-serif}
@@ -477,6 +478,7 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
   </div>
   <div class="rdy" id="rdy" hidden aria-live="polite">
     <p class="rdy-ex" id="rdy-ex" hidden></p>
+    <button type="button" class="rdy-back" id="rdy-back" hidden>Return to my project</button>
     <h4>Your application readiness</h4>
     <table><tbody id="rdy-t"></tbody></table>
     <div class="rdy-db" id="rdy-db"></div>
@@ -1991,7 +1993,8 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
     rdShow();
   }
   // ---- application readiness: what the app needs before its first deploy, from the dropped folder
-  const rd = { det: null, scan: null, last: null, example: null };
+  // own: your project's scan and summary, kept while an example is shown, so you can go back to it
+  const rd = { det: null, scan: null, last: null, example: null, own: null };
   async function rdScan(root) {
     const files = {}, paths = []; let bytes = 0, truncated = false;
     const walk = async (dir, rel, depth) => {
@@ -2019,7 +2022,7 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
   function rdShow() {
     const box = $('rdy');
     if (!rd.scan || !rd.det || (!rd.det.lang && !rd.det.mono)) { box.hidden = true; rd.last = null; return; }
-    rd.example = null; $('rdy-ex').hidden = true; document.querySelectorAll('#ex-b button').forEach(b => b.setAttribute('aria-pressed', 'false'));
+    rd.example = null; rd.own = null; $('rdy-ex').hidden = true; $('rdy-back').hidden = true; document.querySelectorAll('#ex-b button').forEach(b => b.setAttribute('aria-pressed', 'false'));
     rdRender(K.readiness(S, rd.det, rd.scan));
   }
   function rdRender(r) {
@@ -2067,6 +2070,12 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
     box.hidden = false;
     if (!rd.example) syncForm();  // the Customize database note uses what was detected
   }
+  // Back from an example: your project's check as it was, from the scan already read (no folder chosen again)
+  $('rdy-back').addEventListener('click', () => {
+    const own = rd.own;
+    if (own) { $('found').textContent = own.found; rd.scan = own.scan; rd.det = own.det; rdShow(); }
+    else { rd.example = null; rd.last = null; $('rdy').hidden = true; $('rdy-ex').hidden = true; $('rdy-back').hidden = true; document.querySelectorAll('#ex-b button').forEach(b => b.setAttribute('aria-pressed', 'false')); }
+  });
   $('rdy-review').addEventListener('click', e => { const d = $('rdy-d'); d.hidden = !d.hidden; e.currentTarget.setAttribute('aria-expanded', String(!d.hidden)); });
   $('rdy-go').addEventListener('click', () => { const t = document.body.classList.contains('m-pro') ? $('c-one') : $('r-one'); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
   window.ppReadiness = () => rd.last;
@@ -2091,43 +2100,31 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
     return h(tree, name);
   }
   const txt = t => ({ size: t.length, text: async () => t });
+  // The files come from examples/try/<id> (tools/build.py), the same folders CI runs through the generated pipeline
+  const TRY_FILES = /*TRY_FILES*/{};
   const EXAMPLES = [
-    { id: 'django', label: 'Django, PostgreSQL not configured', name: 'shop', files: {
-      'manage.py': 'import os\nimport sys\n\nif __name__ == "__main__":\n    os.environ.setdefault("DJANGO_SETTINGS_MODULE", "shop.settings")\n    from django.core.management import execute_from_command_line\n    execute_from_command_line(sys.argv)\n',
-      'requirements.txt': 'Django==5.1.4\npsycopg2-binary==2.9.10\n',
-      'shop/__init__.py': '', 'shop/wsgi.py': 'import os\nfrom django.core.wsgi import get_wsgi_application\nos.environ.setdefault("DJANGO_SETTINGS_MODULE", "shop.settings")\napplication = get_wsgi_application()\n',
-      'shop/settings.py': 'import os\n\nSECRET_KEY = os.environ["SECRET_KEY"]\nDEBUG = False\nALLOWED_HOSTS = ["*"]\nINSTALLED_APPS = ["django.contrib.contenttypes", "django.contrib.auth", "orders"]\nROOT_URLCONF = "shop.urls"\nDATABASES = {\n    "default": {\n        "ENGINE": "django.db.backends.postgresql",\n        "NAME": os.environ["DB_NAME"],\n        "HOST": os.environ["DB_HOST"],\n        "USER": os.environ["DB_USER"],\n        "PASSWORD": os.environ["DB_PASSWORD"],\n    }\n}\n',
-      'shop/urls.py': 'from django.urls import path\nfrom orders import views\n\nurlpatterns = [path("", views.index)]\n',
-      'orders/__init__.py': '', 'orders/views.py': 'from django.http import HttpResponse\n\n\ndef index(request):\n    return HttpResponse("ok")\n',
-      'orders/tests.py': 'from django.test import SimpleTestCase\n\n\nclass IndexTest(SimpleTestCase):\n    def test_index(self):\n        self.assertEqual(self.client.get("/").status_code, 200)\n' } },
-    { id: 'node', label: 'Node.js, no lockfile', name: 'api', files: {
-      'package.json': JSON.stringify({ name: 'api', version: '1.0.0', scripts: { start: 'node server.js', test: 'node --test' }, dependencies: { express: '^4.21.2' } }, null, 2) + '\n',
-      'server.js': 'const express = require("express");\nconst app = express();\napp.get("/", (req, res) => res.send("ok"));\napp.listen(process.env.PORT || 3000);\nmodule.exports = app;\n',
-      'test/server.test.js': 'const test = require("node:test");\nconst assert = require("node:assert");\ntest("loads", () => assert.ok(require("../server.js")));\n' } },
-    { id: 'go', label: 'Go, port written in the code', name: 'backend', files: {
-      'go.mod': 'module example.com/backend\n\ngo 1.22\n',
-      'main.go': 'package main\n\nimport "net/http"\n\nfunc main() {\n\thttp.HandleFunc("/", func(w http.ResponseWriter, r *http.Request) { w.Write([]byte("ok")) })\n\thttp.ListenAndServe(":80", nil)\n}\n',
-      'main_test.go': 'package main\n\nimport "testing"\n\nfunc TestNothing(t *testing.T) {}\n' } },
-    { id: 'ready', label: 'Ready to deploy', name: 'hello', files: {
-      'package.json': JSON.stringify({ name: 'hello', version: '1.0.0', scripts: { start: 'node server.js', test: 'node --test' }, dependencies: { express: '^4.21.2' } }, null, 2) + '\n',
-      'package-lock.json': JSON.stringify({ name: 'hello', version: '1.0.0', lockfileVersion: 3, requires: true, packages: {} }) + '\n',
-      'server.js': 'const express = require("express");\nconst app = express();\napp.get("/", (req, res) => res.send("ok"));\napp.listen(process.env.PORT || 3000);\nmodule.exports = app;\n',
-      'test/server.test.js': 'const test = require("node:test");\nconst assert = require("node:assert");\ntest("loads", () => assert.ok(require("../server.js")));\n' } }
-  ];
+    { id: 'django', label: 'Django, PostgreSQL not configured', name: 'shop' },
+    { id: 'node', label: 'Node.js, no lockfile', name: 'api' },
+    { id: 'go', label: 'Go, port written in the code', name: 'backend' },
+    { id: 'ready', label: 'Ready to deploy', name: 'hello' }
+  ].map(e => Object.assign(e, { files: TRY_FILES[e.id] }));
   // An example is checked exactly like a dropped folder, then your own settings are put back: trying one changes nothing.
   async function tryExample(ex) {
     const keep = { S: JSON.parse(JSON.stringify(S)), prov: JSON.parse(JSON.stringify(prov)), folder, seen };
+    // your own project's check, if there is one: kept (not read again) for Return to my project
+    const own = rd.example ? rd.own : rd.scan && rd.det ? { scan: rd.scan, det: rd.det, found: $('found').textContent } : null;
     await detect(memDir(ex.name, Object.entries(ex.files).map(([p, t]) => [p, txt(t)])));
     const r = rd.last, found = $('found').textContent;
     Object.keys(S).forEach(k => delete S[k]); Object.assign(S, keep.S);
     Object.keys(prov).forEach(k => delete prov[k]); Object.assign(prov, keep.prov); store.set('kg.prov', prov);
-    folder = keep.folder; seen = keep.seen; rd.scan = null; rd.det = null;
+    folder = keep.folder; seen = keep.seen; rd.example = ex.id; rd.own = own; rd.scan = own ? own.scan : null; rd.det = own ? own.det : null;
     syncForm(); window.ppRender();
     $('found').textContent = '';
     if (!r) return;
-    rd.example = ex.id; rdRender(r);
-    $('rdy-ex').textContent = 'Example project "' + ex.name + '" (' + ex.label + '). ' + found + ' Your own settings below are unchanged: drop your folder to check your application.';
+    rdRender(r);
+    $('rdy-ex').textContent = 'Example project "' + ex.name + '" (' + ex.label + '). ' + found + ' Your own settings below are unchanged' + (own ? ', and so is the check of your project.' : ': drop your folder to check your application.');
     $('rdy-ex').hidden = false;
+    $('rdy-back').textContent = own ? 'Return to my project' : 'Close the example'; $('rdy-back').hidden = false;
     document.querySelectorAll('#ex-b button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset.ex === ex.id)));
   }
   for (const ex of EXAMPLES) {
