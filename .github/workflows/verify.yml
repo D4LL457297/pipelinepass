@@ -298,6 +298,8 @@ jobs:
         run: cd "$RUNNER_TEMP/pw" && node "$GITHUB_WORKSPACE/tools/test-warnings.mjs"
       - name: Application readiness after a folder drop, in Quick start and Customize; .env files never opened
         run: cd "$RUNNER_TEMP/pw" && node "$GITHUB_WORKSPACE/tools/test-readiness.mjs"
+      - name: The Django tour on desktop and mobile, with its optional recovery exercise; never calls the installer
+        run: cd "$RUNNER_TEMP/pw" && node "$GITHUB_WORKSPACE/tools/test-tour.mjs"
 
   # A release requirement: no environment file, and no secret in one, reaches an image built from the generated
   # files (dummy credentials, every layer searched). The release job below needs it, so a failure blocks publishing.

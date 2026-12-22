@@ -6,6 +6,8 @@ GitHub Release; the live site shows its version in the footer.
 
 ## Unreleased
 
+- **A 90-second tour** (`/tour`), linked from the homepage: an interactive Django walkthrough, with an optional,
+  simulated troubleshooting exercise. Browser-tested on desktop and mobile in CI.
 - **Application readiness comes first.** The home page now asks "Is your application ready to deploy?" and leads
   with *Check my application*, next to *Generate a pipeline*. A new *Check your application* section, above both
   Quick start and Customize, holds the folder drop, a *Choose folder* button and the readiness table. *Choose
