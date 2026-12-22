@@ -4,6 +4,19 @@ Versions follow `MAJOR.MINOR.PATCH`. While PipelinePass is in beta the major ver
 new features bump the middle number, fixes bump the last one. Every release is a git tag and a
 GitHub Release; the live site shows its version in the footer.
 
+## 0.12.5 (2026-12-22)
+
+- **The warnings beside the install command now show in Customize too.** They were only in Quick start, so in
+  Customize the security warning, the known-issues warning and the link to the upgrade steps were missing while
+  "Existing files protected" still showed. Both flows now use the same warnings component.
+- **A browser test for it, required for every release:** `tools/test-warnings.mjs` opens the page in Chromium and
+  checks both flows, for the dry run and the install.
+- **The security warning speaks to existing projects.** New projects are protected since 0.12.4, so it now says:
+  projects generated before v0.12.4 may include environment files in Docker images; update your `.dockerignore`
+  before your next build, with a link to the upgrade steps.
+- **No more Node.js 20 deprecation warnings** from `azure/setup-helm`: PipelinePass's own checks and the generated
+  GitHub workflows use `azure/setup-helm@v5`, and generated Gradle workflows `gradle/actions/setup-gradle@v5`.
+
 ## 0.12.4 (2026-12-21)
 
 - **Environment files stay out of your image.** The generated `.dockerignore` excluded only `.env`, so with the

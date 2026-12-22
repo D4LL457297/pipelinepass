@@ -1,6 +1,6 @@
 # Known issues
 
-What doesn't work yet in the live version (**0.12.4**), and what to do about it.
+What doesn't work yet in the live version (**0.12.5**), and what to do about it.
 
 Found something that isn't here? [Open an issue](https://github.com/D4LL457297/pipelinepass/issues). For a
 security problem, see [SECURITY.md](SECURITY.md) instead.
@@ -46,7 +46,6 @@ security problem, see [SECURITY.md](SECURITY.md) instead.
 | Maven projects split into several modules aren't supported: the image only builds the top-level `pom.xml` and `src`. | Open | None yet. |
 | Very old Python apps (3.6-era pinned packages) fail: the image uses Python 3.12. | Open | Update the pinned packages to versions that support Python 3.12. |
 | Gradle wrappers older than 8.5 fail on the image's Java 21. | Open | Update the wrapper: `./gradlew wrapper --gradle-version 8.10`. |
-| GitHub shows a Node.js 20 deprecation warning for `azure/setup-helm@v4` and `gradle/actions/setup-gradle@v4` in generated workflows. Harmless for now. | Fixed next | Change them to `@v5` in your workflow if you'd like the warning gone. |
 
 ## Upgrade projects set up before 0.12.4
 
