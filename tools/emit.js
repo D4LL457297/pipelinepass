@@ -22,6 +22,8 @@ if (what === 'lint') {
       const g = KG.generate({ ci: 'github', lang, registry, deploy, scan });
       fs.writeFileSync(path.join(out, 'gh', `${++i}-${lang}-${registry}-${deploy}-${scan ? 'scan' : 'noscan'}.yml`), g.files['.github/workflows/ci.yml']);
     }
+    const db = KG.generate({ ci: 'github', lang, cipg: true, pgver: '17' });  // the temporary PostgreSQL for tests
+    fs.writeFileSync(path.join(out, 'gh', `${++i}-${lang}-testdb.yml`), db.files['.github/workflows/ci.yml']);
     const st = KG.generate({ ci: 'github', lang, deploy: 'helm', envs: 'staging', strict: true });
     fs.writeFileSync(path.join(out, 'gh', `${++i}-${lang}-helm-staging-strict.yml`), st.files['.github/workflows/ci.yml']);
     for (const deploy of ['ecs', 'cloudrun', 'fly', 'render', 'ssh']) for (const envs of ['prod', 'staging']) {

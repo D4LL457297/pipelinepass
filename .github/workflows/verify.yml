@@ -168,6 +168,23 @@ jobs:
           docker logs app
           exit 1
 
+  test-database:
+    name: Temporary PostgreSQL for CI tests (${{ matrix.sample }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        sample: [node-postgres, python-postgres]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+      - name: Install the checks' YAML parser
+        run: cd tools && npm install --no-audit --no-fund
+      - name: Each CI provider's generated test job, against a real temporary PostgreSQL
+        run: node tests/test-db.mjs ${{ matrix.sample }}
+
   setup-helper:
     name: Setup helper on a real cluster (kind)
     runs-on: ubuntu-latest

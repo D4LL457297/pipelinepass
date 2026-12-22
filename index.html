@@ -329,6 +329,15 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 .rdy .rdy-b{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}
 .rdy .rdy-b button{margin:0;min-height:36px;padding:0 12px;border:1px solid var(--ink);background:var(--card);color:var(--ink);font:600 13px Inter,sans-serif;border-radius:8px;cursor:pointer}
 .rdy .rdy-b button.go{background:var(--ink);color:var(--bg)}
+.rdy-db .db{margin-top:12px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;font-size:13.5px}
+.rdy-db .db b{display:block;font-size:14.5px;margin-bottom:4px}
+.rdy-db .db p{margin:4px 0}
+.rdy-db label{display:flex;gap:8px;align-items:center;margin:8px 0 4px;font-weight:600;cursor:pointer}
+.rdy-db .rec{font:600 11px Inter,sans-serif;padding:2px 7px;border-radius:999px;background:var(--ink);color:var(--bg)}
+.rdy-db small{display:block;color:var(--mute)}
+.rdy-db .warn{color:var(--warn,#f5a524)}
+.testdb{display:flex;flex-wrap:wrap;gap:12px}
+.testdb select{min-height:36px}
 .rdy-pick{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-top:8px;font-size:13px}
 .rdy-pick button{margin:0;min-height:30px;font:500 12.5px "JetBrains Mono",monospace}
 .rdy-pick button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
@@ -484,6 +493,7 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
     <p class="rdy-ex" id="rdy-ex" hidden></p>
     <h4>Your application readiness</h4>
     <table><tbody id="rdy-t"></tbody></table>
+    <div class="rdy-db" id="rdy-db"></div>
     <div class="rdy-pick" id="rdy-pick"></div>
     <p class="rdy-n" id="rdy-n"></p>
     <div class="rdy-b"><button type="button" id="rdy-review" aria-expanded="false">Review requirements</button><button type="button" class="go" id="rdy-go">Generate pipeline</button></div>
@@ -570,7 +580,11 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
     <summary><h2>Settings</h2><span class="chg" aria-hidden="true"></span><span id="stacksum"></span></summary>
     <div class="cfg-body">
     <div id="segs"></div>
-    <div class="grp"><span>Extras</span><div class="tg" id="tgs"></div><p class="note">HTTPS domain gives your app a domain with a free certificate (Kubernetes: Ingress with cert-manager; VM: Caddy); autoscaling adds copies when busy. Trivy scans the image for known vulnerabilities. Postgres and Redis run next to your app on your computer (docker compose).</p></div>
+    <div class="grp"><span>Extras</span><div class="tg" id="tgs"></div><p class="note">HTTPS domain gives your app a domain with a free certificate (Kubernetes: Ingress with cert-manager; VM: Caddy); autoscaling adds copies when busy. Trivy scans the image for known vulnerabilities. Local Postgres and Redis run next to your app on your computer (docker compose).</p></div>
+    <div class="grp" id="g-testdb"><span>Temporary test database (CI)<small class="hint">Started for your CI tests and removed when the job ends. Added only when you choose it.</small></span>
+      <div class="testdb"><label class="fld"><span>Database</span><select id="f-testdb"><option value="">None</option><option value="postgres">PostgreSQL</option><option value="mysql" disabled>MySQL (coming next)</option><option value="redis" disabled>Redis (coming next)</option></select></label>
+      <label class="fld"><span>PostgreSQL version</span><select id="f-pgver"><option>18</option><option>17</option><option>16</option><option>15</option><option>14</option></select></label></div>
+      <p class="note" id="testdb-note"></p></div>
     <div class="fields">
       <label class="fld"><span>App name<small class="hint">Names the image, Helm release and Kubernetes objects.</small></span><input id="f-app" data-k="app" maxlength="40"></label>
       <label class="fld"><span>Port<small class="hint">The port your app listens on.</small></span><input id="f-port" data-k="port" inputmode="numeric" maxlength="5"></label>
@@ -832,7 +846,7 @@ function fwNote(c, quick) {
 function fwButtons(c, k) {
   return Object.entries(K.FWS[c.lang]).map(([v, f]) => '<button type="button" data-' + k + '="fw" data-v="' + v + '" aria-pressed="' + (c.fw === v) + '">' + esc(f.label) + '</button>').join('');
 }
-const TGS = [['ingress','HTTPS domain',1],['hpa','Autoscaling',1],['scan','Trivy scan'],['lint','Lint step'],['strict','Require tests'],['postgres','Postgres'],['redis','Redis']];
+const TGS = [['ingress','HTTPS domain',1],['hpa','Autoscaling',1],['scan','Trivy scan'],['lint','Lint step'],['strict','Require tests'],['postgres','Local Postgres'],['redis','Local Redis']];
 
 $('segs').innerHTML = SEGS.map(g => '<div class="grp" id="g-' + g.k + '" style="margin-bottom:16px"><span>' + g.label + (g.hint ? '<small class="hint">' + esc(g.hint) + '</small>' : '') + '</span><div class="seg" role="group" aria-label="' + g.label + '">' +
   g.opts.map(([v,l]) => '<button type="button" id="s-' + g.k + '-' + v + '" data-k="' + g.k + '" data-v="' + v + '">' + esc(l) + '</button>').join('') +
@@ -845,6 +859,9 @@ function syncForm() {
   const c = K.normalize(S);
   SEGS.forEach(g => g.opts.forEach(([v]) => $('s-' + g.k + '-' + v).setAttribute('aria-pressed', String((g.k === 'strategy' ? strategyOf(c) : c[g.k]) === v))));
   TGS.forEach(([k]) => $('c-' + k).checked = !!S[k]);
+  $('f-testdb').value = c.cipg ? 'postgres' : ''; $('f-pgver').value = c.pgver; $('f-pgver').disabled = !c.cipg;
+  const rr = window.ppReadinessOwn && window.ppReadinessOwn(), pg = rr && (rr.testDbs || []).find(x => x.id === 'postgres');
+  $('testdb-note').textContent = (c.cipg ? 'The test job starts PostgreSQL ' + c.pgver + ', waits until it answers, runs your migration command if the project has one, then your tests. DATABASE_URL, the PG* settings and the usual POSTGRES_* and DB_* names point at it.' : pg ? 'PostgreSQL was detected in your project: choose it here or in the readiness check to start one for the tests.' : 'None: the tests run without a database.') + (c.cipg && pg && pg.existing ? ' ' + pg.existing + ' This adds another one.' : '') + ' No production database is created or modified.';
   ['app','port','branch','namespace','start','host','gomain'].forEach(k => { const e = $('f-' + k); if (document.activeElement !== e) e.value = S[k] || ''; });
 }
 
@@ -928,6 +945,8 @@ $('segs').addEventListener('click', e => {
   syncForm(); render();
 });
 $('tgs').addEventListener('change', e => { const k = e.target.dataset.k; if (k) { pick(k, e.target.checked); render(); } });
+$('f-testdb').addEventListener('change', e => { pick('cipg', e.target.value === 'postgres'); window.ppRender(); });
+$('f-pgver').addEventListener('change', e => { pick('pgver', e.target.value); window.ppRender(); });
 $('cfg').addEventListener('input', e => { const k = e.target.dataset.k; if (k && e.target.type !== 'checkbox') { pick(k, e.target.value); render(); } });
 $('cfg').addEventListener('submit', e => e.preventDefault());
 const narrow = window.matchMedia('(max-width: 760px)');
@@ -2030,6 +2049,22 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
       b.textContent = I[x.status] + ' ' + x.result;
       if (x.detail) { const sm = document.createElement('small'); sm.textContent = x.detail; b.appendChild(sm); }
     }
+    const db = $('rdy-db'); db.textContent = '';
+    for (const x of r.testDbs || []) {
+      const el = (t, cls, text) => { const e = document.createElement(t); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
+      const w = el('div', 'db'); w.dataset.db = x.id;
+      w.appendChild(el('b', '', x.label + ' detected'));
+      if (!x.supported) { w.appendChild(el('p', '', 'A temporary ' + x.label + ' for CI tests isn\'t available yet: PostgreSQL comes first, then MySQL and Redis.')); db.appendChild(w); continue; }
+      w.appendChild(el('p', '', (x.required ? 'Your application appears to require ' : 'Your application can use ') + x.label + '. PipelinePass can start a temporary database for your CI tests and remove it when the job finishes.'));
+      const lb = el('label'), cb = el('input'); cb.type = 'checkbox'; cb.id = 'rdy-cipg'; cb.checked = !!x.enabled; cb.disabled = !!rd.example;
+      cb.addEventListener('change', () => { pick('cipg', cb.checked); syncForm(); window.ppRender(); });
+      lb.append(cb, document.createTextNode('Enable temporary ' + x.label + ' for CI tests'));
+      if (x.recommended) lb.appendChild(el('span', 'rec', 'Recommended'));
+      w.appendChild(lb);
+      if (x.existing) w.appendChild(el('p', 'warn', '⚠️ ' + x.existing + ' Enabling this adds another one: check that your tests need it.'));
+      w.appendChild(el('small', '', rd.example ? 'In your own project, ticking this adds it to the generated pipeline. No production database is created or modified.' : 'No production database is created or modified.'));
+      db.appendChild(w);
+    }
     $('rdy-n').textContent = r.attention ? r.attention + ' requirement' + (r.attention > 1 ? 's need' : ' needs') + ' attention before your first deployment.' : 'Nothing that PipelinePass can see needs attention before your first deployment.';
     const d = $('rdy-d'); d.textContent = '';
     // several programs: the user chooses which to deploy (Customize shows it as the build path)
@@ -2047,10 +2082,12 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
     if (ul.children.length) { const h = document.createElement('b'); h.textContent = 'Requirements'; d.append(h, ul); }
     if (r.actions.length) { const h = document.createElement('b'), ol = document.createElement('ul'); h.textContent = 'What to do'; for (const a of r.actions) { const li = document.createElement('li'); li.textContent = a.text; ol.appendChild(li); } d.append(h, ol); }
     box.hidden = false;
+    if (!rd.example) syncForm();  // the Customize database note uses what was detected
   }
   $('rdy-review').addEventListener('click', e => { const d = $('rdy-d'); d.hidden = !d.hidden; e.currentTarget.setAttribute('aria-expanded', String(!d.hidden)); });
   $('rdy-go').addEventListener('click', () => { const t = document.body.classList.contains('m-pro') ? $('c-one') : $('r-one'); if (t) t.scrollIntoView({ behavior: 'smooth', block: 'center' }); });
   window.ppReadiness = () => rd.last;
+  window.ppReadinessOwn = () => rd.example ? null : rd.last;
   window.ppReadinessRefresh = () => { if (rd.scan && !rd.example && !$('rdy').hidden) rdShow(); };
   // A folder in memory, shaped like the browser's directory handle: the example projects, and the folder picked
   // where showDirectoryPicker isn't available (an <input webkitdirectory> gives the files with their paths)

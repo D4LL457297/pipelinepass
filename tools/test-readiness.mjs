@@ -110,6 +110,27 @@ try {
     check(errors.length === 0, 'Django: no page errors' + (errors.length ? ' (' + errors[0] + ')' : ''));
     await page.close(); }
 
+  // A temporary PostgreSQL for CI tests: recommended when detected, added only when the developer ticks it
+  { const { page, errors } = await newPage(P.django);
+    await page.click('.mswitch button[data-mode="easy"]');
+    await drop(page, P.django);
+    const box = page.locator('#rdy-db [data-db="postgres"]');
+    check(await box.isVisible() && /PostgreSQL detected/.test(await box.textContent()) && /Recommended/.test(await box.textContent()), 'test database: PostgreSQL detected, temporary database recommended');
+    check(/No production database is created or modified/.test(await box.textContent()), 'test database: says no production database is touched');
+    check(!(await page.locator('#rdy-cipg').isChecked()) && !(await page.evaluate(() => window.ppState())).cipg, 'test database: recommended, never switched on by itself');
+    check(!/cipg/.test(await page.locator('#r-one').textContent()), 'test database: not in the install command until chosen');
+    await page.check('#rdy-cipg'); await page.waitForTimeout(200);
+    check((await page.evaluate(() => window.ppState())).cipg === true && /cipg=1/.test(await page.locator('#r-one').textContent()), 'test database: ticking it adds it to the generated pipeline');
+    await page.click('.mswitch button[data-mode="pro"]');
+    check(await page.locator('#f-testdb').inputValue() === 'postgres' && /PostgreSQL 16/.test(await page.locator('#testdb-note').textContent()), 'Customize: database type and version shown (' + await page.locator('#testdb-note').textContent() + ')');
+    await page.selectOption('#f-pgver', '17'); await page.waitForTimeout(100);
+    check((await page.evaluate(() => window.ppState())).pgver === '17' && /pgver=17/.test(await page.locator('#c-one').textContent()), 'Customize: the PostgreSQL version can be chosen');
+    check(await page.locator('#f-testdb option[value="mysql"]').evaluate(e => e.disabled), 'Customize: MySQL not offered yet');
+    await page.selectOption('#f-testdb', { index: 0 }); await page.waitForTimeout(300);
+    check(!(await page.evaluate(() => window.ppState())).cipg && !(await page.locator('#rdy-cipg').isChecked()), 'Customize: None switches it off, and the readiness checkbox follows');
+    check(errors.length === 0, 'test database: no page errors' + (errors.length ? ' (' + errors[0] + ')' : ''));
+    await page.close(); }
+
   // The hero leads with readiness; examples work without a folder and change nothing
   { const { page, errors } = await newPage(P.django);
     check(/Is your application ready to deploy\?/.test(await page.locator('.hero h1').textContent()), 'hero: asks whether your application is ready to deploy');
@@ -122,6 +143,7 @@ try {
     await page.locator('#ex-b button', { hasText: 'Django' }).click(); await page.waitForTimeout(300);
     check(await page.locator('#rdy').isVisible() && /PostgreSQL required/.test((await row(page, 'Database')).text) && /missing/.test((await row(page, 'Environment variables')).text), 'Django example: PostgreSQL and missing settings shown');
     check(/Example project "shop"/.test(await page.locator('#rdy-ex').textContent()), 'Django example: labelled as an example');
+    check(await page.locator('#rdy-cipg').isDisabled(), 'Django example: the test database is shown, but an example changes nothing');
     check(JSON.stringify(await page.evaluate(() => window.ppState())) === before, 'trying an example leaves your own settings unchanged');
     await page.locator('#ex-b button', { hasText: 'no lockfile' }).click(); await page.waitForTimeout(300);
     check(/No lockfile/.test((await row(page, 'Dependencies')).text), 'Node example: missing lockfile shown');

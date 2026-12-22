@@ -77,6 +77,10 @@ confirm() {
 
 printf '%sPipelinePass setup for @APP@%s\n%s\n' "$B" "$N" "@LABEL@"
 [ "$DRY" = 1 ] && printf '%sDry run: nothing will be changed.%s\n' "$Y" "$N"
+#@if cipg
+printf 'Temporary services: the test job starts PostgreSQL @PGVER@ for your tests and removes it when the job ends.\n'
+printf 'No production database is created or changed, and this script starts nothing on your machine.\n'
+#@end
 
 # ------------------------------------------------------------------ 1. project
 PP_MADE_LOCK=0  # 1 once this run has created package-lock.json: only then is it PipelinePass's to commit
