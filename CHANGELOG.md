@@ -29,7 +29,9 @@ GitHub Release; the live site shows its version in the footer.
     `POSTGRES_*`, `MYSQL_*`, and `REDIS_URL` and `REDIS_*`. With PostgreSQL and MySQL both on, `DATABASE_URL` and
     `DB_*` point at PostgreSQL.
   - The services are removed when the job ends. On Jenkins they're also removed when a build is aborted.
-  - The credentials are test-only. No production database is created or changed.
+  - The credentials are test-only. No production database is created or changed. MySQL's root has an empty
+    password: with one, MySQL 8's first login needs TLS or the server's RSA key, which drivers rightly won't
+    fetch over a plain connection.
 
   The readiness check warns when your CI files already start the service for the tests, or your tests start their
   own (Testcontainers, pytest-postgresql, pg-mem, fakeredis and similar). The setup helper, and its dry run, say
