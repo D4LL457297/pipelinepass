@@ -37,6 +37,10 @@ GitHub Release; the live site shows its version in the footer.
   dependencies still need an exported `requirements.txt`, and the helper stops with the command for it. The
   generated GitHub workflow now names its pip cache files, because `setup-python` stops a job that has no
   `requirements.txt`.
+- **Flask's instance folder is writable in the image.** An app that creates `instance/` at start-up (the Flask
+  tutorial does) failed as the non-root user. The image now creates it, owned by the app. What's kept there, such
+  as a SQLite file, is still lost on every deploy unless it's on a volume, and the readiness table now spots
+  Python apps that use SQLite through the standard library.
 - **Flask application factories detected.** A package whose `__init__.py` defines `create_app()` now starts as
   `gunicorn ... flaskr:create_app()`.
 - **Benchmark scoring, stage by stage.** The real-world check now reports each stage separately: image
