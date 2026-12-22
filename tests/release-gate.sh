@@ -104,6 +104,13 @@ grep -q 'Bump VERSION' "$W/out" || fail "no reason given for an already-released
 nothing_published "version already released at another commit"
 pass "VERSION already released at another commit: nothing published, the website stays on that release"
 
+echo 1.2.4-dev > VERSION; git commit -qam dev; SHA0="$SHA"; SHA="$(git rev-parse HEAD)"; git push -q origin HEAD:main
+run 1 "$NEEDS_OK" "$ok" "$SHA" "" ""
+grep -q 'VERSION is 1.2.4-dev: set it to the release number' "$W/out" || fail "a -dev VERSION was not refused with a reason"
+nothing_published "a -dev VERSION"
+git reset -q --hard "$SHA0"; git --git-dir="$W/remote.git" update-ref refs/heads/main "$SHA0"; SHA="$SHA0"
+pass "A -dev VERSION (dev's footer label) is never released: nothing published, production stays"
+
 # production only moves forward: a branch that went elsewhere is not overwritten.
 git checkout -q --orphan other; git commit -qm other --allow-empty; git push -q "$W/remote.git" HEAD:refs/heads/production; git checkout -q main
 code=0

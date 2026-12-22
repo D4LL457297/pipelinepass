@@ -33,6 +33,8 @@ fi
 
 # 3. Publish the release with its verification attached.
 v="$(tr -d '[:space:]' < VERSION)"; tag="v$v"
+# Only a plain MAJOR.MINOR.PATCH is released: dev's 0.14.0-dev (shown in its footer) never becomes a tag
+[[ "$v" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || stop "VERSION is $v: set it to the release number (MAJOR.MINOR.PATCH) to release"
 printf '{"version":"%s","sha":"%s","conclusion":"success","url":"%s","at":"%s"}\n' \
   "$v" "$sha" "$run" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > verification.json
 if gh api "repos/$R/git/ref/tags/$tag" >/dev/null 2>&1; then
