@@ -60,12 +60,14 @@
       slug: 'npm-ci-requires-package-lock',
       area: 'Node.js',
       title: 'The `npm ci` command can only install with an existing package-lock.json',
-      match: ['npm ci.*can only install', 'existing package-lock\\.json', 'package\\.json and package-lock\\.json.*in sync', 'npm-shrinkwrap'],
+      match: ['npm ci.*can only install', 'existing package-lock\\.json', 'package\\.json and package-lock\\.json.*in sync', 'npm-shrinkwrap', 'missing: \\S+ from lock file'],
       where: 'Any CI running Node.js',
-      cause: 'npm ci installs exactly what the lockfile says. With no package-lock.json in the repository, or one that doesn\'t match package.json, it stops instead of guessing.',
+      cause: 'npm ci installs exactly what the lockfile says. With no package-lock.json in the repository, or one that doesn\'t match package.json, it stops instead of guessing. "Missing: <package> from lock file" while npm install works on your machine usually means a different npm: a newer one (npm 11, with Node.js 24) also checks the optional and peer dependencies an older npm left out of the lockfile.',
       fix: ['Generate the lockfile locally, commit it, and keep it in sync whenever dependencies change:',
         '$ npm install',
-        '$ git add package-lock.json && git commit -m "Add lockfile"'],
+        '$ git add package-lock.json && git commit -m "Add lockfile"',
+        'If it only fails in CI, update the lockfile with the npm your CI and image use (npm 11 for Node.js 24), then commit it:',
+        '$ npx npm@11 install --package-lock-only'],
       handled: false
     },
     {
@@ -1136,7 +1138,7 @@
       slug: "yarn-engine-incompatible",
       area: "Node.js",
       title: "error my-app@1.0.0: The engine \"node\" is incompatible with this module. Expected version \">=20\". Got \"18.19.0\"",
-      match: ["the engine \"node\" is incompatible", "unsupported engine", "ebadengine"],
+      match: ["the engine \"node\" is incompatible", "(error|err!).*unsupported engine", "(error|err!).*ebadengine"],  // npm's "warn EBADENGINE" is only a warning
       where: "Yarn and npm in CI",
       cause: "package.json (yours or a dependency's) requires a newer Node.js than the runner or image uses.",
       fix: ["Use the required version in CI and in the Dockerfile, for example:", "$ - uses: actions/setup-node@v4\n  with: { node-version: 24 }", "$ FROM node:24-alpine", "Keep one source of truth with an .nvmrc or the engines field, and read it in CI (setup-node has node-version-file)."],

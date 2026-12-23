@@ -1,0 +1,17 @@
+#12 [deps 4/4] RUN npm ci --omit=dev --ignore-scripts && npm rebuild && mkdir -p node_modules
+#12 1.402 npm warn EBADENGINE Unsupported engine {
+#12 1.402 npm warn EBADENGINE   package: 'shop@4.0.0',
+#12 1.402 npm warn EBADENGINE }
+#12 1.471 npm error code EUSAGE
+#12 1.471 npm error
+#12 1.471 npm error `npm ci` can only install packages when your package.json and package-lock.json or npm-shrinkwrap.json are in sync. Please update your lock file with `npm install` before continuing.
+#12 1.471 npm error
+#12 1.471 npm error Missing: @aws-sdk/credential-providers@3.1196.0 from lock file
+#12 1.471 npm error Missing: @mongodb-js/saslprep@1.6.7 from lock file
+#12 1.471 npm error
+#12 1.471 npm error Clean install a project
+#12 1.471 npm error
+#12 1.471 npm error Usage:
+#12 1.471 npm error npm ci
+#12 1.476 npm error Run "npm help ci" for more info
+#12 ERROR: process "/bin/sh -c npm ci --omit=dev --ignore-scripts && npm rebuild && mkdir -p node_modules" did not complete successfully: exit code: 1

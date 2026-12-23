@@ -76,5 +76,29 @@ const has = (r, label) => r.checks.find(x => x.label === label || (label instanc
   check(K.readinessWants('package-lock.json', 2 << 20) && !K.readinessWants('package-lock.json', 4 << 20) && !K.readinessWants('sub/package-lock.json', 300000), 'package-lock.json is read up to 3 MB, at the top of the project only');
 }
 
+// ---- Database tables a separate step creates: the container doesn't run it
+{
+  const tbl = r => has(r, 'Database tables');
+  const djs = { 'manage.py': 'import django\n', 'requirements.txt': 'Django==5.1\n', 'shop/__init__.py': '', 'shop/wsgi.py': '', 'shop/settings.py': 'ALLOWED_HOSTS = ["*"]\nDATABASES = {"default": {"ENGINE": "django.db.backends.sqlite3", "NAME": "db.sqlite3"}}\n' };
+  let r = rd({ lang: 'python', fw: 'django' }, Object.assign({ 'orders/migrations/0001_initial.py': 'from django.db import migrations\n' }, djs));
+  check(tbl(r) && /`python manage\.py migrate`/.test(tbl(r).detail) && has(r, 'SQLite') && row(r, 'Database').status === 'warn' && /python manage\.py migrate/.test(row(r, 'Database').detail), 'Django with migrations (and SQLite from its settings): migrate before the first request');
+  r = rd({ lang: 'python', fw: 'django' }, djs);
+  check(!tbl(r), 'Django without migrations: no tables to create');
+  const fl = { 'requirements.txt': 'flask\nflask-sqlalchemy\n', 'app.py': 'from flask import Flask\napp = Flask(__name__)\nurl = "sqlite:///app.db"\n' };
+  r = rd({ lang: 'python', fw: 'flask' }, Object.assign({ 'create_db.py': 'from app import db\ndb.create_all()\n' }, fl));
+  check(tbl(r) && /`python create_db\.py`/.test(tbl(r).detail), 'Flask with create_db.py: run it first');
+  r = rd({ lang: 'python', fw: 'flask' }, Object.assign({ 'models.py': 'with app.app_context():\n    db.create_all()\n' }, fl));
+  check(!tbl(r), 'Flask creating its tables at startup (create_all): nothing to run');
+  r = rd({ lang: 'python', fw: 'flask' }, Object.assign({ 'db.py': 'import click\n@click.command("init-db")\ndef init_db_command():\n    pass\n' }, fl));
+  check(tbl(r) && /`flask init-db`/.test(tbl(r).detail), 'Flask with an init-db command: run it first');
+  r = rd({ lang: 'python', fw: 'flask' }, Object.assign({ 'migrations/alembic.ini': '[alembic]\n' }, fl));
+  check(tbl(r) && /`flask db upgrade`/.test(tbl(r).detail), 'Flask-Migrate: flask db upgrade first');
+  const nd = { 'package.json': '{"name":"x","dependencies":{"express":"4","pg":"8"},"scripts":{"start":"node index.js"}}', 'package-lock.json': '{}', 'index.js': '' };
+  r = rd({ lang: 'node', fw: 'express' }, Object.assign({ 'prisma/schema.prisma': 'datasource db {\n  provider = "postgresql"\n}\n', 'prisma/migrations/20260101_init/migration.sql': 'CREATE TABLE a ();\n' }, nd));
+  check(tbl(r) && /`npx prisma migrate deploy`/.test(tbl(r).detail) && /then create its tables: npx prisma migrate deploy/.test(row(r, 'Database').detail), 'Prisma migrations: migrate deploy first, on the Database row too');
+  r = rd({ lang: 'node', fw: 'express' }, nd);
+  check(!tbl(r), 'Node app with no migrations: no tables to create');
+}
+
 console.log(failed ? failed + ' failed' : 'all passed');
 process.exit(failed ? 1 : 0);

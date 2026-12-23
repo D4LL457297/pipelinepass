@@ -2968,9 +2968,36 @@ fi
       opt.forEach(s => services.splice(services.indexOf(s), 1));
     }
     // Python's sqlite3 is in the standard library, so it shows in the code, not the dependencies
-    const pySqlite = c.lang === 'python' && paths.some(p => p.endsWith('.py') && files[p] != null && !/(^|\/)tests?\//.test(p) && /^\s*import sqlite3\b|^\s*from sqlite3 import|sqlite:\/\/\/(?!:memory:)/m.test(files[p]));
+    const pySqlite = c.lang === 'python' && paths.some(p => p.endsWith('.py') && files[p] != null && !/(^|\/)tests?\//.test(p) && /^\s*import sqlite3\b|^\s*from sqlite3 import|sqlite:\/\/\/(?!:memory:)|["']django\.db\.backends\.sqlite3["']/m.test(files[p]));
     if (prisma && prisma[1] === 'sqlite' || pySqlite || ['sqlite3', 'better-sqlite3', 'github.com/mattn/go-sqlite3', 'modernc.org/sqlite', 'sqlite-jdbc'].some(d => depNames.has(d)))
       add('Services', 'SQLite', 'config', 'Your app keeps data in a SQLite file. In a container that file is lost on every deploy unless it lives on a volume; for production, connect a database server.');
+
+    // ---- tables: the image starts the app, it doesn't create its tables. A project that creates them with a
+    // separate step (migrations, a script, a CLI command) needs that step run against the production database
+    // before the first request, or it fails with "no such table" / "relation does not exist".
+    const tableStep = (() => {
+      const code = p => files[p] != null && !/(^|\/)(tests?|__tests__|spec)\//.test(p);
+      const setupScript = paths.find(p => /^(create_db|init_db|create_tables|setup_db|db_init|initdb|create_database)\.py$/.test(p));
+      if (lang === 'python') {
+        // the app creates them itself when it starts: create_all() outside the setup script and the tests
+        const selfCreates = paths.some(p => p.endsWith('.py') && p !== setupScript && code(p) && /\bcreate_all\(/.test(files[p]));
+        if (c.fw === 'django' && paths.some(p => /(^|\/)migrations\/0001_[\w]+\.py$/.test(p))) return ['python manage.py migrate', 'Django migrations'];
+        if (has('alembic.ini')) return ['alembic upgrade head', 'Alembic migrations'];
+        if (has('migrations/alembic.ini') || paths.some(p => p.endsWith('.py') && code(p) && /\bfrom flask_migrate import|\bimport flask_migrate\b/.test(files[p]))) return ['flask db upgrade', 'Flask-Migrate migrations'];
+        if (selfCreates) return null;
+        if (setupScript) return ['python ' + setupScript, setupScript];
+        const cli = paths.filter(p => p.endsWith('.py') && code(p)).map(p => (files[p].match(/\.command\(\s*["']([\w-]*(?:init|create)[\w-]*db[\w-]*|init-db|initdb)["']/) || [])[1]).find(Boolean);
+        if (cli) return ['flask ' + cli, 'its ' + cli + ' command'];
+      }
+      if (lang === 'node') {
+        const sc = (pj && pj.scripts) || {};
+        if (paths.some(p => /(^|\/)prisma\/migrations\/[^/]+\/migration\.sql$/.test(p))) return ['npx prisma migrate deploy', 'Prisma migrations'];
+        if (sc['db:migrate'] || sc.migrate) return ['npm run ' + (sc['db:migrate'] ? 'db:migrate' : 'migrate'), 'its migrate script'];
+        if (paths.some(p => /^knexfile\.[cm]?[jt]s$/.test(p))) return ['npx knex migrate:latest', 'knex migrations'];
+      }
+      return null;
+    })();
+    if (tableStep) add('Services', 'Database tables', 'config', 'Your project creates its tables with ' + tableStep[1] + '. The container starts the app but doesn\'t run that, so until it has run against the database the app uses, requests fail ("no such table"). Run it once before the first request, and again after a deploy that adds migrations: `' + tableStep[0] + '` (a release step, or your platform\'s one-off command).');
 
     // ---- settings it reads from the environment (names only)
     const env = new Map();
@@ -3135,7 +3162,8 @@ fi
     const blocked = by(x => x.group === 'Project' && (x.label === 'Language' || x.label === 'One app per folder'));
     const dbIds = ['postgres', 'mysql', 'mongo'];
     const dbs = services.filter(x => dbIds.includes(x.id)), others = services.filter(x => !dbIds.includes(x.id));
-    const sqlite = checks.find(x => x.label === 'SQLite'), optDb = checks.filter(x => x.group === 'Services' && x.status === 'info');
+    const sqlite = checks.find(x => x.label === 'SQLite'), optDb = checks.filter(x => x.group === 'Services' && x.status === 'info' && x.label !== 'Database tables');
+    const tables = checks.find(x => x.label === 'Database tables');
     // Go apps usually connect, and stop, at startup: a driver plus an Open/Connect call in the code means it's needed
     const goConnects = lang === 'go' ? (srcFiles.filter(p => p.endsWith('.go')).find(p => /\b(?:sql|sqlx)\.(?:Open|Connect|MustConnect)\(|\bpgx(?:pool)?\.(?:Connect|New|NewWithConfig)\(|\bgorm\.Open\(|\bmongo\.Connect\(/.test(files[p])) || '') : '';
     const missing = essential.length, tports = fixedPort && fixedPort.port !== c.port;
@@ -3150,6 +3178,10 @@ fi
       ['Application tests', testEnv.size ? S('warn', 'External service required', [...testEnv.keys()].slice(0, 4).join(', ')) : !lang ? S('block', '-') : hasTests ? S('ok', 'Found') : S('note', 'No tests found', 'The pipeline warns; green then only means it builds')],
       ['Deployment port', tports ? S('warn', 'Fixed at ' + fixedPort.port + ' in the code', fixedPort.file + '; the generated files use ' + c.port) : S('ok', String(c.port), fixedPort ? 'written in ' + fixedPort.file : 'read from PORT')]
     ].map(([check, r]) => Object.assign({ check }, r));
+    // tables a separate step creates: on the Database row, whatever else it says
+    const dbRow = summary.find(r => r.check === 'Database'), tcmd = tables && tables.detail.match(/`([^`]+)`/)[1];
+    if (tables && dbRow.status === 'ok') Object.assign(dbRow, S('warn', 'Tables to create', 'Run ' + tcmd + ' once before the first request'));
+    else if (tables) dbRow.detail += '; then create its tables: ' + tcmd;
     const attention = summary.filter(r => r.status === 'warn' || r.status === 'block').length;
     // ---- temporary databases for the CI tests: recommended when detected, switched on only by the developer
     const ciFiles = paths.filter(p => /^(\.gitlab-ci\.ya?ml|bitbucket-pipelines\.yml|Jenkinsfile|\.github\/workflows\/[^/]+\.ya?ml)$/.test(p) && files[p] != null);

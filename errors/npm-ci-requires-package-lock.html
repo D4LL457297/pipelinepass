@@ -41,11 +41,13 @@ footer{background:var(--panel);border-top:1px solid var(--line);padding:20px 0;f
 <div class="w">Node.js · Any CI running Node.js</div>
 <h1>The `npm ci` command can only install with an existing package-lock.json</h1>
 <h2>Why it happens</h2>
-<p>npm ci installs exactly what the lockfile says. With no package-lock.json in the repository, or one that doesn&#39;t match package.json, it stops instead of guessing.</p>
+<p>npm ci installs exactly what the lockfile says. With no package-lock.json in the repository, or one that doesn&#39;t match package.json, it stops instead of guessing. &quot;Missing: &lt;package&gt; from lock file&quot; while npm install works on your machine usually means a different npm: a newer one (npm 11, with Node.js 24) also checks the optional and peer dependencies an older npm left out of the lockfile.</p>
 <h2>How to fix it</h2>
 <p>Generate the lockfile locally, commit it, and keep it in sync whenever dependencies change:</p>
 <pre>npm install</pre>
 <pre>git add package-lock.json &amp;&amp; git commit -m &quot;Add lockfile&quot;</pre>
+<p>If it only fails in CI, update the lockfile with the npm your CI and image use (npm 11 for Node.js 24), then commit it:</p>
+<pre>npx npm@11 install --package-lock-only</pre>
 <div class="ok"><strong>Setting up a new pipeline?</strong> PipelinePass generates the CI file, Dockerfile and Helm chart plus a readiness check of your project and a checklist of what to configure first.
 <br><a class="cta" href="/#generator">Generate a pipeline</a></div>
 <h2>Related errors</h2><ul class="list"><li><a href="/errors/npm-eresolve-unable-to-resolve-dependency-tree">npm ERR! code ERESOLVE: unable to resolve dependency tree</a></li><li><a href="/errors/npm-e401-unable-to-authenticate">npm ERR! code E401 Unable to authenticate, need: Basic realm=&quot;...&quot;</a></li><li><a href="/errors/javascript-heap-out-of-memory">FATAL ERROR: Reached heap limit Allocation failed - JavaScript heap out of memory</a></li><li><a href="/errors/node-cannot-find-module">Error: Cannot find module &#39;express&#39;</a></li><li><a href="/errors/npm-enoent-package-json">npm ERR! enoent Could not read package.json: Error: ENOENT: no such file or directory</a></li><li><a href="/errors/node-eacces-permission-denied-non-root">Error: EACCES: permission denied, mkdir &#39;/app/node_modules/.cache&#39;</a></li></ul>

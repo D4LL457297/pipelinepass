@@ -6,6 +6,7 @@ const X = require('../errors.js');
 const dir = path.join(__dirname, 'logs');
 const expect = {
   'gha-npm.log': { slug: 'npm-ci-requires-package-lock', line: 15 },
+  'docker-npm11-lock.log': { slug: 'npm-ci-requires-package-lock', line: 9 },
   'gitlab-helm.log': { slug: 'helm-another-operation-in-progress', line: 13 },
   'k8s-describe.log': { slug: 'imagepullbackoff', line: 21 },
   'go-private-module.log': { slug: 'go-private-module-terminal-prompts-disabled', line: 6 },

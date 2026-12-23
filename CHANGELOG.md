@@ -33,6 +33,17 @@ first deploy.
     only local hosts (or empty), Django answers HTTP 400 for your domain, so the page says to add it.
   - Packages in `package-lock.json` downloaded from a registry other than npm's (a company registry, or a
     mirror that was only local): the CI job and the image build must reach it.
+  - Database tables a separate step creates: Django migrations, Alembic or Flask-Migrate, Prisma or knex
+    migrations, a migrate script, a `create_db.py`-style script or an `init-db` command. The container starts
+    the app but doesn't run that step, so the first requests failed with "no such table". The page names the
+    command to run once before the first request (and on the *Database* row). Apps that create their tables at
+    startup (`create_all()`) aren't flagged.
+  - Django's SQLite setting (`django.db.backends.sqlite3`) counts as SQLite: data lost on every deploy unless
+    it's on a volume.
+- **"Fix an error": npm 11 and older lockfiles.** "Missing: … from lock file" when `npm install` works on your
+  machine usually means an older npm wrote the lockfile; the fix now says to update it with npm 11
+  (`npx npm@11 install --package-lock-only`). npm's *warning* about an unsupported engine no longer matches the
+  engine error.
 - **Benchmark harness: each CI job starts from a clean checkout.** The test step ran in the same folder the
   image was then built from, so a test that changed a committed file (one emptied a committed SQLite database)
   changed the image. It now builds from the commit, as CI does.
