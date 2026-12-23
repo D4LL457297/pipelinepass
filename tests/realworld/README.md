@@ -37,6 +37,13 @@ node tests/realworld/summary.mjs /tmp/rw/results.json
 Behind an intercepting proxy, set `PP_CA` (a CA bundle) and `PP_JKS` (a Java trust store) for the test step.
 Image builds there can still fail on downloads that the build doesn't trust; GitHub's runners are the reference.
 
+Expected answers changed after the fact, with the reason:
+
+- `w3tecch/express-typescript-boilerplate` and `gothinkster/node-express-realworld-example-app`: `generic` to
+  `express` (23 Dec 2026). Both are Express apps written in TypeScript. They were recorded as `generic` when
+  PipelinePass couldn't detect TypeScript Express; since that support (`5d316d6`) it finds Express, which is right.
+  Neither changes a first-run result: both still fail for other reasons (failing tests, and an npm install).
+
 ## The holdout batch
 
 `holdout.json` holds 20 repositories chosen after the rules above were written, with their expected answers
