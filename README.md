@@ -40,9 +40,10 @@ What doesn't work yet, and what to do about it until it does: [KNOWN_ISSUES.md](
 | `tests/approval-gate.sh` | Runs the production job's approval check from generated GitHub workflows against a stand-in `gh`: production only goes ahead with a required reviewer, or with `PRODUCTION_WITHOUT_APPROVAL=true` |
 | `tests/release-gate.sh` | Runs `tools/release.sh` (the last job of verify.yml on `main`) against a stand-in `gh` and a real git remote: a release, its `verification.json` and the `production` branch only appear when every check passed on the head of `main` |
 | `tests/no-tests.sh` | Runs each language's and framework's generated test step for real on the sample app with its tests removed: a warning by default, a failure with Require tests, a pass with tests, a failure for a failing test |
+| `tools/test-first-deploy.mjs` | First-deployment failures found in real projects (Benchmark 4), each as a rule: the Python version in every generated file, Quarkus in the Maven image, the Go test step, Django's `ALLOWED_HOSTS` and packages from another registry in the readiness check |
 | `tools/test-verified.mjs` | Checks that the release check on the page shows the deployed release's own verify run, or says it's unavailable |
 | `tests/e2e-ssh.sh` | Deploys a generated stack to a stand-in VM over SSH (Docker Compose), rolls back a crashing image, and refuses a wrong host key |
-| `examples/` | Tiny sample apps the checks build and run: one per language (Node, Python, Go, Java), and one per other framework (`node-next`, `node-nest`, `python-fastapi`, `python-django`, `python-generic`, `go-custom`, `java-gradle`; `node-generic` uses `examples/node`) |
+| `examples/` | Tiny sample apps the checks build and run: one per language (Node, Python, Go, Java), and one per other framework (`node-next`, `node-nest`, `python-fastapi`, `python-django`, `python-generic`, `go-custom`, `java-gradle`, `java-quarkus`; `python-pyver` requires Python 3.13 and runs on the 3.14 the page detects; `node-generic` uses `examples/node`) |
 | `examples/try/` | The page's four example projects, built into the page. CI runs `ready` ("Ready to deploy") through the generated pipeline on every push: the test step, the image, and an HTTP 200 from the running container |
 | `.github/workflows/verify.yml` | Runs all of the above on every push |
 

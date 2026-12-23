@@ -81,7 +81,9 @@
       // GOTOOLCHAIN=auto on each command: a go.mod that asks for a newer Go gets it, instead of failing. The golang
       // images set GOTOOLCHAIN=local in the environment, which `go env -w` can't override.
       setup: () => ['GOTOOLCHAIN=auto go mod download'], lint: ['GOTOOLCHAIN=auto go vet ./...'],
-      test: nt => ['if [ -z "$(GOTOOLCHAIN=auto go list -f "{{if or .TestGoFiles .XTestGoFiles}}x{{end}}" ./...)" ]; then ' + nt + '; else GOTOOLCHAIN=auto go test ./...; fi'],
+      // go list's output in a variable first: if go list itself fails, the step fails with its error, instead of
+      // the empty output reading as "no tests"
+      test: nt => ['PP_GOTESTS="$(GOTOOLCHAIN=auto go list -f "{{if or .TestGoFiles .XTestGoFiles}}x{{end}}" ./...)"', 'if [ -z "$PP_GOTESTS" ]; then ' + nt + '; else GOTOOLCHAIN=auto go test ./...; fi'],
       defaultStart: () => '',
       gh: ['      - uses: actions/setup-go@v6', '        with:', '          go-version: "1.26"'],
       bbCache: 'gomod',
@@ -143,7 +145,16 @@
     }
   };
   // The language as this config uses it: Gradle swaps the build tool, image and caches.
-  const LL = c => Object.assign({}, LANGS[c.lang], FWS[c.lang][c.fw].L || {});
+  // Python follows the project's version (pyver) where PipelinePass has one: the CI image, setup-python and labels.
+  const PYVERS = ['3.12', '3.13', '3.14'], PYDEF = '3.12';
+  const LL = c => {
+    const L = Object.assign({}, LANGS[c.lang], FWS[c.lang][c.fw].L || {});
+    if (c.lang === 'python' && c.pyver && c.pyver !== PYDEF) {
+      const v = x => x.split(PYDEF).join(c.pyver);
+      Object.assign(L, { label: v(L.label), image: v(L.image), gh: L.gh.map(v) });
+    }
+    return L;
+  };
   const fwLabel = c => c.fw === Object.keys(FWS[c.lang])[0] ? LL(c).label : LL(c).label.replace(/ \(.*\)$/, '') + ' (' + FWS[c.lang][c.fw].label + ')';
 
   function slug(s, fallback) {
@@ -178,6 +189,8 @@
       deploy,
       scan: cfg.scan !== false, lint: cfg.lint !== false, strict: !!cfg.strict,
       postgres: !!cfg.postgres, redis: !!cfg.redis,
+      // Python's version: 3.12 unless the project needs a newer one (detected from requires-python or .python-version)
+      pyver: lang === 'python' && PYVERS.includes(String(cfg.pyver)) ? String(cfg.pyver) : PYDEF,
       // A temporary PostgreSQL for the CI tests: only when switched on (the readiness check recommends it, never sets it)
       ...Object.fromEntries(Object.values(TEST_SVCS).flatMap(t => [[t.key, !!cfg[t.key]], [t.ver, t.versions.includes(String(cfg[t.ver])) ? String(cfg[t.ver]) : t.def]])),
       envs: deploy !== 'none' && cfg.envs === 'staging' ? 'staging' : 'prod',
@@ -728,7 +741,7 @@
         '# syntax=docker/dockerfile:1',
         '# Wheels are built here, where a compiler and the PostgreSQL headers are at hand (psycopg2, or a package',
         '# with no ready-made wheel for this Python), so the final image needs neither.',
-        'FROM python:3.12-slim AS wheels', 'WORKDIR /src',
+        'FROM python:' + c.pyver + '-slim AS wheels', 'WORKDIR /src',
         'RUN apt-get update && apt-get install -y --no-install-recommends build-essential libpq-dev && rm -rf /var/lib/apt/lists/*',
         '# The whole folder is mounted, not just requirements.txt: it may include others (-r requirements/base.txt).',
         '# With no requirements.txt, the dependencies pyproject.toml lists under [project]. The pip cache keeps',
@@ -738,13 +751,13 @@
         '    else mkdir -p /wheels && ' + pyprojectDeps(false, (/^(gunicorn|uvicorn)\b/.exec(c.start) || [])[1]) + ' > /wheels/requirements.txt \\',
         '      && pip wheel --wheel-dir /wheels -r /wheels/requirements.txt; fi \\',
         '    && pip wheel --no-deps --wheel-dir /wheels/extra "setuptools<81"', '',
-        'FROM python:3.12-slim', 'ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PORT=' + p, 'WORKDIR /app',
+        'FROM python:' + c.pyver + '-slim', 'ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PORT=' + p, 'WORKDIR /app',
         '# libpq5 only when psycopg2 was built from source (psycopg2-binary brings its own)',
         'RUN --mount=type=bind,from=wheels,source=/wheels,target=/wheels \\',
         '    if ls /wheels/psycopg2-[0-9]* >/dev/null 2>&1; then apt-get update && apt-get install -y --no-install-recommends libpq5 && rm -rf /var/lib/apt/lists/*; fi \\',
         '    && pip install --no-cache-dir --no-index --find-links=/wheels -r /wheels/requirements.txt \\',
         '    && if python -c "import gunicorn" 2>/dev/null && ! python -c "import gunicorn.util" 2>/dev/null; then \\',
-        '      echo "gunicorn needs setuptools (pkg_resources), which Python 3.12 no longer includes: adding it"; \\',
+        '      echo "gunicorn needs setuptools (pkg_resources), which Python 3.12 and newer no longer include: adding it"; \\',
         '      pip install --no-cache-dir --no-index --find-links=/wheels/extra "setuptools<81"; fi',
         'RUN useradd --create-home --uid 10001 app',
         'COPY . .'].concat(c.fw === 'flask' ? [
@@ -772,10 +785,14 @@
       case 'java': return [
         '# syntax=docker/dockerfile:1',
         'FROM maven:3.9-eclipse-temurin-21 AS build', 'WORKDIR /src', 'COPY pom.xml .',
-        'RUN mvn -B -q dependency:go-offline', 'COPY src ./src', 'RUN mvn -B -q package -DskipTests', '',
+        'RUN mvn -B -q dependency:go-offline', 'COPY src ./src', 'RUN mvn -B -q package -DskipTests',
+        '# The runnable app in /out as app.jar: the one jar the build made, or a Quarkus app (target/quarkus-app: its',
+        '# runner jar starts what is in lib/ next to it, so the folder goes along)',
+        'RUN mkdir -p /out && if [ -f target/quarkus-app/quarkus-run.jar ]; then cp -r target/quarkus-app/. /out/ && mv /out/quarkus-run.jar /out/app.jar; \\',
+        '    else cp target/*.jar /out/app.jar; fi', '',
         'FROM eclipse-temurin:21-jre', 'WORKDIR /app', 'RUN useradd --system --uid 10001 app',
-        'ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75" PORT=' + p + (c.fw === 'spring' ? ' SERVER_PORT=' + p : ''),
-        'COPY --from=build /src/target/*.jar app.jar', 'USER 10001', 'EXPOSE ' + p,
+        'ENV JAVA_TOOL_OPTIONS="-XX:MaxRAMPercentage=75" PORT=' + p + (c.fw === 'spring' ? ' SERVER_PORT=' + p : ' QUARKUS_HTTP_PORT=' + p),
+        'COPY --from=build /out/ ./', 'USER 10001', 'EXPOSE ' + p,
         'ENTRYPOINT ["java", "-jar", "/app/app.jar"]', ''].join('\n');
     }
   }
@@ -2753,7 +2770,7 @@ fi
 
   // The page's settings before anything is picked. "" means the language's own default (framework, port, start).
   const DEFAULTS = { ci: 'gitlab', lang: 'node', fw: '', gomain: '', registry: 'builtin', deploy: 'helm', envs: 'prod', ingress: false, hpa: false, host: '',
-    scan: true, lint: true, strict: false, postgres: false, redis: false, cipg: false, pgver: '16', cimysql: false, mysqlver: '8.4', ciredis: false, redisver: '7', app: 'my-app', port: '', branch: 'main', namespace: '', start: '' };
+    scan: true, lint: true, strict: false, postgres: false, redis: false, cipg: false, pgver: '16', cimysql: false, mysqlver: '8.4', ciredis: false, redisver: '7', pyver: '3.12', app: 'my-app', port: '', branch: 'main', namespace: '', start: '' };
   const ADDONS = ['scan', 'lint', 'strict', 'postgres', 'redis', 'cipg', 'cimysql', 'ciredis', 'ingress', 'hpa'];
   // The one-line command's query: only settings that change what is generated. A setting is left out when it is
   // the default, or when setting it back to the default generates the same (staging with Build only, a domain off
@@ -2827,7 +2844,7 @@ fi
     const checks = [], actions = [];
     const add = (group, label, status, detail) => checks.push({ group, label, status, detail });
     const act = (id, text) => { if (!actions.some(a => a.id === id)) actions.push({ id, text }); };
-    const L = LANGS[c.lang], lang = det.lang ? c.lang : null;
+    const L = LL(c), lang = det.lang ? c.lang : null;
 
     // ---- the project itself
     if (det.mono) add('Project', 'One app per folder', 'unsupported', 'This folder holds several apps (' + det.mono + '). Drop the folder of the app to deploy.');
@@ -2837,7 +2854,7 @@ fi
       const fw = FWS[c.lang][c.fw];
       if (fw) add('Project', fw.label === 'Other' ? 'No framework (built as plain ' + L.label.replace(/ [\d.]+.*$/, '') + ')' : fw.label + ' detected', 'ready', c.gomain && c.gomain !== '.' ? 'Builds ' + c.gomain : '');
       if ((det.startChoices || []).length > 1) add('Project', 'Startup command: ' + det.startChoices.length + ' possible entry points', 'config',
-        'Found ' + det.startChoices.map(x => '`' + x + '`').join(', ') + '. PipelinePass won\'t guess: set the one to run under Customize (start command), e.g. `gunicorn --bind 0.0.0.0:' + c.port + ' ' + det.startChoices[0] + '`.');
+        'Found ' + det.startChoices.map(x => '`' + x + '`').join(', ') + '. PipelinePass won\'t guess: set the one to run under Customize (start command), e.g. `' + (c.fw === 'fastapi' ? 'uvicorn ' + det.startChoices[0] + ' --host 0.0.0.0 --port ' + c.port : 'gunicorn --bind 0.0.0.0:' + c.port + ' ' + det.startChoices[0]) + '`.');
       else if (c.lang === 'node' || c.lang === 'python') add('Project', 'Startup command', det.startFound === false ? 'config' : 'ready',
         det.startFound === false ? 'Not found in your project: PipelinePass assumes `' + c.start + '`. Check it, or set it under Customize.' : '`' + c.start + '`');
     }
@@ -2854,6 +2871,12 @@ fi
       else if (want && want < 18) warn('Node.js ' + want, 'Your project asks for Node.js ' + want + '; PipelinePass builds with Node.js 24. Old dependencies can fail to install there.');
       if (has('pnpm-workspace.yaml')) no('pnpm workspace', 'pnpm workspaces aren\'t supported: drop the folder of one app.', 'Drop the folder of the app inside the workspace.');
       else if (!has('package-lock.json') && (has('pnpm-lock.yaml') || has('yarn.lock') || has('bun.lockb') || has('bun.lock'))) warn('npm, not ' + (has('pnpm-lock.yaml') ? 'pnpm' : has('yarn.lock') ? 'Yarn' : 'Bun'), 'PipelinePass installs with npm. The setup helper creates package-lock.json from package.json, which can pick other versions than your lockfile (and can fail where peer dependencies conflict).');
+      // Packages the lockfile downloads from somewhere other than the public registry: the CI job and the image
+      // build fetch them from there, so both need to reach it (a company registry, or a mirror that was only local)
+      const lockHosts = {};
+      for (const m of txt('package-lock.json').matchAll(/"resolved":\s*"https?:\/\/([^/"]+)/g)) if (!/^(registry\.npmjs\.org|registry\.yarnpkg\.com|codeload\.github\.com)$/.test(m[1])) lockHosts[m[1]] = (lockHosts[m[1]] || 0) + 1;
+      const lh = Object.keys(lockHosts).sort((a, b) => lockHosts[b] - lockHosts[a]);
+      if (lh.length) warn('Packages from ' + lh[0] + (lh.length > 1 ? ' and ' + (lh.length - 1) + ' more' : ''), lh.map(h => lockHosts[h] + ' package' + (lockHosts[h] > 1 ? 's' : '') + ' from ' + h).join(', ') + ' in package-lock.json, not the public npm registry. The CI tests and the image build download them from there, so both must reach it (with its token in an .npmrc set as a CI secret, if it needs one). If it was only a local mirror, regenerate the lockfile: npm install --registry=https://registry.npmjs.org/.');
       // npm start in the image runs the start script, and development tools aren't installed there
       const devTool = c.start === 'npm start' && ((pj && pj.scripts && pj.scripts.start || '').match(/\b(nodemon|ts-node-dev|ts-node|tsx|vite|webpack serve|next dev|nuxt dev)\b/) || [])[1];
       if (devTool) warn('Start script runs ' + devTool, 'Your start script (' + pj.scripts.start + ') runs ' + devTool + ', a development tool that isn\'t installed in the image (only production dependencies are). Set the start command to run the built app, such as node dist/server.js.');
@@ -2879,12 +2902,17 @@ fi
           : ['pyproject.toml', 'pip-compile pyproject.toml -o requirements.txt'];
         no('requirements.txt', 'PipelinePass installs from requirements.txt, or from the [project] table in pyproject.toml, and this project has ' + (dynDeps ? 'its dependencies declared as dynamic in pyproject.toml' : 'only ' + (tool[0] === 'Pipenv' ? 'a Pipfile' : tool[0] === 'pyproject.toml' ? 'a pyproject.toml without a [project] table' : tool[0] + ' files')) + '. Generate one and commit it: ' + tool[1], 'Generate requirements.txt: ' + tool[1]);
       }
+      // The version the project pins (runtime.txt, .python-version, its Dockerfile) and the lowest its pyproject.toml
+      // allows (requires-python = ">=3.13"), against the version this pipeline builds with (c.pyver)
       const pv = ((txt('runtime.txt').match(/python-(\d+\.\d+)/) || [])[1]) || ((txt('.python-version').match(/^(\d+\.\d+)/m) || [])[1]) || ((txt('Dockerfile').match(/^FROM\s+python:(\d+\.\d+)/mi) || [])[1]);
+      const rq = (pyp.match(/^requires-python\s*=\s*["'][^"']*?>=?\s*3\.(\d+)/m) || [])[1], cur = +c.pyver.split('.')[1], top = +PYVERS[PYVERS.length - 1].split('.')[1];
+      if (rq && +rq > top) no('Python 3.' + rq, 'Your pyproject.toml requires Python 3.' + rq + ' or newer (requires-python); PipelinePass builds with Python up to ' + PYVERS[PYVERS.length - 1] + '.', 'Allow Python ' + PYVERS[PYVERS.length - 1] + ' in requires-python, or wait for a newer Python in PipelinePass.');
+      else if (rq && +rq > cur) no('Python 3.' + rq + ' required', 'Your pyproject.toml requires Python 3.' + rq + ' or newer (requires-python), and this pipeline builds with Python ' + c.pyver + ': pip would refuse to install it.', 'Choose Python 3.' + rq + ' under Customize.');
       if (pv) {
         const m = +pv.split('.')[1];
         const where = txt('runtime.txt').includes(pv) ? 'runtime.txt' : txt('.python-version').startsWith(pv) ? '.python-version' : 'your Dockerfile';
-        if (m < 9) no('Python ' + pv, 'Your project targets Python ' + pv + ' (' + where + '); PipelinePass builds with Python 3.12, where packages pinned for ' + pv + ' usually don\'t install.', 'Update the pinned packages for Python 3.12, or wait for a Python version choice in PipelinePass.');
-        else if (m !== 12) warn('Python ' + pv, 'Your project targets Python ' + pv + ' (' + where + '); PipelinePass builds with Python 3.12. Check that your pinned packages install there.');
+        if (m < 9) no('Python ' + pv, 'Your project targets Python ' + pv + ' (' + where + '); PipelinePass builds with Python ' + c.pyver + ', where packages pinned for ' + pv + ' usually don\'t install.', 'Update the pinned packages for Python ' + c.pyver + ', or wait for a Python ' + pv + ' option.');
+        else if (m !== cur && !(rq && +rq > cur)) warn('Python ' + pv, 'Your project targets Python ' + pv + ' (' + where + '); this pipeline builds with Python ' + c.pyver + (PYVERS.includes(pv) ? ': choose ' + pv + ' under Customize to match.' : '. Check that your pinned packages install there.'));
       }
     }
     if (lang === 'java' || c.lang === 'java') {
@@ -3019,10 +3047,28 @@ fi
       if (s.id === 'postgres' || s.id === 'redis') act('local-' + s.id, 'Add ' + s.label + ' for local development: docker-compose.yml starts one next to your app.');
     }
     const svcSettings = new Set(services.flatMap(s => s.settings));
+    // Django answers HTTP 400 to a request for a host that isn't in ALLOWED_HOSTS (with DEBUG off, or a domain
+    // other than localhost): read from the environment, it must be set where the app runs; written in the code,
+    // it must name the domain.
+    if (lang === 'python' && c.fw === 'django') {
+      const dom = cfg && cfg.host ? c.host : 'your domain';
+      const sp = paths.filter(p => files[p] != null && /(^|\/)settings[\w]*(\/[\w]+)?\.py$/.test(p) && /^\s*ALLOWED_HOSTS\s*\+?=/m.test(files[p]));
+      const st = sp.map(p => files[p]).join('\n'), hostLine = (st.match(/^\s*ALLOWED_HOSTS\s*=.*$/gm) || []).join('\n');
+      const hostEnv = (st.match(/["']((?:DJANGO_)?ALLOWED_HOSTS)["']/) || [])[1];
+      if (sp.length && !/["']\*["']/.test(hostLine)) {
+        if (hostEnv) { const e = env.get(hostEnv) || { name: hostEnv, files: [sp[0]], how: new Set(['code']) }; Object.assign(e, { def: false, cond: false, mustSet: 'Django answers HTTP 400 to requests for any host not in it: set it to ' + (dom === 'your domain' ? dom : dom + ', your domain') }); env.set(hostEnv, e); }
+        else {
+          const lit = (st.match(/^\s*ALLOWED_HOSTS\s*=\s*[\[(]([^\])]*)[\])]/m) || [])[1];
+          const hosts = lit == null ? null : [...lit.matchAll(/["']([^"']+)["']/g)].map(m => m[1]);
+          if (hosts && !hosts.some(h => !/^(localhost|127\.0\.0\.1|0\.0\.0\.0|\[::1\]|::1)$/.test(h)))
+            warn('Django ALLOWED_HOSTS', sp[0] + ' sets ALLOWED_HOSTS to ' + (hosts.length ? hosts.join(', ') : 'an empty list') + ', so Django answers HTTP 400 to requests for your domain. Add ' + dom + ' (or read it from the environment).');
+        }
+      }
+    }
     const list = [...env.values()].map(e => Object.assign(e, { how: [...e.how], secret: RD_SECRET.test(e.name) && !RD_NOTSECRET.test(e.name), appSecret: RD_APPSECRET.test(e.name) }));
     const required = list.filter(e => !e.def && !RD_PUBLIC.test(e.name)), optional = list.filter(e => e.def || RD_PUBLIC.test(e.name));
-    const essential = required.filter(e => !e.cond && (e.appSecret || RD_ESSENTIAL.test(e.name) || svcSettings.has(e.name))), review = required.filter(e => !essential.includes(e));
-    const whereFrom = e => e.localDefault ? 'Its default in ' + e.files[0] + ' is a database on the same machine (' + e.localDefault + '), which isn\'t there where the app runs' : e.how.includes('code') ? 'Read from the environment with no default (' + e.files[0] + ')' : 'Listed in ' + e.files[0];
+    const essential = required.filter(e => !e.cond && (e.mustSet || e.appSecret || RD_ESSENTIAL.test(e.name) || svcSettings.has(e.name))), review = required.filter(e => !essential.includes(e));
+    const whereFrom = e => e.mustSet ? 'Read from the environment in ' + e.files[0] + '. ' + e.mustSet : e.localDefault ? 'Its default in ' + e.files[0] + ' is a database on the same machine (' + e.localDefault + '), which isn\'t there where the app runs' : e.how.includes('code') ? 'Read from the environment with no default (' + e.files[0] + ')' : 'Listed in ' + e.files[0];
     for (const e of essential.filter(e => e.appSecret)) add('Settings', 'Application secret: ' + e.name, 'missing', whereFrom(e) + '. Generate a long random value and set it where the app runs, never in git.');
     for (const e of essential.filter(e => !e.appSecret)) add('Settings', e.name, 'missing', whereFrom(e) + (e.secret ? '. It holds a password: treat it as a secret.' : '.'));
     if (review.length) add('Settings', (essential.length ? review.length + ' more' : review.length) + ' setting' + (review.length > 1 ? 's' : '') + ' to review', 'config',
@@ -3130,6 +3176,8 @@ fi
   const RD_PRUNE = /^(node_modules|\.git|vendor|venv|\.venv|env|__pycache__|dist|build|target|out|\.next|\.nuxt|\.svelte-kit|coverage|\.gradle|\.mvn|\.idea|\.vscode|bin|obj|tmp|log|logs|\.cache|\.pytest_cache|\.tox|site-packages|static|staticfiles|media|uploads|assets|public)$/;
   function readinessWants(p, size) {
     if (/(^|\/)\.env$/.test(p) || /(^|\/)\.env\.(local|production|prod|development|dev)$/.test(p)) return false;  // real values: never read
+    // package-lock.json is often larger than the other files: where its packages are downloaded from
+    if (p === 'package-lock.json') return size <= 3 << 20;
     if (size > 262144) return false;
     const base = p.split('/').pop(), depth = p.split('/').length;
     if (/^(package\.json|requirements[\w.-]*\.txt|pyproject\.toml|Pipfile|uv\.lock|go\.mod|pom\.xml|build\.gradle(\.kts)?|gradle-wrapper\.properties|runtime\.txt|\.python-version|\.nvmrc|\.node-version|Dockerfile|app\.json|schema\.prisma|Procfile)$/.test(base) && depth <= 3) return true;
@@ -3141,7 +3189,7 @@ fi
     return /\.(py|m?[jt]sx?|cjs|go|java|kt)$/.test(base) && !/\.(min|d)\.[jt]s$/.test(base);
   }
 
-  const api = { TEST_SVCS, readiness, readinessWants, RD_PRUNE, RD_LIMITS, generate, install, normalize, combos, verification, query, choose, strategyOf, DEFAULTS, ADDONS, LANGS, FWS, CIS, DEPLOYS, REGS, VERSIONS: V, TRIVY_FLAGS };
+  const api = { PYVERS, TEST_SVCS, readiness, readinessWants, RD_PRUNE, RD_LIMITS, generate, install, normalize, combos, verification, query, choose, strategyOf, DEFAULTS, ADDONS, LANGS, FWS, CIS, DEPLOYS, REGS, VERSIONS: V, TRIVY_FLAGS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PipelinePass = api;
 })(this);

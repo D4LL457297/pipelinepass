@@ -37,12 +37,15 @@ None open.
 | pnpm workspaces aren't supported. pnpm, Yarn and Bun projects build with npm: the setup helper creates a `package-lock.json`, so package versions can differ from your own lockfile's. | Open | Check the created `package-lock.json` before committing it. |
 | Maven projects split into several modules aren't supported: the image only builds the top-level `pom.xml` and `src`. | Open | None yet. |
 | Very old Python apps (3.6-era pinned packages) fail: the image uses Python 3.12. | Open | Update the pinned packages to versions that support Python 3.12. |
+| A `package-lock.json` written by an older npm can be rejected by npm 11 (the image's), as out of sync with `package.json` ("Missing: ... from lock file"), although older npm accepts it. | Open | Run `npm install` with npm 11 (Node.js 24) and commit the updated lockfile. |
 | Gradle wrappers older than 8.5 fail on the image's Java 21. | Open | Update the wrapper: `./gradlew wrapper --gradle-version 8.10`. |
 
 ## Resolved
 
 | Severity | Issue | Status | What to do |
 | --- | --- | --- | --- |
+| 🟡 Compatibility | **Projects that need Python 3.13 or 3.14** failed to install on the image's Python 3.12. Next version: the page picks the version from `requires-python` or `.python-version`, and Customize lets you choose it. | Fixed next | Nothing, once it's released. |
+| 🟡 Compatibility | **Quarkus apps** built, but the container couldn't find a jar to start (a Quarkus build makes `target/quarkus-app/`). Next version: the image runs that folder, on PipelinePass's port. | Fixed next | Nothing, once it's released. |
 | 🟡 Compatibility | **Python projects with only a `pyproject.toml`.** Up to 0.13.0 they needed a `requirements.txt`. Since 0.14.0 a standard `pyproject.toml` (a `[project]` table: setuptools, Hatch, Flit, PDM, uv, Poetry 2) is enough: CI and the image install what it lists. | Resolved in 0.14.0 | Nothing, for new setups. A project set up before 0.14.0 gets it by running the install command again. |
 | 🔴 Critical | **Secrets in the image.** Up to 0.12.3, the generated `.dockerignore` excluded only `.env`, so `.env.production`, `.env.local` and other environment files could be copied into the Docker image by `COPY . .`. Since 0.12.4 it excludes them all, in any folder, and the one-line install adds the same rules to a `.dockerignore` of your own (asking first). Every release has to pass a test that builds real images with dummy credentials and searches every layer for them. | Resolved in 0.12.4 | Nothing for new projects. Projects set up before 0.12.4, or where you kept your own `.dockerignore`: [add the lines below](#upgrade-projects-set-up-before-0124) before your next build. |
 

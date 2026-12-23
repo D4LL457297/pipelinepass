@@ -105,12 +105,16 @@ async function deploy(c, st, dir, log) {
   if (n.lang === 'java' && n.fw !== 'gradle' && !fs.existsSync(dir + '/pom.xml')) return { stage: 'prepare', why: 'setup helper stops: no pom.xml' };
   if (n.lang === 'go' && !fs.existsSync(dir + '/go.mod')) return { stage: 'prepare', why: 'setup helper stops: no go.mod' };
   fs.writeFileSync(dir + '/Dockerfile', g.files['Dockerfile']); fs.writeFileSync(dir + '/.dockerignore', g.files['.dockerignore']);
+  // What the setup helper changed is committed, as it would be: each CI job then starts from that commit
+  sh('git', ['-C', dir, 'add', '-A']); sh('git', ['-C', dir, '-c', 'user.email=rw@x', '-c', 'user.name=rw', 'commit', '-qm', 'setup', '--allow-empty']);
   // CI test job
   const t = testStep(g); fs.writeFileSync(log + '/test.sh', t.script);
   let r = sh('docker', ['run', '--rm', '--network', 'host', ...proxyArgs(), ...caArgs(), '-v', dir + ':/src', '-v', log + ':/kg', '-w', '/src', t.image, 'sh', '-e', '/kg/test.sh'], { timeout: 1200e3 });
   const tested = step('1-test', r), testCode = r.status;  // 77 = "no tests found", a warning in CI
   const testOut = tail((r.stdout || '') + (r.stderr || ''), 30);
-  // the test job may leave files (node_modules, target/) that the image build's .dockerignore must cope with: start clean
+  // The build job is a separate CI job with its own checkout: what the tests wrote is gone. Files they created
+  // (node_modules, target/) and tracked files they changed (a committed SQLite database a test emptied, say).
+  sh('git', ['-C', dir, 'reset', '-q', '--hard']);
   sh('git', ['-C', dir, 'clean', '-fdxq', '-e', 'Dockerfile', '-e', '.dockerignore', '-e', 'package-lock.json']);
   // build job
   const img = 'rw-' + c.id.toLowerCase().slice(0, 60);
@@ -158,7 +162,8 @@ for (const c of cases) {
   const d = await detect(dir, name);
   const e = c.expect, s = d.state;
   // the language detection picked, if any: the page names it in what it found ("Picked: Python 3.12, ...")
-  const lang = /^Picked: /.test(d.found) && d.found.includes(K.LANGS[s.lang].label.replace(/ \(.*\)/, '')) ? s.lang : null;
+  // (its name without the version: Python's follows the project)
+  const lang = /^Picked: /.test(d.found) && d.found.includes(K.LANGS[s.lang].label.replace(/ \(.*\)/, '').replace(/ [\d.]+$/, '')) ? s.lang : null;
   const miss = [];
   if (lang !== e.lang) miss.push('language ' + (lang || 'none') + ' (expected ' + (e.lang || 'none') + ')');
   if (e.lang && lang === e.lang) {

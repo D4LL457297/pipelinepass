@@ -1,0 +1,17 @@
+# A sample app that needs a newer Python than PipelinePass's default (3.12): pip refuses to install it on 3.12.
+# The page picks Python 3.14 from .python-version, and the generated CI image and Dockerfile use it.
+[project]
+name = "pyver"
+version = "1.0.0"
+requires-python = ">=3.13"
+dependencies = ["fastapi==0.168.3", "uvicorn==0.58.0"]
+
+[project.optional-dependencies]
+test = ["pytest", "httpx==0.29.0"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["svc"]

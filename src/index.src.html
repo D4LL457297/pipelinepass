@@ -580,6 +580,7 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
       <label class="fld" id="w-ns"><span>Namespace<small class="hint">The Kubernetes namespace to deploy into.</small></span><input id="f-namespace" data-k="namespace" maxlength="40"></label>
       <label class="fld wide" id="w-host"><span>Hostname<small class="hint">The domain your app is served on, with HTTPS.</small></span><input id="f-host" data-k="host" maxlength="100" inputmode="url"></label>
       <label class="fld wide" id="w-gomain"><span>Build path<small class="hint">The folder of your main package, from the repo root.</small></span><input id="f-gomain" data-k="gomain" maxlength="100" placeholder="./cmd/my-app"></label>
+      <label class="fld" id="w-pyver"><span>Python version<small class="hint">The CI test image and the container's Python.</small></span><select id="f-pyver" data-k="pyver"></select></label>
       <label class="fld wide" id="w-start"><span>Start command<small class="hint">The command the container runs to start your app.</small></span><input id="f-start" data-k="start" maxlength="200"></label>
     </div>
     </div>
@@ -878,8 +879,9 @@ function render() {
   $('s-fw').innerHTML = fwButtons(c, 'k');
   $('w-gomain').hidden = c.fw !== 'custom'; $('f-gomain').placeholder = c.gomain;
   $('fwnote').textContent = fwNote(c);
-  $('stacksum').textContent = [K.CIS[c.ci].label, L.label, K.DEPLOYS[c.deploy].label + (c.envs === 'staging' ? ', Staging → Prod' : ''), c.app].join(' · ');
+  $('stacksum').textContent = [K.CIS[c.ci].label, c.lang === 'python' ? L.label.replace('3.12', c.pyver) : L.label, K.DEPLOYS[c.deploy].label + (c.envs === 'staging' ? ', Staging → Prod' : ''), c.app].join(' · ');
   $('f-namespace').placeholder = c.app; $('f-app').placeholder = 'my-app';
+  $('w-pyver').hidden = c.lang !== 'python'; $('f-pyver').value = c.pyver;
   $('w-start').hidden = !L.hasStart; $('w-ns').hidden = c.deploy !== 'helm';
   const k8s = c.deploy === 'helm';
   $('l-ingress').hidden = !(k8s || c.deploy === 'ssh'); $('l-hpa').hidden = !k8s;
@@ -936,6 +938,7 @@ $('segs').addEventListener('click', e => {
 });
 $('tgs').addEventListener('change', e => { const k = e.target.dataset.k; if (k) { pick(k, e.target.checked); render(); } });
 $('testdb').innerHTML = Object.values(K.TEST_SVCS).map(t => '<div class="tsv"><label><input type="checkbox" id="ct-' + t.key + '" data-k="' + t.key + '">' + t.label + '</label><select id="f-' + t.ver + '" data-k="' + t.ver + '" aria-label="' + t.label + ' version">' + t.versions.slice().reverse().map(v => '<option>' + v + '</option>').join('') + '</select></div>').join('');
+$('f-pyver').innerHTML = K.PYVERS.slice().reverse().map(v => '<option value="' + v + '">Python ' + v + (v === '3.12' ? ' (default)' : '') + '</option>').join('');
 $('testdb').addEventListener('change', e => { const k = e.target.dataset.k; if (k) { pick(k, e.target.type === 'checkbox' ? e.target.checked : e.target.value); window.ppRender(); } });
 $('cfg').addEventListener('input', e => { const k = e.target.dataset.k; if (k && e.target.type !== 'checkbox') { pick(k, e.target.value); render(); } });
 $('cfg').addEventListener('submit', e => e.preventDefault());
@@ -1893,7 +1896,8 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
   // cmd/ (Go), <folder>/wsgi.py (Django) and .git/config. What it sets is recorded in prov, shown as Detected.
   async function detect(dir) {
     const names = new Set(), dirs = [], found = [];
-    let flaskChoices = [];  // Flask entry points to choose from, when there are several
+    let pyFrom = '';  // where Python's version came from
+    let flaskChoices = [];  // Flask or FastAPI entry points to choose from, when there are several
     rd.scan = null; rd.det = null; $('rdy').hidden = true;
     for await (const [n, h] of dir.entries()) { names.add(n); if ((h.kind === 'directory' || h.isDirectory) && n[0] !== '.') dirs.push(n); }
     const readP = dir.readPath || (p => readAt(dir, p));
@@ -1915,7 +1919,7 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
     if (lang === 'node' && pdep.next && !['app', 'pages', 'src'].some(d => names.has(d))) mono = dirs.filter(d => !/^(node_modules|public|docs?)$/.test(d)).slice(0, 3).join(', ');
     if (mono) lang = null;
     if (lang) { S.lang = lang; S.port = ''; S.start = ''; found.push(K.LANGS[lang].label.replace(/ \(.*\)/, '')); }
-    S.fw = ''; S.gomain = '';
+    S.fw = ''; S.gomain = ''; S.pyver = '';
     let hint = '';
     if (lang === 'node') {
       const dep = pdep, sc = pj.scripts || {};
@@ -1943,8 +1947,18 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
       req = (req + '\n' + (await read('pyproject.toml'))).toLowerCase();
       // manage.py is Django's, unless it's another tool's (a Flask CLI script, say)
       const djangoManage = names.has('manage.py') && /django/i.test(await read('manage.py'));
-      S.fw = djangoManage || /^\s*["']?django\b/m.test(req) ? 'django' : /^\s*["']?fastapi\b/m.test(req) ? 'fastapi' : /^\s*["']?flask\b/m.test(req) ? 'flask' : '';
+      // A dependency at the start of a line (requirements.txt, one per line in pyproject.toml), or a quoted name in a
+      // one-line list (dependencies = ["flask>=3", "gunicorn"]): followed by a version, extras, a marker or its quote
+      const pyDep = n => new RegExp('^\\s*["\']?' + n + '\\b', 'm').test(req) || new RegExp('["\']' + n + '(?:\\[[^\\]]*\\])?\\s*(?:[<>=~!;]|["\'])').test(req);
+      S.fw = djangoManage || pyDep('django') ? 'django' : pyDep('fastapi') ? 'fastapi' : pyDep('flask') ? 'flask' : '';
       const port = K.LANGS.python.port;
+      // Python's version: the one the project pins (.python-version, runtime.txt) when PipelinePass has it, else the
+      // lowest its requires-python allows when that is newer than 3.12, else 3.12
+      const pin = ((await read('.python-version')).match(/^(?:python-)?(3\.\d+)/m) || (await read('runtime.txt')).match(/python-(3\.\d+)/) || [])[1];
+      const rqp = ((await read('pyproject.toml')).match(/^requires-python\s*=\s*["'][^"']*?>=?\s*(3\.\d+)/m) || [])[1];
+      const newer = v => v && K.PYVERS.includes(v) && +v.split('.')[1] > 12;
+      S.pyver = newer(pin) && !(rqp && +rqp.split('.')[1] > +pin.split('.')[1]) ? pin : newer(rqp) ? rqp : '';
+      pyFrom = S.pyver === pin ? (names.has('.python-version') ? '.python-version' : 'runtime.txt') : S.pyver ? 'requires-python' : '';
       if (S.fw === 'django') for (const d of dirs.slice(0, 40)) if (await readP(d + '/wsgi.py') != null) { S.start = 'gunicorn --bind 0.0.0.0:' + port + ' ' + d + '.wsgi'; break; }
       // The app object: the Procfile's gunicorn/uvicorn line or .flaskenv's FLASK_APP when they name one (never .env:
       // it can hold real secrets, and the page doesn't open it),
@@ -1979,11 +1993,28 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
           if (pk.length > 1) flaskChoices = pk; else if (pk.length) mod = pk[0];
         }
       }
-      if (!mod && S.fw === 'fastapi') mod = names.has('main.py') ? '' : names.has('app.py') ? 'app:app' : (await readP('app/main.py')) != null ? 'app.main:app' : '';
+      // FastAPI: the module that creates the app object (app = FastAPI(...)), at the top level first, then in one
+      // package (svc/main.py gives svc.main:app). Several: ask, don't guess.
+      if (!mod && S.fw === 'fastapi') {
+        // app = FastAPI(...) at the top level, or app = create_app() in a file that builds one
+        const fa = (m, t) => { t = t || ''; const o = t.match(/^(\w+)\s*(?::\s*[\w.]+\s*)?=\s*(?:fastapi\.)?FastAPI\(/m) || (/\bFastAPI\(/.test(t) && t.match(/^(app|application)\s*(?::\s*[\w.]+\s*)?=\s*\w+\(/m)); return o ? m + ':' + o[1] : ''; };
+        const top = [];
+        for (const f of ['main', 'app', 'server', 'api', 'asgi']) if (names.has(f + '.py')) { const x = fa(f, await read(f + '.py')); if (x) top.push(x); }
+        if (top.length > 1) flaskChoices = top; else if (top.length) mod = top[0];
+        else {
+          const pk = [];
+          for (const d of dirs.slice(0, 40)) for (const f of ['main', 'app', 'api', 'asgi', 'server', '__init__']) {
+            const x = fa(d + (f === '__init__' ? '' : '.' + f), await readP(d + '/' + f + '.py'));
+            if (x) { pk.push(x); break; }
+          }
+          if (pk.length > 1) flaskChoices = pk; else if (pk.length) mod = pk[0];
+        }
+      }
       if (mod && S.fw === 'fastapi') S.start = 'uvicorn ' + mod + ' --host 0.0.0.0 --port ' + port;
       if (mod && S.fw === 'flask') S.start = 'gunicorn --bind 0.0.0.0:' + port + ' ' + mod;
     }
-    if (lang === 'java') S.fw = /spring-boot/.test(await read('pom.xml')) ? 'spring' : 'maven';
+    // Spring Boot when the pom uses it: a comment that links to Spring Boot's repository doesn't count
+    if (lang === 'java') S.fw = /spring-boot/.test((await read('pom.xml')).replace(/<!--[\s\S]*?-->/g, '')) ? 'spring' : 'maven';
     if (!lang && (names.has('build.gradle') || names.has('build.gradle.kts') || names.has('gradlew'))) { lang = 'java'; S.lang = 'java'; S.port = ''; S.start = ''; S.fw = 'gradle'; found.push(K.LANGS.java.label.replace(/ \(.*\)/, '')); }
     if (lang === 'go' && !names.has('main.go')) {
       let rootMain = false;
@@ -2007,9 +2038,11 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
     if (names.has('Chart.yaml') || names.has('chart') || names.has('k8s') || names.has('helm')) { S.deploy = 'helm'; found.push('Kubernetes'); }
     else if (names.has('fly.toml')) { S.deploy = 'fly'; found.push('Fly.io'); }
     else if (names.has('render.yaml')) { S.deploy = 'render'; found.push('Render'); }
+    // the language as picked, with the Python version detection chose: "Python 3.14 (from .python-version)"
+    if (S.pyver && found.includes(K.LANGS.python.label)) found[found.indexOf(K.LANGS.python.label)] = 'Python ' + S.pyver + ' (from ' + pyFrom + ')';
     S.app = dir.name; found.push('app "' + K.normalize(S).app + '"');
     Object.keys(prov).forEach(k => delete prov[k]);
-    if (lang) ['lang', 'fw', 'start', 'gomain'].forEach(k => { if (S[k]) prov[k] = S[k]; });
+    if (lang) ['lang', 'fw', 'start', 'gomain', 'pyver'].forEach(k => { if (S[k]) prov[k] = S[k]; });
     if (ci) prov.ci = S.ci;
     if (found.includes('Kubernetes') || found.includes('Fly.io') || found.includes('Render')) prov.deploy = S.deploy;
     prov.app = S.app; store.set('kg.prov', prov);

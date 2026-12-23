@@ -274,6 +274,55 @@ try {
     const { page } = await newPage(d); await drop(page, d);
     check((await page.evaluate(() => window.ppState())).start === 'gunicorn --bind 0.0.0.0:8000 app:create_app()', 'examples/python-factory: detected as app:create_app(), the command its CI image starts with');
     await page.close(); }
+  // Real projects from Benchmark 4 (tests/realworld): their shapes, written here
+  const detected = async (name, files) => {
+    const d = make(name, files); const { page } = await newPage(d); await drop(page, d);
+    const st = await page.evaluate(() => window.ppState()), r = await row(page, 'Application entry point'), found = await page.locator('#found').textContent();
+    await page.close(); return { st, r, found };
+  };
+  // Dependencies on one line in pyproject.toml (dependencies = ["flask"]), the app in a package
+  { const { st, r } = await detected('pp-oneline', { 'pyproject.toml': '[project]\nname = "js_example"\ndescription = "Requests to Flask."\ndependencies = ["flask"]\n', 'js_example/__init__.py': FL + '\napp = Flask(__name__)\n\nfrom js_example import views\n', 'js_example/views.py': '', 'tests/test_js.py': '' });
+    check(st.fw === 'flask' && st.start === 'gunicorn --bind 0.0.0.0:8000 js_example:app' && r.status === 'ok', 'Flask listed on one line in pyproject.toml, app in a package: js_example:app (got ' + st.fw + ', ' + st.start + ')'); }
+  for (const [what, files, want] of [
+    ['main.py with app = FastAPI()', { 'main.py': 'from fastapi import FastAPI\n\napp = FastAPI()\n' }, 'main:app'],
+    ['app.py with a typed app', { 'app.py': 'import fastapi\n\napp: fastapi.FastAPI = fastapi.FastAPI()\n' }, 'app:app'],
+    ['a package building it in create_app()', { 'svc/__init__.py': '', 'svc/main.py': 'from fastapi import FastAPI\n\ndef create_app() -> FastAPI:\n    app = FastAPI()\n    return app\n\n\napp = create_app()\n' }, 'svc.main:app'],
+    ['app/main.py', { 'app/__init__.py': '', 'app/main.py': 'from fastapi import FastAPI\napi = FastAPI()\n' }, 'app.main:api']]) {
+    const { st, r } = await detected('fa-' + what.replace(/\W+/g, '-'), Object.assign({ 'requirements.txt': 'fastapi\nuvicorn\n' }, files));
+    check(st.fw === 'fastapi' && st.start === 'uvicorn ' + want + ' --host 0.0.0.0 --port 8000' && r.status === 'ok' && /Detected/.test(r.text), 'FastAPI, ' + what + ': ' + want + ' (got ' + st.start + '; ' + r.text + ')');
+  }
+  { const d = make('fa-two', { 'requirements.txt': 'fastapi\n', 'api/main.py': 'from fastapi import FastAPI\napp = FastAPI()\n', 'admin/main.py': 'from fastapi import FastAPI\napp = FastAPI()\n' });
+    const { page } = await newPage(d); await drop(page, d); const r = await row(page, 'Application entry point');
+    check(r.status === 'warn' && /2 possible entry points/.test(r.text), 'FastAPI, two packages each creating an app: asks to choose');
+    await page.click('#rdy-review'); check(/uvicorn (api|admin)\.main:app --host 0\.0\.0\.0 --port 8000/.test(await page.locator('#rdy-d').textContent()), 'FastAPI, two apps: the example is a uvicorn command');
+    await page.close(); }
+  // Python's version from the project
+  for (const [what, files, want, from] of [
+    ['.python-version 3.14', { '.python-version': '3.14\n' }, '3.14', '.python-version'],
+    ['requires-python >=3.13', { 'pyproject.toml': '[project]\nname = "x"\nrequires-python = ">=3.13"\ndependencies = ["fastapi"]\n' }, '3.13', 'requires-python'],
+    ['.python-version 3.13 below requires-python >=3.14', { '.python-version': '3.13\n', 'pyproject.toml': '[project]\nname = "x"\nrequires-python = ">=3.14"\ndependencies = ["fastapi"]\n' }, '3.14', 'requires-python'],
+    ['.python-version 3.11', { '.python-version': '3.11\n' }, '3.12', ''],
+    ['nothing said', {}, '3.12', '']]) {
+    const { st, found } = await detected('pyv-' + what.replace(/\W+/g, '-'), Object.assign({ 'requirements.txt': 'fastapi\n', 'main.py': 'from fastapi import FastAPI\napp = FastAPI()\n' }, files));
+    check(st.pyver === want && (from ? found.includes('Python ' + want + ' (from ' + from + ')') : /Python 3\.12/.test(found)), 'Python version, ' + what + ': ' + want + (from ? ' from ' + from : ', the default') + ' (got ' + st.pyver + '; ' + found + ')');
+  }
+  { const d = make('pyv-customize', { 'requirements.txt': 'fastapi\n', '.python-version': '3.13\n', 'main.py': 'from fastapi import FastAPI\napp = FastAPI()\n' });
+    const { page } = await newPage(d); await drop(page, d);
+    await page.click('.mswitch button[data-mode="pro"]');
+    check(await page.locator('#f-pyver').inputValue() === '3.13' && await page.locator('#w-pyver').getAttribute('hidden') === null, 'Customize: the detected Python version is selected');
+    await page.selectOption('#f-pyver', '3.14'); await page.waitForTimeout(100);
+    check((await page.evaluate(() => window.ppState())).pyver === '3.14' && /pyver=3\.14/.test(await page.locator('#c-one').textContent()), 'Customize: another Python version can be chosen, and is in the command');
+    await page.close(); }
+  // The sample CI builds with Python 3.14 (tools/emit.js python-pyver) is detected exactly as CI builds it
+  { const d = path.join(ROOT, 'examples', 'python-pyver');
+    const { page } = await newPage(d); await drop(page, d); const st = await page.evaluate(() => window.ppState());
+    check(st.pyver === '3.14' && st.start === 'uvicorn svc.main:app --host 0.0.0.0 --port 8000', 'examples/python-pyver: Python 3.14 and svc.main:app, as its CI build uses (got ' + st.pyver + ', ' + st.start + ')');
+    await page.close(); }
+  // A Spring (not Spring Boot) project whose pom only links to Spring Boot in a comment: built as plain Maven
+  { const { st } = await detected('spring-comment', { 'pom.xml': '<project>\n  <!-- versions: https://github.com/spring-projects/spring-boot/blob/main/gradle.properties -->\n  <packaging>jar</packaging>\n</project>\n', 'src/main/java/A.java': 'class A {}\n' });
+    check(st.lang === 'java' && st.fw === 'maven', 'pom.xml mentioning spring-boot only in a comment: Maven, not Spring Boot (got ' + st.fw + ')'); }
+  { const { st } = await detected('spring-boot', { 'pom.xml': '<project>\n  <parent><artifactId>spring-boot-starter-parent</artifactId></parent>\n</project>\n', 'src/main/java/A.java': 'class A {}\n' });
+    check(st.fw === 'spring', 'pom.xml with spring-boot-starter-parent: Spring Boot'); }
   // A development build: the release check says so and links the newest verification of dev
   for (const [what, body, want] of [
     ['passed', { ok: true, dev: true, version: '0.15.1-dev', branch: 'dev', sha: 'a'.repeat(40), conclusion: 'success', url: 'https://github.com/D4LL457297/pipelinepass/actions/runs/90', at: new Date(Date.now() - 3600e3).toISOString() }, /Development build.*v0\.15\.1-dev, not a release.*latest verification of the dev branch passed.*aaaaaaa/],

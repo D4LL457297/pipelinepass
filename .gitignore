@@ -4,6 +4,7 @@ build/
 examples/*/.dockerignore
 examples/*/Dockerfile
 examples/java/target/
+examples/java-quarkus/target/
 node_modules/
 out/
 # caches the sample apps' generated test steps write when run locally

@@ -4,6 +4,39 @@ Versions follow `MAJOR.MINOR.PATCH`. While PipelinePass is in beta the major ver
 new features bump the middle number, fixes bump the last one. Every release is a git tag and a
 GitHub Release; the live site shows its version in the footer.
 
+## Unreleased
+
+From the first run of Benchmark 4 (20 projects PipelinePass hadn't seen: 4 deployed on the first try). Each
+failure that was PipelinePass's own is fixed as a general rule, with a test; the rest are now named before the
+first deploy.
+
+- **Python follows your project's version.** Projects that need Python 3.13 or 3.14 (`requires-python`, or
+  `.python-version` / `runtime.txt`) used to fail to install on the image's 3.12. The page now picks that version,
+  says where it came from ("Python 3.14 (from .python-version)"), and Customize has a *Python version* choice
+  (3.12, 3.13, 3.14; 3.12 stays the default). The CI test image, `setup-python` and both Dockerfile stages use
+  it. A project that requires a Python newer than PipelinePass has is stopped with the reason. CI builds and runs
+  a sample that requires 3.13 with the 3.14 the page detects, and checks the container really runs 3.14.
+- **Quarkus apps start.** A Quarkus build makes `target/quarkus-app/` (a runner jar and its `lib/`), not one
+  runnable jar, so the container couldn't find its jar. The Maven image now copies that folder and starts it on
+  PipelinePass's port (`QUARKUS_HTTP_PORT`); other Maven apps are built as before. A Quarkus sample is built and
+  run in CI.
+- **Better entry-point detection.**
+  - Flask or FastAPI listed on one line in `pyproject.toml` (`dependencies = ["flask"]`) wasn't recognised.
+  - A FastAPI app in a package (`svc/main.py`, built with `app = create_app()`) is found (`svc.main:app`), as
+    is any module that creates `app = FastAPI()`. Several apps: the page asks instead of guessing.
+  - A Spring (not Spring Boot) `pom.xml` that only links to Spring Boot in a comment is built as plain Maven.
+- **Go: a failing `go list` no longer reads as "no tests".** The test step checks for test files first; if that
+  check itself failed (a toolchain or module error), its empty output was taken as "no tests found". It now fails
+  the job with the error.
+- **Readiness names more first-deploy failures:**
+  - Django's `ALLOWED_HOSTS`: read from the environment, it's a setting you must set; written in the code with
+    only local hosts (or empty), Django answers HTTP 400 for your domain, so the page says to add it.
+  - Packages in `package-lock.json` downloaded from a registry other than npm's (a company registry, or a
+    mirror that was only local): the CI job and the image build must reach it.
+- **Benchmark harness: each CI job starts from a clean checkout.** The test step ran in the same folder the
+  image was then built from, so a test that changed a committed file (one emptied a committed SQLite database)
+  changed the image. It now builds from the commit, as CI does.
+
 ## 0.15.1 (2026-12-23)
 
 - **A 90-second tour** (`/tour`), linked from the homepage: an interactive Django walkthrough, with an optional,

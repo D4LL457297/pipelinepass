@@ -1,0 +1,80 @@
+// First-deployment failures found in real projects (tests/realworld, Benchmark 4), each turned into a rule:
+// what the generated files do, and what the readiness check says before the first deploy.
+//   node tools/test-first-deploy.mjs
+import { createRequire } from 'module';
+const require = createRequire(import.meta.url);
+const K = require('../gen.js');
+let failed = 0;
+const check = (ok, what) => { console.log((ok ? 'PASS: ' : 'FAIL: ') + what); if (!ok) failed++; };
+// readiness() on files given here, as the page hands it a scanned folder
+const rd = (cfg, files, det) => K.readiness(cfg, Object.assign({ lang: cfg.lang }, det || {}), { files, paths: Object.keys(files) });
+const row = (r, name) => r.summary.find(x => x.check === name);
+const has = (r, label) => r.checks.find(x => x.label === label || (label instanceof RegExp && label.test(x.label)));
+
+// ---- Python's version follows the project
+{
+  const g = K.generate({ lang: 'python', fw: 'fastapi', ci: 'github', pyver: '3.14' });
+  check(/^FROM python:3\.14-slim AS wheels$/m.test(g.files.Dockerfile) && /^FROM python:3\.14-slim$/m.test(g.files.Dockerfile) && !/python:3\.12/.test(g.files.Dockerfile), 'pyver 3.14: both Dockerfile stages use Python 3.14');
+  check(/python-version: "3\.14"/.test(g.files['.github/workflows/ci.yml']) && !/3\.12/.test(g.files['.github/workflows/ci.yml']), 'pyver 3.14: setup-python on GitHub uses 3.14');
+  for (const ci of ['gitlab', 'bitbucket', 'jenkins']) {
+    const f = Object.entries(K.generate({ lang: 'python', ci, pyver: '3.13' }).files).find(([k]) => /gitlab-ci|bitbucket|Jenkinsfile/.test(k))[1];
+    check(/python:3\.13\b/.test(f) && !/python:3\.12\b/.test(f), 'pyver 3.13: the ' + ci + ' test image is python:3.13');
+  }
+  check(/^FROM python:3\.12-slim$/m.test(K.generate({ lang: 'python' }).files.Dockerfile), 'no pyver: Python 3.12, as before');
+  check(K.normalize({ lang: 'python', pyver: '2.7' }).pyver === '3.12' && K.normalize({ lang: 'node', pyver: '3.14' }).pyver === '3.12', 'pyver: an unknown version, or another language, falls back to 3.12');
+  check(JSON.stringify(K.query({ lang: 'node', pyver: '3.14' })).indexOf('pyver') < 0 && K.query({ lang: 'python', pyver: '3.14' }).some(([k, v]) => k === 'pyver' && v === '3.14'), 'pyver: in the one-line command only for Python');
+  const pyp = v => ({ 'pyproject.toml': '[project]\nname = "x"\nrequires-python = ">=' + v + '"\ndependencies = ["fastapi"]\n', 'main.py': 'from fastapi import FastAPI\napp = FastAPI()\n' });
+  let r = rd({ lang: 'python', fw: 'fastapi' }, pyp('3.13'));
+  check(has(r, 'Python 3.13 required') && has(r, 'Python 3.13 required').status === 'unsupported' && /Choose Python 3\.13 under Customize/.test(JSON.stringify(r.actions)), 'requires-python >=3.13 with Python 3.12 chosen: blocked, with the fix');
+  r = rd({ lang: 'python', fw: 'fastapi', pyver: '3.13' }, pyp('3.13'));
+  check(!r.checks.some(x => /^Python 3/.test(x.label) && x.status !== 'ready') && has(r, 'Python 3.13 detected'), 'requires-python >=3.13 with Python 3.13 chosen: nothing to say, and Python 3.13 is named');
+  r = rd({ lang: 'python', fw: 'fastapi', pyver: '3.14' }, pyp('3.15'));
+  check(has(r, 'Python 3.15') && has(r, 'Python 3.15').status === 'unsupported', 'requires-python >=3.15: newer than PipelinePass has, blocked');
+  r = rd({ lang: 'python', fw: 'fastapi' }, Object.assign(pyp('3.10'), { '.python-version': '3.14\n' }));
+  check(has(r, 'Python 3.14') && /choose 3\.14 under Customize/.test(has(r, 'Python 3.14').detail), '.python-version 3.14 with 3.12 chosen: says to choose 3.14');
+}
+
+// ---- Go: a failing `go list` fails the step, instead of reading as "no tests"
+{
+  const ci = K.generate({ lang: 'go', ci: 'gitlab' }).files['.gitlab-ci.yml'];
+  check(/- PP_GOTESTS="\$\(GOTOOLCHAIN=auto go list /.test(ci) && /- if \[ -z "\$PP_GOTESTS" \]; then/.test(ci), 'Go: go list runs on its own line, so its failure fails the job');
+}
+
+// ---- Java: a Quarkus build (target/quarkus-app) runs, on PipelinePass's port
+{
+  const d = K.generate({ lang: 'java', fw: 'maven' }).files.Dockerfile;
+  check(/if \[ -f target\/quarkus-app\/quarkus-run\.jar \]; then cp -r target\/quarkus-app\/\. \/out\/ && mv \/out\/quarkus-run\.jar \/out\/app\.jar/.test(d) && /else cp target\/\*\.jar \/out\/app\.jar; fi/.test(d), 'Maven: a Quarkus app folder, or the one jar, becomes /out/app.jar');
+  check(/QUARKUS_HTTP_PORT=8080/.test(d) && /COPY --from=build \/out\/ \.\//.test(d), 'Maven: Quarkus listens on the port, and the whole app folder is copied');
+  check(/SERVER_PORT=8080/.test(K.generate({ lang: 'java', fw: 'spring' }).files.Dockerfile), 'Spring Boot: SERVER_PORT as before');
+}
+
+// ---- Django: ALLOWED_HOSTS
+{
+  const dj = settings => ({ 'manage.py': 'import django\n', 'requirements.txt': 'Django==5.1\ngunicorn\n', 'shop/__init__.py': '', 'shop/wsgi.py': '', 'shop/settings.py': 'import os\n' + settings });
+  let r = rd({ lang: 'python', fw: 'django' }, dj('ALLOWED_HOSTS = os.environ.get("ALLOWED_HOSTS", "").split(",")\n'));
+  check(row(r, 'Environment variables').status === 'warn' && /ALLOWED_HOSTS/.test(row(r, 'Environment variables').detail) && /HTTP 400/.test(has(r, 'ALLOWED_HOSTS').detail), 'Django, ALLOWED_HOSTS from the environment: a setting to set, saying why');
+  r = rd({ lang: 'python', fw: 'django' }, dj('if v := os.getenv("DJANGO_ALLOWED_HOSTS"):\n    ALLOWED_HOSTS = v.split(",")\nelse:\n    ALLOWED_HOSTS = ["localhost"]\n'));
+  check(has(r, 'DJANGO_ALLOWED_HOSTS') && has(r, 'DJANGO_ALLOWED_HOSTS').status === 'missing', 'Django, ALLOWED_HOSTS from the environment with a local fallback: still to set');
+  r = rd({ lang: 'python', fw: 'django', host: 'shop.example.org' }, dj('ALLOWED_HOSTS = ["localhost", "127.0.0.1"]\n'));
+  check(has(r, 'Django ALLOWED_HOSTS') && /Add shop\.example\.org/.test(has(r, 'Django ALLOWED_HOSTS').detail) && row(r, 'Docker compatibility').status === 'warn', 'Django, ALLOWED_HOSTS with only local hosts: add the domain');
+  r = rd({ lang: 'python', fw: 'django' }, dj('ALLOWED_HOSTS = []\n'));
+  check(has(r, 'Django ALLOWED_HOSTS') && /an empty list/.test(has(r, 'Django ALLOWED_HOSTS').detail) && /your domain/.test(has(r, 'Django ALLOWED_HOSTS').detail), 'Django, ALLOWED_HOSTS empty: add the domain');
+  r = rd({ lang: 'python', fw: 'django' }, dj('ALLOWED_HOSTS = ["*"]\n'));
+  check(!has(r, 'Django ALLOWED_HOSTS') && !has(r, 'ALLOWED_HOSTS'), 'Django, ALLOWED_HOSTS = ["*"]: nothing to say');
+  r = rd({ lang: 'python', fw: 'django' }, dj('ALLOWED_HOSTS = ["shop.example.org"]\n'));
+  check(!has(r, 'Django ALLOWED_HOSTS'), 'Django, ALLOWED_HOSTS with a domain: nothing to say');
+}
+
+// ---- Node: packages downloaded from a registry other than npm's
+{
+  const lock = hosts => JSON.stringify({ lockfileVersion: 3, packages: Object.fromEntries(hosts.map((h, i) => ['node_modules/p' + i, { version: '1.0.0', resolved: 'https://' + h + '/p' + i + '/-/p' + i + '-1.0.0.tgz' }])) }, null, 2);
+  const app = l => ({ 'package.json': '{"name":"x","dependencies":{"express":"4"},"scripts":{"start":"node index.js"}}', 'package-lock.json': l, 'index.js': '' });
+  let r = rd({ lang: 'node', fw: 'express' }, app(lock(['registry.npmjs.org', 'npm.corp.example', 'npm.corp.example', 'registry.yarnpkg.com'])));
+  check(has(r, 'Packages from npm.corp.example') && /2 packages from npm\.corp\.example/.test(has(r, 'Packages from npm.corp.example').detail) && row(r, 'Docker compatibility').status === 'warn', 'package-lock.json with a private registry: named, with how many packages');
+  r = rd({ lang: 'node', fw: 'express' }, app(lock(['registry.npmjs.org', 'registry.npmjs.org'])));
+  check(!has(r, /^Packages from/), 'package-lock.json from npm only: nothing to say');
+  check(K.readinessWants('package-lock.json', 2 << 20) && !K.readinessWants('package-lock.json', 4 << 20) && !K.readinessWants('sub/package-lock.json', 300000), 'package-lock.json is read up to 3 MB, at the top of the project only');
+}
+
+console.log(failed ? failed + ' failed' : 'all passed');
+process.exit(failed ? 1 : 0);
