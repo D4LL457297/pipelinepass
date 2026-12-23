@@ -322,6 +322,36 @@ try {
     check(st.start === 'node src/index.js' && /runs pm2 in the background/.test(found), 'pm2 start ./src/index.js: starts node src/index.js, and says why (got ' + st.start + ')');
     ({ st } = await detected('pp-pm2rt', { 'package.json': pj('pm2-runtime start src/index.js'), 'src/index.js': 'require("express")().listen(process.env.PORT);\n' }));
     check(st.start === 'npm start', 'pm2-runtime stays in the foreground: npm start, as before (got ' + st.start + ')'); }
+  // The readiness report follows Customize: a change of settings recomputes it, and changing back restores it
+  { const d = make('pp-dj40', { 'manage.py': 'import os\nos.environ.setdefault("DJANGO_SETTINGS_MODULE", "shop.settings")\n', 'requirements.txt': 'Django==4.0.10\ngunicorn\n',
+      'shop/__init__.py': '', 'shop/wsgi.py': 'from django.core.wsgi import get_wsgi_application\napplication = get_wsgi_application()\n', 'shop/settings.py': 'ALLOWED_HOSTS = ["*"]\n' });
+    const { page, errors } = await newPage(d); await drop(page, d);
+    const rep = () => page.evaluate(() => { const r = window.ppReadiness(); return { verdict: r.verdict, dj: r.checks.filter(x => /^Django 4\.0 on Python/.test(x.label)).map(x => x.label + ':' + x.status) }; });
+    let r = await rep();
+    check(r.dj.join() === 'Django 4.0 on Python 3.12:config' && r.verdict !== 'unsupported', 'Customize: Django 4.0 on Python 3.12 is a note (' + r.dj + ')');
+    await page.click('.mswitch button[data-mode="pro"]');
+    await page.selectOption('#f-pyver', '3.13'); await page.waitForTimeout(200);
+    r = await rep();
+    check(r.dj.join() === 'Django 4.0 on Python 3.13:unsupported' && r.verdict === 'unsupported' && /pyver=3\.13/.test(await page.locator('#c-one').textContent()), 'Customize: choosing Python 3.13 updates the report to a stop, as loading it with 3.13 does (' + r.dj + ')');
+    await page.selectOption('#f-pyver', '3.12'); await page.waitForTimeout(200);
+    r = await rep();
+    check(r.dj.join() === 'Django 4.0 on Python 3.12:config' && r.verdict !== 'unsupported', 'Customize: back to Python 3.12, the stop goes and the note returns (' + r.dj + ')');
+    check(errors.length === 0, 'Customize and readiness: no page errors' + (errors.length ? ' (' + errors[0] + ')' : ''));
+    await page.close(); }
+  { const d = make('pp-pm2c', { 'package.json': JSON.stringify({ name: 'api', scripts: { start: 'cross-env NODE_ENV=production pm2 start ./src/index.js' }, dependencies: { express: '^4.21.0', pm2: '^5.4.0' } }), 'package-lock.json': '{}', 'src/index.js': 'require("express")().listen(process.env.PORT);\n' });
+    const { page, errors } = await newPage(d); await drop(page, d);
+    const pm = () => page.evaluate(() => { const r = window.ppReadiness(); return { verdict: r.verdict, stop: r.checks.some(x => / in the background$/.test(x.label) && x.status === 'unsupported') }; });
+    let e = await row(page, 'Application entry point'), r = await pm();
+    check(e.status === 'ok' && /Detected · automatically corrected/.test(e.text) && /node src\/index\.js/.test(e.text) && /pm2 in the background/.test(e.text) && !/Assumed/.test(e.text) && !r.stop, 'pm2: entry point detected and automatically corrected, with the reason (' + e.text + ')');
+    await page.click('.mswitch button[data-mode="pro"]');
+    await page.fill('#f-start', 'npm start'); await page.waitForTimeout(600);
+    e = await row(page, 'Application entry point'); r = await pm();
+    check(r.stop && r.verdict === 'unsupported' && e.status === 'block' && /container would stop/.test(e.text), 'Customize: start command changed back to npm start, the pm2 stop appears (' + e.text + ')');
+    await page.fill('#f-start', 'node src/index.js'); await page.waitForTimeout(600);
+    e = await row(page, 'Application entry point'); r = await pm();
+    check(!r.stop && e.status === 'ok' && /automatically corrected/.test(e.text), 'Customize: back to node src/index.js, the stop goes and the corrected entry point returns');
+    check(errors.length === 0, 'pm2 and Customize: no page errors' + (errors.length ? ' (' + errors[0] + ')' : ''));
+    await page.close(); }
   // Dependencies on one line in pyproject.toml (dependencies = ["flask"]), the app in a package
   { const { st, r } = await detected('pp-oneline', { 'pyproject.toml': '[project]\nname = "js_example"\ndescription = "Requests to Flask."\ndependencies = ["flask"]\n', 'js_example/__init__.py': FL + '\napp = Flask(__name__)\n\nfrom js_example import views\n', 'js_example/views.py': '', 'tests/test_js.py': '' });
     check(st.fw === 'flask' && st.start === 'gunicorn --bind 0.0.0.0:8000 js_example:app' && r.status === 'ok', 'Flask listed on one line in pyproject.toml, app in a package: js_example:app (got ' + st.fw + ', ' + st.start + ')'); }

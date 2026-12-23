@@ -80,6 +80,14 @@ first deploy.
   - Sample apps whose tests need MongoDB run on GitHub, GitLab, Bitbucket and Jenkins in CI. Those tests check
     that the app account can't manage users, read the user table or change the server, and that there's no
     anonymous access.
+- **The readiness report follows Customize.** Changing a setting (the Python version, the start command, the
+  language, a toggle) left the report describing the previous settings: a working Django 4.0 project switched to
+  Python 3.13 kept its note instead of the stop it now needs, and a start command changed back to a pm2 script
+  didn't show the stop. Every change now recomputes it from the folder already scanned (while typing, after a
+  short pause), and changing back restores the earlier report. Tested both ways in the browser.
+- **A start command PipelinePass corrected says so.** After replacing `pm2 start ./src/index.js` with
+  `node src/index.js`, the entry point read "Assumed, not found". It now reads "Detected · automatically
+  corrected", with the reason, for as long as that command is the one chosen.
 - **Customize: the temporary services' note was missing its variable names** ("… then your tests. point at
   it."), and Redis alone was said to run your migration command. Both fixed.
 - **Benchmark harness: each CI job starts from a clean checkout.** The test step ran in the same folder the

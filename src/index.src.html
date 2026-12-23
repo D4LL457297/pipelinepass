@@ -935,13 +935,17 @@ $('segs').addEventListener('click', e => {
   const b = e.target.closest('button[data-k]'); if (!b || b.disabled) return;
   const k = b.dataset.k, v = b.dataset.v;
   pick(k, v);
-  syncForm(); render();
+  syncForm(); window.ppRender();
 });
-$('tgs').addEventListener('change', e => { const k = e.target.dataset.k; if (k) { pick(k, e.target.checked); render(); } });
+$('tgs').addEventListener('change', e => { const k = e.target.dataset.k; if (k) { pick(k, e.target.checked); window.ppRender(); } });
 $('testdb').innerHTML = Object.values(K.TEST_SVCS).map(t => '<div class="tsv"><label><input type="checkbox" id="ct-' + t.key + '" data-k="' + t.key + '">' + t.label + '</label><select id="f-' + t.ver + '" data-k="' + t.ver + '" aria-label="' + t.label + ' version">' + t.versions.slice().reverse().map(v => '<option>' + v + '</option>').join('') + '</select></div>').join('');
 $('f-pyver').innerHTML = K.PYVERS.slice().reverse().map(v => '<option value="' + v + '">Python ' + v + (v === '3.12' ? ' (default)' : '') + '</option>').join('');
 $('testdb').addEventListener('change', e => { const k = e.target.dataset.k; if (k) { pick(k, e.target.type === 'checkbox' ? e.target.checked : e.target.value); window.ppRender(); } });
-$('cfg').addEventListener('input', e => { const k = e.target.dataset.k; if (k && e.target.type !== 'checkbox') { pick(k, e.target.value); render(); } });
+// The readiness check follows every change of settings (a Python version, a start command): it is recomputed from
+// the folder already scanned. Typing waits for a pause, as each run reads the scanned files again.
+let rdTimer = 0;
+$('cfg').addEventListener('input', e => { const k = e.target.dataset.k; if (!k || e.target.type === 'checkbox') return; pick(k, e.target.value);
+  clearTimeout(rdTimer); if (e.target.tagName === 'SELECT') window.ppRender(); else { render(); rdTimer = setTimeout(() => window.ppReadinessRefresh && window.ppReadinessRefresh(), 300); } });
 $('cfg').addEventListener('submit', e => e.preventDefault());
 const narrow = window.matchMedia('(max-width: 760px)');
 const fitBox = () => { $('stackbox').open = !narrow.matches; };
@@ -1921,7 +1925,7 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
     if (mono) lang = null;
     if (lang) { S.lang = lang; S.port = ''; S.start = ''; found.push(K.LANGS[lang].label.replace(/ \(.*\)/, '')); }
     S.fw = ''; S.gomain = ''; S.pyver = '';
-    let hint = '';
+    let hint = '', note = '', corrected = null;  // note: said, but not a problem; corrected: a start command PipelinePass fixed
     if (lang === 'node') {
       const dep = pdep, sc = pj.scripts || {};
       // TypeScript Express (a build script and a tsconfig.json) is Express too: its image compiles it first
@@ -1930,7 +1934,11 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
       if (S.fw === 'express' && sc.start) S.start = 'npm start';
       // pm2 start / forever start return at once, and the container would stop: start the file they name instead
       const dmn = S.start === 'npm start' && K.daemonStart(sc.start);
-      if (dmn && dmn.file && await readP(dmn.file) != null) { S.start = 'node ' + dmn.file; hint = ' Your start script runs ' + dmn.tool + ' in the background, which returns at once and would stop the container: it starts node ' + dmn.file + ' instead (Customize to change).'; }
+      if (dmn && dmn.file && await readP(dmn.file) != null) {
+        S.start = 'node ' + dmn.file;
+        corrected = { cmd: S.start, why: 'Your start script (' + sc.start + ') runs ' + dmn.tool + ' in the background, which returns at once and would stop the container. ' + dmn.file + ' exists, so the container starts it directly.' };
+        note = ' Your start script runs ' + dmn.tool + ' in the background, which returns at once and would stop the container: it starts node ' + dmn.file + ' instead (Customize to change).';
+      }
       if (S.fw === 'express' && !sc.start && ts) hint = ' A TypeScript app with no start script: set the start command (node dist/server.js, say).';
       if (S.fw === 'express' && !sc.start && !ts) {
         const cands = [pj.main, 'server.js', 'app.js', 'index.js', 'src/server.js', 'src/app.js', 'src/index.js'].filter(Boolean);
@@ -2052,8 +2060,8 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
     prov.app = S.app; store.set('kg.prov', prov);
     syncForm(); window.ppRender();
     $('found').textContent = mono ? 'This folder holds several apps (' + mono + '). Drop the folder of the app to deploy.'
-      : lang || ci ? 'Picked: ' + found.join(', ') + '.' + hint : 'No Node.js, Python, Go or Java project found in that folder.';
-    rd.det = { lang, mono, startFound: lang === 'node' ? !hint : lang === 'python' ? !!S.start : true, startChoices: flaskChoices };
+      : lang || ci ? 'Picked: ' + found.join(', ') + '.' + note + hint : 'No Node.js, Python, Go or Java project found in that folder.';
+    rd.det = { lang, mono, startFound: lang === 'node' ? !hint : lang === 'python' ? !!S.start : true, startChoices: flaskChoices, startCorrected: corrected };
     rd.scan = null; $('rdy').hidden = true;
     try { rd.scan = await rdScan(dir); } catch (x) { rd.scan = null; }
     // a port written in the code wins over the default: the app listens there whatever PORT says
