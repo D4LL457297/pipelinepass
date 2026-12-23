@@ -61,7 +61,7 @@ try {
     const off = Object.values(K.generate(Object.assign({ ci, lang, deploy: 'none' }, OFF)).files).join('\n');
     check(!/(postgres|mysql|redis|mongo):[\d.]+|PGHOST|MYSQL_HOST|REDIS_HOST|MONGO_HOST|Temporary (PostgreSQL|MySQL|Redis|MongoDB)/.test(off), ci + ': switched off, the generated files start no service');
     const on = Object.values(gen(ci)).join('\n');
-    check(!/nothing outside this job can reach|MYSQL_ALLOW_EMPTY_PASSWORD|-uroot"|mysql:\/\/root|MONGO_URI[^\n]*root|MONGODB_URI[^\n]*root/.test(on) && /self-hosted runner/.test(on), ci + ': no unqualified isolation claim, no empty MySQL password; self-hosted runners named');
+    check(!/nothing outside this job can reach|MYSQL_ALLOW_EMPTY_PASSWORD|-uroot"|mysql:\/\/root|MONGO(DB)?_UR[IL][=:]\s*"?mongodb:\/\/root/.test(on) && /self-hosted runner/.test(on), ci + ': no unqualified isolation claim, no empty MySQL password, no root in the tests\' MongoDB settings; self-hosted runners named');
   }
 
   // ---- The real GitHub run (verify.yml, test-services-github) uses exactly the generated services and settings
