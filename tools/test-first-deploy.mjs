@@ -38,6 +38,7 @@ const has = (r, label) => r.checks.find(x => x.label === label || (label instanc
 {
   const ci = K.generate({ lang: 'go', ci: 'gitlab' }).files['.gitlab-ci.yml'];
   check(/- PP_GOTESTS="\$\(GOTOOLCHAIN=auto go list .*\)" \|\| exit \$\?; if \[ -z "\$PP_GOTESTS" \]; then/.test(ci), 'Go: a go list failure exits with its status, on the same line as its use (GitHub runs each line as its own step)');
+  check(/go list -buildvcs=false -f/.test(ci) && !/go (vet|test) -buildvcs/.test(ci), 'Go: go list skips the version stamp (git refuses a checkout another user owns); vet and test are unchanged');
   const gh = K.generate({ lang: 'go', ci: 'github' }).files['.github/workflows/ci.yml'];
   check(/run: PP_GOTESTS=.*\|\| exit \$\?; if \[ -z "\$PP_GOTESTS" \]/.test(gh), 'Go on GitHub: the variable is set and used in one step');
 }

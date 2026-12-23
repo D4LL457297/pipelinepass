@@ -27,7 +27,9 @@ first deploy.
   - A Spring (not Spring Boot) `pom.xml` that only links to Spring Boot in a comment is built as plain Maven.
 - **Go: a failing `go list` no longer reads as "no tests".** The test step checks for test files first; if that
   check itself failed (a toolchain or module error), its empty output was taken as "no tests found". It now fails
-  the job with the error.
+  the job with the error. The error it had been hiding in a real project: `go list` reading a version stamp where
+  git refuses a checkout owned by another user (a CI container running as root on a mounted workspace, as
+  Jenkins's `docker run` does). It now skips the stamp (`-buildvcs=false`); `go vet` and `go test` are unchanged.
 - **Readiness names more first-deploy failures:**
   - Django's `ALLOWED_HOSTS`: read from the environment, it's a setting you must set; written in the code with
     only local hosts (or empty), Django answers HTTP 400 for your domain, so the page says to add it.

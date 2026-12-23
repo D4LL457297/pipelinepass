@@ -83,7 +83,9 @@
       setup: () => ['GOTOOLCHAIN=auto go mod download'], lint: ['GOTOOLCHAIN=auto go vet ./...'],
       // go list's output in a variable first: if go list itself fails, the step fails with its error, instead of
       // the empty output reading as "no tests". One line: GitHub runs each command as a step of its own.
-      test: nt => ['PP_GOTESTS="$(GOTOOLCHAIN=auto go list -f "{{if or .TestGoFiles .XTestGoFiles}}x{{end}}" ./...)" || exit $?; if [ -z "$PP_GOTESTS" ]; then ' + nt + '; else GOTOOLCHAIN=auto go test ./...; fi'],
+      // -buildvcs=false: go list needs no version stamp, and reading one fails where git refuses a checkout owned by
+      // another user (a CI container running as root on a mounted workspace, Jenkins's docker run)
+      test: nt => ['PP_GOTESTS="$(GOTOOLCHAIN=auto go list -buildvcs=false -f "{{if or .TestGoFiles .XTestGoFiles}}x{{end}}" ./...)" || exit $?; if [ -z "$PP_GOTESTS" ]; then ' + nt + '; else GOTOOLCHAIN=auto go test ./...; fi'],
       defaultStart: () => '',
       gh: ['      - uses: actions/setup-go@v6', '        with:', '          go-version: "1.26"'],
       bbCache: 'gomod',
