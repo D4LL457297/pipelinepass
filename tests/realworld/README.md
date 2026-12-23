@@ -87,7 +87,8 @@ failed, from the job logs:
 | The project: artifacts Maven Central doesn't have | spring-framework-petclinic (build) | None; also a `.war`, which the readiness check already stops |
 | The app: redirects plain HTTP to HTTPS in production (302) | the-example-app.nodejs | None: correct behind HTTPS; counted as a miss, as answered before the run |
 | The project: Django 1.10 pinned, which imports `distutils` (removed in Python 3.12) | django-realworld | Stopped by the readiness check, with the upgrade to make |
-| A database, keys or settings PipelinePass doesn't provide | 6 others | Named by the readiness check, as before |
+| A Go app that exits when its `.env` file is missing (the file holds secrets, so it's never in the image) | amitshekhariitbhu, Massad | Stopped before the deploy, with the code change (`_ = godotenv.Load()`, or viper reading the environment). Also true of two earlier cases: bxcodec/go-clean-arch, zhashkevych/todo-app |
+| A database, keys or settings PipelinePass doesn't provide | 4 others | Named by the readiness check, as before; MongoDB for CI tests is now available for Node.js and Python |
 
 The 0.16.0-dev runs are on the same 20 after fixes made from them, so they are *not* an independent measure:
 they are kept in `results/benchmark-4-after-fixes.md`. The honest test of these fixes is a fifth, unseen batch.

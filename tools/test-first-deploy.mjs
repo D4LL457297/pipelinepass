@@ -145,5 +145,24 @@ const has = (r, label) => r.checks.find(x => x.label === label || (label instanc
   check(d && !d.supported && /isn't available for Go projects yet: it is for Node\.js and Python\./.test(d.unsupported), 'readiness: MongoDB in a Go app says it is for Node.js and Python (got: ' + (d && d.unsupported) + ')');
 }
 
+// ---- Go: an app that exits without a .env file (the file holds secrets: it isn't in the image)
+{
+  const go = (main, more) => rd({ lang: 'go' }, Object.assign({ 'go.mod': 'module x\n\ngo 1.24\n', 'main.go': 'package main\n\n' + main }, more || {}));
+  const env = r => r.checks.find(x => /file to start$/.test(x.label));
+  let r = go('func main() {\n\terr := godotenv.Load(".env")\n\tif err != nil {\n\t\tlog.Fatal("error: failed to load the env file")\n\t}\n}\n');
+  check(env(r) && env(r).status === 'unsupported' && r.verdict === 'unsupported' && /_ = godotenv\.Load\(\)/.test(JSON.stringify(r.actions)), 'Go: godotenv.Load then log.Fatal stops, with the fix (_ = godotenv.Load())');
+  r = go('func main() {\n\tif err := godotenv.Load(); err != nil {\n\t\tpanic(err)\n\t}\n}\n');
+  check(env(r) && /Needs a \.env file/.test(env(r).label), 'Go: if err := godotenv.Load(); err != nil { panic } stops');
+  r = go('func main() {\n\tviper.SetConfigFile(".env")\n\terr := viper.ReadInConfig()\n\tif err != nil {\n\t\tlog.Fatal("Can\'t find the file .env : ", err)\n\t}\n}\n');
+  check(env(r) && /viper\.AutomaticEnv/.test(JSON.stringify(r.actions)), 'Go: viper reading .env then log.Fatal stops, with the viper fix');
+  for (const [what, main, more] of [
+    ['_ = godotenv.Load()', 'func main() {\n\t_ = godotenv.Load()\n\tlog.Fatal(http.ListenAndServe(":"+os.Getenv("PORT"), nil))\n}\n'],
+    ['godotenv.Load with only a log line', 'func main() {\n\terr := godotenv.Load()\n\tif err != nil {\n\t\tlog.Println("no .env file")\n\t}\n}\n'],
+    ['viper reading a committed config.yaml', 'func main() {\n\tviper.SetConfigFile("config.yaml")\n\terr := viper.ReadInConfig()\n\tif err != nil {\n\t\tlog.Fatal(err)\n\t}\n}\n', { 'config.yaml': 'a: 1\n' }],
+    ['checking for the file first', 'func main() {\n\tif _, err := os.Stat(".env"); err == nil {\n\t\terr := godotenv.Load(".env")\n\t\tif err != nil {\n\t\t\tlog.Fatal(err)\n\t\t}\n\t}\n}\n'],
+    ['a committed app.env', 'func main() {\n\terr := godotenv.Load("app.env")\n\tif err != nil {\n\t\tlog.Fatal(err)\n\t}\n}\n', { 'app.env': 'A=1\n' }]
+  ]) check(!env(go(main, more)), 'Go: ' + what + ': nothing to say');
+}
+
 console.log(failed ? failed + ' failed' : 'all passed');
 process.exit(failed ? 1 : 0);

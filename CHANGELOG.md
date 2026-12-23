@@ -44,6 +44,12 @@ first deploy.
     upgrade to make: before 3.2 it imports `distutils` (removed in Python 3.12), before 4.1 `cgi` (removed in
     3.13). Checked by running each Django version. Past Django's official Python support it may still run: a
     note, not a stop.
+  - A Go app that stops when its `.env` file is missing (`godotenv.Load`, or viper reading `.env`, then
+    `log.Fatal`, `panic` or `os.Exit`) is stopped before the deploy. `.env` files hold secrets, so they're kept
+    out of the image and the platform sets the same values as environment variables; such an app exits before
+    it starts. The fix shown: `_ = godotenv.Load()`, or for viper, ignore the missing file and read the
+    environment. Found in two Benchmark 4 projects and two earlier ones; apps that check for the file first, or
+    load another file that's committed, aren't flagged.
   - Django's SQLite setting (`django.db.backends.sqlite3`) counts as SQLite: data lost on every deploy unless
     it's on a volume.
 - **"Fix an error": npm 11 and older lockfiles.** "Missing: … from lock file" when `npm install` works on your
