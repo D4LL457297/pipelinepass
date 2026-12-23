@@ -49,7 +49,7 @@ function page({ title, desc, url, body, foot }) {
 <style>${css}</style>
 </head>
 <body>
-<header><div class="wrap"><a class="logo" href="/" aria-label="PipelinePass">${logo}</a><nav><a href="/#start">Generator</a><a href="/#fix">Fix an error</a><a href="/docs">Docs</a><a href="/security">Security</a><a href="https://github.com/D4LL457297/pipelinepass">GitHub</a></nav></div></header>
+<header><div class="wrap"><a class="logo" href="/" aria-label="PipelinePass">${logo}</a><nav><a href="/#start">Generator</a><a href="/#fix">Fix an error</a><a href="/tour">Tour</a><a href="/docs">Docs</a><a href="/security">Security</a><a href="https://github.com/D4LL457297/pipelinepass">GitHub</a></nav></div></header>
 <main><div class="wrap">
 ${body}
 </div></main>

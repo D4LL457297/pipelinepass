@@ -11,7 +11,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PAT
 const root = new URL('../', import.meta.url);
 const origin = 'http://localhost';
 try {
-  for (const width of [1440, 390]) {
+  for (const width of [1440, 1280, 1024, 768, 390]) {
     const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: 'reduce' });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));
@@ -40,6 +40,9 @@ try {
       await next.click();
     }
     assert.match(await step(), /^Step 10,/);
+    // the last step's two actions and Back never run into the progress bar
+    assert.equal(await page.evaluate(() => { const p = document.querySelector('.progress').getBoundingClientRect();
+      return [...document.querySelectorAll('#controls > *')].every(e => { const c = e.getBoundingClientRect(); return c.right <= p.left || c.left >= p.right || c.bottom <= p.top || c.top >= p.bottom; }); }), true, 'buttons clear of the progress bar at ' + width + 'px');
     assert.match(await page.locator('#stage').innerText(), /Kubernetes/);
     await page.keyboard.press('ArrowLeft');
     await click('What if something goes wrong?');
@@ -49,8 +52,9 @@ try {
     await click('Simulate migration & retry');
     await click('Return to tour');
     await click('See summary');
+    assert.equal(await page.locator('#controls a.secondary').getAttribute('href'), '/#start', 'Open generator sits beside it');
     await next.click();
-    await page.waitForURL(origin + '/#start');
+    await page.waitForURL(origin + '/#check');
     await page.locator('#cta-tour').click();
     await page.getByRole('button', { name: 'Start tour' }).waitFor();
     await page.keyboard.press('Escape');

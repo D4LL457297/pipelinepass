@@ -280,6 +280,18 @@
       .progress .counter {
         margin-left: 14px;
       }
+      /* the last step has two actions: Back keeps its name for screen readers but shows only its arrow */
+      #controls.end {
+        gap: 12px;
+      }
+      #controls.end .quiet span {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+      }
       .art {
         width: 110%;
         margin-left: -5%;
@@ -597,6 +609,42 @@
           font-size: 4.5vw;
         }
       }
+      /* Where the centred progress bar would run into the buttons, it gets a row of its own above them: below
+         980px on every step, and up to 1500px on the last step, which has two actions */
+      @media (max-width: 980px) {
+        .nav {
+          min-height: 91px;
+          padding-top: 22px;
+        }
+        .progress {
+          top: 0;
+          width: 100%;
+        }
+        .progress button {
+          height: 24px;
+          flex: 1;
+        }
+        .progress button:before {
+          height: 4px;
+        }
+      }
+      @media (max-width: 1500px) {
+        .nav.end {
+          min-height: 91px;
+          padding-top: 22px;
+        }
+        .nav.end .progress {
+          top: 0;
+          width: 100%;
+        }
+        .nav.end .progress button {
+          height: 24px;
+          flex: 1;
+        }
+        .nav.end .progress button:before {
+          height: 4px;
+        }
+      }
       @media (max-width: 760px) {
         .brand span {
           display: none;
@@ -659,6 +707,9 @@
         .progress .counter {
           font-size: 11px;
           margin-left: 6px;
+        }
+        .nav.end {
+          padding-top: 28px;
         }
         .nav .flex {
           gap: 14px;
@@ -940,7 +991,7 @@ ${[
           'Watch pipeline',
           'Check result',
           'See summary',
-          'Open generator',
+          'Check my application',
         ];
       const act = (txt, fn, cls = 'action', ico = 'right') =>
         `<button class="${cls}" onclick="${fn}">${txt} ${ico ? icon(ico) : ''}</button>`;
@@ -1174,7 +1225,8 @@ ${[
         );
       }
       const panels = [art, proj, detect, ready, config, review, install, pipeline, result, finish];
-      const link = '<a class="primary" href="/#start">Open generator ' + icon('right') + '</a>';
+      // the end of the tour: the homepage's two actions, checking your application first
+      const link = '<a class="primary" href="/#check">Check my application ' + icon('right') + '</a><a class="secondary" href="/#start">Open generator</a>';
       function update() {
         let focus = document.activeElement.getAttribute('onclick');
         $('stage').innerHTML = panels[i]();
@@ -1182,6 +1234,8 @@ ${[
         $('controls').innerHTML =
           (i ? act(icon('left') + '<span>Back</span>', 'go(i-1)', 'quiet', '') : '') +
           (i === 9 ? link : act(label, 'advance()', 'primary'));
+        $('controls').classList.toggle('end', i === 9);
+        document.querySelector('.nav').classList.toggle('end', i === 9);
         if (i === 7 && phase < 5) {
           let b = $('controls').querySelector('.primary');
           b.disabled = true;
@@ -1248,7 +1302,7 @@ ${[
           if (!db) db = true;
           else env = true;
           update();
-        } else if (i === 9) document.querySelector('#controls a').click();
+        } else if (i === 9) document.querySelector('#controls a.primary').click();
         else go(i + 1);
       }
       function restart() {

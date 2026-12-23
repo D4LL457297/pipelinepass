@@ -21,6 +21,7 @@ function gh({ tags = {}, runs = {}, down = false, files = {} }) {
     if (d) return files[d[1]] ? json(files[d[1]]) : { ok: false, status: 404 };
     let m = url.match(/\/commits\/(v[\d.]+)$/);
     if (m) return tags[m[1]] ? { ok: true, text: async () => tags[m[1]] + '\n' } : { ok: false, text: async () => '' };
+    if (/runs\?branch=dev/.test(url)) return json({ workflow_runs: runs.dev || [] });
     m = url.match(/runs\?head_sha=([0-9a-f]+)/);
     if (m) return json({ workflow_runs: runs[m[1]] || [] });
     return { ok: false };
@@ -66,5 +67,17 @@ v = await get(gh({ files: { 'v0.7.0': Object.assign({}, file, { version: '0.6.0'
 check(!v.ok, 'a release file for another version is not used');
 v = await get(gh({ files: { 'v0.7.0': Object.assign({}, file, { url: 'https://evil.example/x' }) } }), '0.7.0');
 check(!v.ok, 'a release file with a link outside the repository\'s runs is not used');
+
+// A development build: no release to look for; the newest finished run on dev, marked dev
+const DEV = '1454184'.padEnd(40, '0'), drun = (sha, status, conclusion, at, n) => Object.assign(run(sha, status, conclusion, at, n), { html_url: 'https://github.com/D4LL457297/pipelinepass/actions/runs/' + n });
+f = gh({ runs: { dev: [drun(DEV, 'in_progress', null, '2026-12-23T10:00:00Z', 91), drun(DEV, 'completed', 'success', '2026-12-23T09:00:00Z', 90), drun(OLD, 'completed', 'failure', '2026-12-22T09:00:00Z', 80)] } });
+v = await get(f, '0.15.1-dev');
+check(v.ok && v.dev && v.branch === 'dev' && v.sha === DEV && v.conclusion === 'success' && v.url.endsWith('/90') && f.asked.length === 1 && f.asked[0].includes('branch=dev') && !f.asked.some(u => /releases|commits/.test(u)), 'a dev build: the newest finished run on dev, marked dev, no release looked up');
+v = await get(gh({ runs: { dev: [drun(DEV, 'queued', null, '2026-12-23T10:00:00Z', 92)] } }), '0.15.1-dev');
+check(!v.ok && v.dev && v.running && v.url.endsWith('/92'), 'a dev build with its only run still going: running');
+v = await get(gh({ down: true }), '0.15.1-dev');
+check(!v.ok && v.dev && v.why === 'unreachable', 'a dev build, GitHub unreachable: unavailable, still marked dev');
+v = await get(gh({ runs: { dev: [Object.assign(drun(DEV, 'completed', 'success', '2026-12-23T09:00:00Z', 90), { html_url: 'https://evil.example/x' })] } }), '0.15.1-dev');
+check(!v.ok && v.dev, 'a dev run with a link outside the repository is not used');
 
 process.exit(fails ? 1 : 0);

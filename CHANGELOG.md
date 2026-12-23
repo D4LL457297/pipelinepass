@@ -8,6 +8,13 @@ GitHub Release; the live site shows its version in the footer.
 
 - **A 90-second tour** (`/tour`), linked from the homepage: an interactive Django walkthrough, with an optional,
   simulated troubleshooting exercise. Browser-tested on desktop and mobile in CI.
+  It ends with *Check my application*, next to *Open generator*, as the homepage does, and *Tour* is in the
+  navigation of every page (and *Interactive tour* in the homepage footer). Where its centred progress bar would
+  run into the buttons (narrow windows, and the last step's two actions), the bar gets a row of its own.
+- **Development builds say so.** A `-dev` version used to report its release verification as unavailable, as
+  there is no release to verify. `/verified` now reports the newest finished verify run on the dev branch, and the
+  page shows *Development build · vX.Y.Z-dev, not a release* with that run's result and a link to it. Releases
+  are unchanged: still their own commit's run, never another's.
 - **Application readiness comes first.** The home page now asks "Is your application ready to deploy?" and leads
   with *Check my application*, next to *Generate a pipeline*. A new *Check your application* section, above both
   Quick start and Customize, holds the folder drop, a *Choose folder* button and the readiness table. *Choose

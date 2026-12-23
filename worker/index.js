@@ -109,6 +109,8 @@ async function stats(env, q) {
 // Otherwise the API: the tag's commit and its newest finished verify.yml run. Asked at most every 10 minutes per
 // Cloudflare location, so visitors' browsers never contact GitHub. If none of it can be read, it says so
 // (ok: false, with the reason) rather than showing an older run.
+// A development build (VERSION X.Y.Z-dev, deployed from dev for a preview) has no release to verify: it reports
+// dev: true and the newest finished verify.yml run on the dev branch, which the page labels as such.
 const REPO = 'https://github.com/D4LL457297/pipelinepass', GH = 'https://api.github.com/repos/D4LL457297/pipelinepass';
 const SHA = /^[0-9a-f]{40}$/, RUN = /^https:\/\/github\.com\/D4LL457297\/pipelinepass\/actions\/runs\/\d+$/;
 export async function verified(ctx, fetcher = fetch, version = VERSION) {
@@ -117,7 +119,17 @@ export async function verified(ctx, fetcher = fetch, version = VERSION) {
   if (hit) return hit;
   const h = { 'user-agent': 'pipelinepass.com', accept: 'application/vnd.github+json' };
   let body = { ok: false, version };
-  try {
+  if (/-dev$/.test(version)) {
+    body.dev = true;
+    try {
+      const r = await fetcher(GH + '/actions/workflows/verify.yml/runs?branch=dev&per_page=10', { headers: h });
+      const runs = r.ok ? ((await r.json()).workflow_runs || []).filter(x => SHA.test(x.head_sha) && RUN.test(x.html_url)) : [];
+      const done = runs.filter(x => x.status === 'completed').sort((x, y) => Date.parse(y.updated_at) - Date.parse(x.updated_at))[0];
+      if (done) body = { ok: true, dev: true, version, branch: 'dev', sha: done.head_sha, conclusion: done.conclusion, url: done.html_url, at: done.updated_at };
+      else if (runs.length) body = { ok: false, dev: true, version, branch: 'dev', running: true, sha: runs[0].head_sha, url: runs[0].html_url };
+      else body.why = 'runs ' + r.status;
+    } catch (e) { body.why = 'unreachable'; }
+  } else try {
     const a = await fetcher(REPO + '/releases/download/v' + version + '/verification.json', { headers: { 'user-agent': 'pipelinepass.com' }, redirect: 'follow' });
     const j = a.ok ? await a.json() : null;
     if (j && j.version === version && SHA.test(j.sha) && RUN.test(j.url) && typeof j.conclusion === 'string' && !isNaN(Date.parse(j.at))) {

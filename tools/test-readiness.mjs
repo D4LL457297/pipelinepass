@@ -274,6 +274,19 @@ try {
     const { page } = await newPage(d); await drop(page, d);
     check((await page.evaluate(() => window.ppState())).start === 'gunicorn --bind 0.0.0.0:8000 app:create_app()', 'examples/python-factory: detected as app:create_app(), the command its CI image starts with');
     await page.close(); }
+  // A development build: the release check says so and links the newest verification of dev
+  for (const [what, body, want] of [
+    ['passed', { ok: true, dev: true, version: '0.15.1-dev', branch: 'dev', sha: 'a'.repeat(40), conclusion: 'success', url: 'https://github.com/D4LL457297/pipelinepass/actions/runs/90', at: new Date(Date.now() - 3600e3).toISOString() }, /Development build.*v0\.15\.1-dev, not a release.*latest verification of the dev branch passed.*aaaaaaa/],
+    ['unavailable', { ok: false, dev: true, version: '0.15.1-dev', why: 'unreachable' }, /Development build.*not a release.*unavailable right now/]]) {
+    const page = await browser.newPage();
+    await page.route('**/verified', r => r.fulfill({ contentType: 'application/json', body: JSON.stringify(body) }));
+    await page.goto(url);
+    const t = page.locator('#t-run'); await t.waitFor({ state: 'attached' }); await page.waitForFunction(() => !document.getElementById('t-run').hidden);
+    const text = await t.textContent(), cls = await t.getAttribute('class'), href = await t.locator('a').last().getAttribute('href');
+    check(want.test(text) && /\bdev\b/.test(cls) && !/unavailable/.test(what === 'passed' ? text : '') && (what === 'passed' ? href === body.url : /branch%3Adev/.test(href)), 'dev build, verification ' + what + ': ' + text);
+    check(await page.locator('#vb b').textContent() === '✓', 'dev build, verification ' + what + ': the "How this stack is tested" badge is unchanged');
+    await page.close();
+  }
 } finally { await browser.close(); server.close(); fs.rmSync(W, { recursive: true, force: true }); }
 console.log(failed ? failed + ' check(s) failed' : 'all readiness checks passed');
 process.exit(failed ? 1 : 0);
