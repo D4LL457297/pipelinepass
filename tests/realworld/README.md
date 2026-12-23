@@ -62,6 +62,29 @@ is the 401 of their login check, stated in the case. 12 of 20 need a database, k
 PipelinePass doesn't provide; they are named in `needs`. Its first run is kept unedited in
 `results/benchmark-4-initial.md`.
 
+First run (release 0.15.1): detection 17 of 20, images built 17, containers answering 7, **4 of 20 deployed
+with the expected answer** (4 of the 8 that need nothing PipelinePass doesn't provide). Why each of the other 16
+failed, from the job logs:
+
+| Cause | Cases | What changed (0.16.0-dev) |
+| --- | --- | --- |
+| PipelinePass: the project needs Python 3.13+, the image was 3.12 | fastapi-nano | Python follows the project; a choice in Customize |
+| PipelinePass: a Quarkus app's jar wasn't where the image looked | quarkus getting-started | The image runs `target/quarkus-app` |
+| PipelinePass: entry point not found (Flask on one line in `pyproject.toml`; FastAPI in a package) | flask javascript example, fastapi-nano | Detection rules, with tests |
+| PipelinePass: a pom linking Spring Boot in a comment taken as Spring Boot | spring-framework-petclinic | Comments ignored |
+| Harness: the image was built from the folder the tests had just changed | flaskr-tdd (its tests emptied the committed SQLite database) | Built from the commit, as a separate CI job is |
+| Settings: Django's `ALLOWED_HOSTS` doesn't include the host | healthchecks | Named by the readiness check |
+| The project: lockfile rejected by npm 11 (older npm accepts it) | node-express-mongoose-demo | Explained by "Fix an error"; the fix is the project's |
+| The project: packages from a private registry with a self-signed certificate | nestjs-realworld | Named by the readiness check |
+| The project: its own pytest settings point at a missing `tests/` | fastapi-nano (tests) | None: the project's configuration |
+| The project: artifacts Maven Central doesn't have | spring-framework-petclinic (build) | None; also a `.war`, which the readiness check already stops |
+| The app: redirects plain HTTP to HTTPS in production (302) | the-example-app.nodejs | None: correct behind HTTPS; counted as a miss, as answered before the run |
+| The project: Django 1.10 pinned, which imports `distutils` (removed in Python 3.12) | django-realworld | Stopped by the readiness check, with the upgrade to make |
+| A database, keys or settings PipelinePass doesn't provide | 6 others | Named by the readiness check, as before |
+
+The 0.16.0-dev runs are on the same 20 after fixes made from them, so they are *not* an independent measure:
+they are kept in `results/benchmark-4-after-fixes.md`. The honest test of these fixes is a fifth, unseen batch.
+
 ## Adding cases
 
 Add the repository with the answer you expect *before* running it, and prefer repositories the detection rules

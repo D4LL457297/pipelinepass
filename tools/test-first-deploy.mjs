@@ -78,6 +78,18 @@ const has = (r, label) => r.checks.find(x => x.label === label || (label instanc
   check(K.readinessWants('package-lock.json', 2 << 20) && !K.readinessWants('package-lock.json', 4 << 20) && !K.readinessWants('sub/package-lock.json', 300000), 'package-lock.json is read up to 3 MB, at the top of the project only');
 }
 
+// ---- Django pinned too old for the Python it's built with
+{
+  const dj = v => ({ 'manage.py': 'import django\n', 'requirements.txt': 'Django==' + v + '\nsix==1.10.0\n', 'shop/__init__.py': '', 'shop/wsgi.py': '', 'shop/settings.py': 'ALLOWED_HOSTS = ["*"]\n' });
+  let r = rd({ lang: 'python', fw: 'django' }, dj('1.10.5'));
+  check(has(r, 'Django 1.10 on Python 3.12') && has(r, 'Django 1.10 on Python 3.12').status === 'unsupported' && row(r, 'Docker compatibility').status === 'block', 'Django 1.10 pinned: stopped on Python 3.12 (it imports distutils), with the reason');
+  check(!has(rd({ lang: 'python', fw: 'django' }, dj('4.2.16')), /on Python/), 'Django 4.2 pinned: fine on Python 3.12');
+  check(has(rd({ lang: 'python', fw: 'django', pyver: '3.13' }, dj('4.0.10')), 'Django 4.0 on Python 3.13').status === 'unsupported' && /cgi, removed in Python 3\.13/.test(JSON.stringify(rd({ lang: 'python', fw: 'django', pyver: '3.13' }, dj('4.0.10')).checks)), 'Django 4.0 on Python 3.13: stopped (it imports cgi)');
+  check(has(rd({ lang: 'python', fw: 'django' }, dj('4.0.10')), 'Django 4.0 on Python 3.12').status === 'config', 'Django 4.0 on Python 3.12: a note (unsupported there, but it may run)');
+  check(has(rd({ lang: 'python', fw: 'django', pyver: '3.14' }, dj('5.1.4')), 'Django 5.1 on Python 3.14').status === 'config' && !has(rd({ lang: 'python', fw: 'django', pyver: '3.13' }, dj('5.1.4')), /on Python/), 'Django 5.1: fine on 3.13, a note on 3.14');
+  check(!has(rd({ lang: 'python', fw: 'django' }, Object.assign(dj('x'), { 'requirements.txt': 'Django>=4.2\n' })), /on Python/), 'Django with a range: nothing to say');
+}
+
 // ---- Database tables a separate step creates: the container doesn't run it
 {
   const tbl = r => has(r, 'Database tables');

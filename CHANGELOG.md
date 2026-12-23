@@ -38,6 +38,10 @@ first deploy.
     the app but doesn't run that step, so the first requests failed with "no such table". The page names the
     command to run once before the first request (and on the *Database* row). Apps that create their tables at
     startup (`create_all()`) aren't flagged.
+  - An exact Django pin that can't start on the Python it's built with is stopped, with the reason and the
+    upgrade to make: before 3.2 it imports `distutils` (removed in Python 3.12), before 4.1 `cgi` (removed in
+    3.13). Checked by running each Django version. Past Django's official Python support it may still run: a
+    note, not a stop.
   - Django's SQLite setting (`django.db.backends.sqlite3`) counts as SQLite: data lost on every deploy unless
     it's on a volume.
 - **"Fix an error": npm 11 and older lockfiles.** "Missing: … from lock file" when `npm install` works on your
