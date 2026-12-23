@@ -52,6 +52,16 @@ layouts: samples inside large monorepos (`"sparse": true` checks out only that f
 Dockerfiles, a pyproject-only app, both Maven and Gradle in one folder, and 10 of 20 that need a database or
 settings. Its first run is kept unedited in `results/benchmark-3-initial.md`.
 
+## Benchmark 4
+
+`benchmark-4.json` is a third fresh batch of 20 (6 Python, 6 Node.js, 4 Go, 4 Java), chosen and answered on
+2026-12-23 before any run, with the generator frozen at release 0.15.1 (`390d747`). None of its repositories (or
+folders) is in an earlier list. It is the first list with its endpoints defined per case: the path to call and the
+answers that count, written down with the rest. Two apps have only authenticated routes, so their expected answer
+is the 401 of their login check, stated in the case. 12 of 20 need a database, keys, settings or a runtime
+PipelinePass doesn't provide; they are named in `needs`. Its first run is kept unedited in
+`results/benchmark-4-initial.md`.
+
 ## Adding cases
 
 Add the repository with the answer you expect *before* running it, and prefer repositories the detection rules
