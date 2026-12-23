@@ -1,6 +1,6 @@
-// Temporary services for CI tests (PostgreSQL, MySQL, Redis), run for real: for each CI provider, the generated
+// Temporary services for CI tests (PostgreSQL, MySQL, Redis, MongoDB), run for real: for each CI provider, the generated
 // test job is started the way that provider starts it, against sample apps whose tests need those services.
-//   node tests/test-db.mjs <node-postgres|python-postgres|node-mysql|python-redis>
+//   node tests/test-db.mjs <node-postgres|python-postgres|node-mysql|python-redis|node-mongo|python-mongo>
 //   GitHub:    each service with its port published and its health check, the job's env, the run: steps (in the job's image)
 //   GitLab:    each service on a network under its alias, with the job's variables (GitLab passes them to services
 //              too) and its own, the job's script
@@ -10,7 +10,8 @@
 // off leaves no trace in the files, and that Jenkins leaves no container or network behind. Isolation, as far as
 // it can be shown on one machine: GitHub's ports answer on 127.0.0.1 and not on the machine's network address;
 // Jenkins' services can't be reached from a container on Docker's default network. MySQL: the app account
-// can't touch other databases, and root has a password.
+// can't touch other databases, and root has a password. MongoDB: no anonymous access, and the app account can't
+// manage users or roles, read the user table or run server commands.
 import { createRequire } from 'node:module';
 import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import fs from 'node:fs';
@@ -27,7 +28,9 @@ const SAMPLES = {
   'node-postgres': { lang: 'node', on: { cipg: true } },
   'python-postgres': { lang: 'python', on: { cipg: true, ciredis: true } },
   'node-mysql': { lang: 'node', on: { cimysql: true, ciredis: true } },
-  'python-redis': { lang: 'python', on: { ciredis: true } }
+  'python-redis': { lang: 'python', on: { ciredis: true } },
+  'node-mongo': { lang: 'node', on: { cimongo: true } },
+  'python-mongo': { lang: 'python', on: { cimongo: true, ciredis: true } }
 };
 const sample = process.argv[2], S = SAMPLES[sample];
 if (!S) throw new Error('usage: node tests/test-db.mjs ' + Object.keys(SAMPLES).join('|'));
@@ -37,7 +40,7 @@ const check = (ok, what) => { console.log((ok ? 'PASS: ' : 'FAIL: ') + sample + 
 const docker = (...a) => spawnSync('docker', a, { encoding: 'utf8' });
 const tag = 'ppdb' + process.pid, started = [], nets = [];
 const copy = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), tag + '-')); fs.cpSync(src, d, { recursive: true }); return d; };
-const OFF = { cipg: false, cimysql: false, ciredis: false };
+const OFF = { cipg: false, cimysql: false, ciredis: false, cimongo: false };
 const gen = (ci, more) => K.generate(Object.assign({ ci, lang, deploy: 'none' }, OFF, S.on, more)).files;
 const envArgs = env => Object.entries(env || {}).flatMap(([k, v]) => ['-e', k + '=' + v]);
 const start = (name, ...args) => { started.push(name); const r = docker('run', '-d', '--name', name, ...args); if (r.status !== 0) console.log(r.stderr); };
@@ -56,9 +59,9 @@ try {
   // ---- switched off: nothing about a service in any file
   for (const ci of ['github', 'gitlab', 'bitbucket', 'jenkins']) {
     const off = Object.values(K.generate(Object.assign({ ci, lang, deploy: 'none' }, OFF)).files).join('\n');
-    check(!/(postgres|mysql|redis):[\d.]+|PGHOST|MYSQL_HOST|REDIS_HOST|Temporary (PostgreSQL|MySQL|Redis)/.test(off), ci + ': switched off, the generated files start no service');
+    check(!/(postgres|mysql|redis|mongo):[\d.]+|PGHOST|MYSQL_HOST|REDIS_HOST|MONGO_HOST|Temporary (PostgreSQL|MySQL|Redis|MongoDB)/.test(off), ci + ': switched off, the generated files start no service');
     const on = Object.values(gen(ci)).join('\n');
-    check(!/nothing outside this job can reach|MYSQL_ALLOW_EMPTY_PASSWORD|-uroot"|mysql:\/\/root/.test(on) && /self-hosted runner/.test(on), ci + ': no unqualified isolation claim, no empty MySQL password; self-hosted runners named');
+    check(!/nothing outside this job can reach|MYSQL_ALLOW_EMPTY_PASSWORD|-uroot"|mysql:\/\/root|MONGO_URI[^\n]*root|MONGODB_URI[^\n]*root/.test(on) && /self-hosted runner/.test(on), ci + ': no unqualified isolation claim, no empty MySQL password; self-hosted runners named');
   }
 
   // ---- The real GitHub run (verify.yml, test-services-github) uses exactly the generated services and settings
@@ -90,6 +93,14 @@ try {
       check(!q('root', 'SELECT 1'), 'mysql: root has a password (no login without one)');
       check(!q('app', 'CREATE DATABASE other_db') && !q('app', 'SELECT * FROM mysql.user'), 'mysql: the app account can\'t create other databases or read the system tables');
       check(q('app', 'CREATE DATABASE test_app; DROP DATABASE test_app'), 'mysql: the app account can create and drop test_* databases (test runners such as Django\'s)');
+    }
+    if (ids.includes('mongo')) {
+      // mongosh in the service's own image, as root (with its password), as app, and with no login at all
+      const q = (user, js) => docker('exec', tag + '-gh-mongo', 'mongosh', '--quiet', ...(user ? ['-u', user, '-p', user === 'root' ? 'test-only-root' : 'app', '--authenticationDatabase', 'admin'] : []), '--eval', js).status === 0;
+      check(q('root', 'db.adminCommand({ ping: 1 })') && !q('', 'db.adminCommand({ listDatabases: 1 })'), 'mongo: no anonymous access (root logs in with its password only)');
+      check(!q('app', 'db.getSiblingDB("admin").createUser({ user: "x", pwd: "x", roles: ["root"] })') && !q('app', 'db.getSiblingDB("admin").grantRolesToUser("app", ["root"])')
+        && !q('app', 'db.getSiblingDB("admin").system.users.findOne()') && !q('app', 'db.adminCommand({ setParameter: 1, logLevel: 2 })'), 'mongo: the app account can\'t manage users or roles, read the user table or change the server');
+      check(q('app', 'db.getSiblingDB("test_x").a.insertOne({ a: 1 }); db.getSiblingDB("test_x").dropDatabase()'), 'mongo: the app account can create and drop its own test databases');
     }
     for (const id of ids) docker('rm', '-f', tag + '-gh-' + id); }
 

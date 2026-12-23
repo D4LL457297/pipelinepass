@@ -56,6 +56,16 @@ const P = {
     'server.js': 'const mysql = require("mysql2/promise");\nconst Redis = require("ioredis");\nconst db = mysql.createPool(process.env.DATABASE_URL);\nconst cache = new Redis(process.env.REDIS_URL);\nrequire("express")().listen(process.env.PORT || 3000);\n',
     'test/orders.test.js': 'require("node:test")("works", () => {});\n'
   }),
+  mongo: make('notes', {
+    'package.json': JSON.stringify({ name: 'notes', scripts: { start: 'node server.js', test: 'node --test' }, dependencies: { express: '^4.21.0', mongoose: '^8.9.0' } }),
+    'package-lock.json': '{}',
+    'server.js': 'const mongoose = require("mongoose");\nmongoose.connect(process.env.MONGODB_URI);\nrequire("express")().listen(process.env.PORT || 3000);\n',
+    'test/notes.test.js': 'require("node:test")("works", () => {});\n'
+  }),
+  gomongo: make('gonotes', {
+    'go.mod': 'module example.com/notes\n\ngo 1.24\n\nrequire go.mongodb.org/mongo-driver/v2 v2.2.0\n',
+    'main.go': 'package main\n\nimport (\n\t"os"\n\t"go.mongodb.org/mongo-driver/v2/mongo"\n)\n\nfunc main() { _ = os.Getenv("MONGODB_URI"); _ = mongo.Connect }\n'
+  }),
   factory: make('tutorial', {
     'requirements.txt': 'flask\ngunicorn\n',
     'flaskr/__init__.py': 'from flask import Flask\n\ndef create_app(test_config=None):\n    app = Flask(__name__)\n    return app\n'
@@ -151,10 +161,36 @@ try {
     await page.check('#rdy-cimysql'); await page.waitForTimeout(200);
     await page.click('.mswitch button[data-mode="pro"]');
     const note = await page.locator('#testdb-note').textContent();
-    check(/MySQL 8\.4 and Redis 7/.test(note) && await page.locator('#ct-cimysql').isChecked() && await page.locator('#ct-ciredis').isChecked(), 'Customize: both shown with their versions (' + note + ')');
+    check(/MySQL 8\.4 and Redis 7/.test(note) && /MYSQL_\*/.test(note) && /REDIS_URL and REDIS_\* point at them/.test(note) && await page.locator('#ct-cimysql').isChecked() && await page.locator('#ct-ciredis').isChecked(), 'Customize: both shown with their versions (' + note + ')');
     await page.selectOption('#f-mysqlver', '8.0'); await page.waitForTimeout(100);
     check((await page.evaluate(() => window.ppState())).mysqlver === '8.0', 'Customize: the MySQL version can be chosen');
     check(errors.length === 0, 'MySQL and Redis: no page errors' + (errors.length ? ' (' + errors[0] + ')' : ''));
+    await page.close(); }
+
+  // MongoDB: offered for Node.js (and Python), with its own account; for other languages, said not to be available
+  { const { page, errors } = await newPage(P.mongo);
+    await page.click('.mswitch button[data-mode="easy"]');
+    await drop(page, P.mongo);
+    const t = await page.locator('#rdy-db [data-db="mongo"]').textContent();
+    check(/MongoDB detected/.test(t) && /Recommended/.test(t) && !(await page.locator('#rdy-cimongo').isChecked()), 'mongo: detected and recommended, not switched on');
+    await page.check('#rdy-cimongo'); await page.waitForTimeout(200);
+    check((await page.evaluate(() => window.ppState())).cimongo === true && /cimongo=1/.test(await page.locator('#r-one').textContent()), 'mongo: ticking it adds it to the generated pipeline');
+    await page.click('.mswitch button[data-mode="pro"]');
+    const note = await page.locator('#testdb-note').textContent();
+    check(await page.locator('#ct-cimongo').isVisible() && /MongoDB 8\.0/.test(note) && /MONGODB_URI/.test(note), 'Customize: MongoDB shown with its version and the names it sets (' + note + ')');
+    await page.selectOption('#f-mongover', '7.0'); await page.waitForTimeout(100);
+    check((await page.evaluate(() => window.ppState())).mongover === '7.0', 'Customize: the MongoDB version can be chosen');
+    await page.click('#s-lang-go'); await page.waitForTimeout(200);
+    const lg = await page.evaluate(() => [window.ppState().lang, document.getElementById('s-lang-go').disabled]);
+    check(!(await page.locator('#ct-cimongo').isVisible()) && await page.locator('#ct-cipg').isVisible(), 'Customize: MongoDB not offered for Go (PostgreSQL still is; ' + lg + ')');
+    check(errors.length === 0, 'MongoDB: no page errors' + (errors.length ? ' (' + errors[0] + ')' : ''));
+    await page.close(); }
+  { const { page, errors } = await newPage(P.gomongo);
+    await page.click('.mswitch button[data-mode="easy"]');
+    await drop(page, P.gomongo);
+    const t = await page.locator('#rdy-db [data-db="mongo"]').textContent().catch(() => '');
+    check(/isn't available for Go projects yet: it is for Node\.js and Python/.test(t) && !(await page.locator('#rdy-cimongo').count()), 'mongo in a Go project: said to be for Node.js and Python, no checkbox (' + t + ')');
+    check(errors.length === 0, 'MongoDB in Go: no page errors' + (errors.length ? ' (' + errors[0] + ')' : ''));
     await page.close(); }
 
   // Back from an example: your project's check returns as it was, without choosing the folder again

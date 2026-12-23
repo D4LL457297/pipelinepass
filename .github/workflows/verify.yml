@@ -188,7 +188,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        sample: [node-postgres, python-postgres, node-mysql, python-redis]
+        sample: [node-postgres, python-postgres, node-mysql, python-redis, node-mongo, python-mongo]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-node@v5

@@ -1,0 +1,13 @@
+{
+  "name": "kg-sample-mongo",
+  "version": "1.0.0",
+  "private": true,
+  "description": "An app whose tests need MongoDB: the generated pipeline starts a temporary one when it's switched on.",
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "mongodb": "7.10.1"
+  }
+}

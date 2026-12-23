@@ -869,11 +869,12 @@ function syncForm() {
   SEGS.forEach(g => g.opts.forEach(([v]) => $('s-' + g.k + '-' + v).setAttribute('aria-pressed', String((g.k === 'strategy' ? strategyOf(c) : c[g.k]) === v))));
   TGS.forEach(([k]) => $('c-' + k).checked = !!S[k]);
   const TSV = Object.values(K.TEST_SVCS), on = TSV.filter(t => c[t.key]);
-  TSV.forEach(t => { $('ct-' + t.key).checked = !!c[t.key]; $('f-' + t.ver).value = c[t.ver]; $('f-' + t.ver).disabled = !c[t.key]; });
+  TSV.forEach(t => { $('ct-' + t.key).checked = !!c[t.key]; $('f-' + t.ver).value = c[t.ver]; $('f-' + t.ver).disabled = !c[t.key];
+    $('ct-' + t.key).closest('.tsv').style.display = t.langs && !t.langs.includes(c.lang) ? 'none' : ''; });  // MongoDB: Node.js and Python only
   const rr = window.ppReadinessOwn && window.ppReadinessOwn(), det = rr ? (rr.testDbs || []).filter(x => x.supported) : [];
   const and = a => a.length > 1 ? a.slice(0, -1).join(', ') + ' and ' + a[a.length - 1] : a.join('');
   const off = det.filter(x => !c[x.key]), warnOn = det.filter(x => c[x.key] && x.existing);
-  $('testdb-note').textContent = (on.length ? 'The test job starts ' + and(on.map(t => t.label + ' ' + c[t.ver])) + ', waits until ' + (on.length > 1 ? 'each answers' : 'it answers') + (on.some(t => t.id !== 'redis') ? ', runs your migration command if the project has one,' : ',') + ' then your tests. ' + and(on.map(t => ({ postgres: 'DATABASE_URL and the PG*, POSTGRES_* and DB_* names', mysql: 'MYSQL_* (and DATABASE_URL and DB_*' + (c.cipg ? ' when PostgreSQL is off)' : ')'), redis: 'REDIS_URL and REDIS_*' })[t.id])) + ' point at ' + (on.length > 1 ? 'them.' : 'it.') : 'None: the tests run without temporary services.')
+  $('testdb-note').textContent = (on.length ? 'The test job starts ' + and(on.map(t => t.label + ' ' + c[t.ver])) + ', waits until ' + (on.length > 1 ? 'each answers' : 'it answers') + (on.some(t => t.id !== 'redis') ? ', runs your migration command if the project has one,' : ',') + ' then your tests. ' + and(on.map(t => ({ postgres: 'DATABASE_URL and the PG*, POSTGRES_* and DB_* names', mysql: 'MYSQL_* (and DATABASE_URL and DB_*' + (c.cipg ? ' when PostgreSQL is off)' : ')'), redis: 'REDIS_URL and REDIS_*', mongo: 'MONGODB_URI, MONGO_URL and MONGO_*' })[t.id])) + ' point at ' + (on.length > 1 ? 'them.' : 'it.') : 'None: the tests run without temporary services.')
     + (off.length ? ' Detected in your project: ' + and(off.map(x => x.label)) + '.' : '') + warnOn.map(x => ' ' + x.existing + ' This adds another one.').join('') + ' No production database is created or modified.';
   ['app','port','branch','namespace','start','host','gomain'].forEach(k => { const e = $('f-' + k); if (document.activeElement !== e) e.value = S[k] || ''; });
 }
@@ -2131,7 +2132,7 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
       const el = (t, cls, text) => { const e = document.createElement(t); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
       const w = el('div', 'db'); w.dataset.db = x.id;
       w.appendChild(el('b', '', x.label + ' detected'));
-      if (!x.supported) { w.appendChild(el('p', '', 'A temporary ' + x.label + ' for CI tests isn\'t available yet: PostgreSQL, MySQL and Redis are.')); db.appendChild(w); continue; }
+      if (!x.supported) { w.appendChild(el('p', '', x.unsupported)); db.appendChild(w); continue; }
       w.appendChild(el('p', '', (x.required ? 'Your application appears to require ' : 'Your application can use ') + x.label + '. PipelinePass can start a temporary ' + (x.id === 'redis' ? 'Redis' : 'database') + ' for your CI tests and remove it when the job finishes.'));
       const lb = el('label'), cb = el('input'); cb.type = 'checkbox'; cb.id = 'rdy-' + x.key; cb.checked = !!x.enabled; cb.disabled = !!rd.example;
       cb.addEventListener('change', () => { pick(x.key, cb.checked); syncForm(); window.ppRender(); });

@@ -115,5 +115,35 @@ const has = (r, label) => r.checks.find(x => x.label === label || (label instanc
   check(!tbl(r), 'Node app with no migrations: no tables to create');
 }
 
+// ---- A temporary MongoDB for CI tests (Node.js and Python), with an app account of its own
+{
+  const yaml = require('./node_modules/js-yaml');
+  const job = lang => yaml.load(K.generate({ ci: 'github', lang, cimongo: true, deploy: 'none' }).files['.github/workflows/ci.yml']).jobs.test;
+  for (const lang of ['node', 'python']) {
+    const j = job(lang), steps = j.steps.filter(s => s.run).map(s => s.run);
+    check(j.services.mongo.image === 'mongo:8.0' && /--health-cmd "mongosh/.test(j.services.mongo.options) && j.services.mongo.ports[0] === '127.0.0.1:27017:27017', lang + ': MongoDB 8.0 as a service on 127.0.0.1, with a health check');
+    check(/^mongodb:\/\/app:app@localhost:27017\/app\?authSource=admin$/.test(j.env.MONGODB_URI) && !Object.values(j.env).some(v => /root/.test(v)), lang + ': the tests get the app account, never root');
+    const setup = steps.find(x => /PP_MONGO/.test(x));
+    check(!!setup && /createUser/.test(setup) && /readWriteAnyDatabase', 'dbAdminAnyDatabase/.test(setup) && !/'root'\]|userAdmin|clusterAdmin/.test(setup), lang + ': the app account reads and writes, manages collections and indexes, and nothing else');
+    check(/--bind_ip_all/.test(setup) && /seq 60/.test(setup), lang + ': waits for the real server, not the image\'s temporary one (it answers on a shared network)');
+    check(steps.indexOf(setup) > steps.findIndex(x => /did not answer within/.test(x)) && steps.indexOf(setup) < steps.length - 1 && /npm test|pytest/.test(steps[steps.length - 1]), lang + ': after the wait, before the tests');
+    for (const ci of ['gitlab', 'bitbucket', 'jenkins']) {
+      const f = Object.values(K.generate({ ci, lang, cimongo: true, deploy: 'none' }).files).join('\n');
+      check(/mongo:8\.0/.test(f) && /PP_MONGO/.test(f), lang + ' on ' + ci + ': MongoDB and its setup step');
+    }
+  }
+  const jk = K.generate({ ci: 'jenkins', lang: 'node', cimongo: true, deploy: 'none' }).files.Jenkinsfile;
+  check(/-e MONGODB_URI="mongodb:\/\/app:app@localhost:27017\/app\?authSource=admin"/.test(jk), 'jenkins: a value with ? is quoted on the docker run line');
+  for (const lang of ['go', 'java']) {
+    check(!K.normalize({ lang, cimongo: true }).cimongo && !/mongo:/.test(Object.values(K.generate({ ci: 'github', lang, cimongo: true }).files).join('\n')), lang + ': no temporary MongoDB (Node.js and Python only)');
+  }
+  const mf = { 'package.json': '{"name":"x","dependencies":{"express":"4","mongoose":"8"},"scripts":{"start":"node index.js","test":"node --test"}}', 'package-lock.json': '{}', 'index.js': 'mongoose.connect(process.env.MONGODB_URI)\n' };
+  let d = rd({ lang: 'node', fw: 'express' }, mf).testDbs.find(x => x.id === 'mongo');
+  check(d && d.supported && d.key === 'cimongo' && d.recommended && !d.enabled, 'readiness: MongoDB detected in a Node.js app is offered, recommended, and off until switched on');
+  check(rd({ lang: 'node', fw: 'express', cimongo: true }, mf).testDbs.find(x => x.id === 'mongo').enabled, 'readiness: switched on, it shows as on');
+  d = rd({ lang: 'go' }, { 'go.mod': 'module x\n\nrequire go.mongodb.org/mongo-driver v1.17.0\n', 'main.go': 'package main\nfunc main() { _ = os.Getenv("MONGODB_URI") }\n' }).testDbs.find(x => x.id === 'mongo');
+  check(d && !d.supported && /isn't available for Go projects yet: it is for Node\.js and Python\./.test(d.unsupported), 'readiness: MongoDB in a Go app says it is for Node.js and Python (got: ' + (d && d.unsupported) + ')');
+}
+
 console.log(failed ? failed + ' failed' : 'all passed');
 process.exit(failed ? 1 : 0);

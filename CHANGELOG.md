@@ -50,6 +50,22 @@ first deploy.
   machine usually means an older npm wrote the lockfile; the fix now says to update it with npm 11
   (`npx npm@11 install --package-lock-only`). npm's *warning* about an unsupported engine no longer matches the
   engine error.
+- **Temporary MongoDB for CI tests (Node.js and Python), when you choose it.** Like PostgreSQL, MySQL and
+  Redis: detected and recommended, never switched on by itself (MongoDB 8.0, or 7.0). Four of Benchmark 4's 20
+  projects use it.
+  - The tests connect with an account of their own (`MONGODB_URI`, `MONGO_URL` and `MONGO_*`). It can read and
+    write any database and manage collections and indexes (test runners make and drop their own databases), but
+    not users, roles or the server.
+  - Root has a test-only password and is used once, by a setup step that creates that account with the official
+    driver. The project's own packages are untouched.
+  - The step waits for the real server: the image first runs a temporary one that the job can reach on
+    Bitbucket and Jenkins, where it shares the service's network.
+  - For Go and Java, the page says it is for Node.js and Python for now.
+  - Sample apps whose tests need MongoDB run on GitHub, GitLab, Bitbucket and Jenkins in CI. Those tests check
+    that the app account can't manage users, read the user table or change the server, and that there's no
+    anonymous access.
+- **Customize: the temporary services' note was missing its variable names** ("… then your tests. point at
+  it."), and Redis alone was said to run your migration command. Both fixed.
 - **Benchmark harness: each CI job starts from a clean checkout.** The test step ran in the same folder the
   image was then built from, so a test that changed a committed file (one emptied a committed SQLite database)
   changed the image. It now builds from the commit, as CI does.
