@@ -4,13 +4,13 @@ Versions follow `MAJOR.MINOR.PATCH`. While PipelinePass is in beta the major ver
 new features bump the middle number, fixes bump the last one. Every release is a git tag and a
 GitHub Release; the live site shows its version in the footer.
 
-## Unreleased
+## 0.15.1 (2026-12-23)
 
 - **A 90-second tour** (`/tour`), linked from the homepage: an interactive Django walkthrough, with an optional,
-  simulated troubleshooting exercise. Browser-tested on desktop and mobile in CI.
-  It ends with *Check my application*, next to *Open generator*, as the homepage does, and *Tour* is in the
-  navigation of every page (and *Interactive tour* in the homepage footer). Where its centred progress bar would
-  run into the buttons (narrow windows, and the last step's two actions), the bar gets a row of its own.
+  simulated troubleshooting exercise. Browser-tested on desktop and mobile in CI. It ends with *Check my
+  application*, next to *Open generator* (stacked on screens under 360px wide), as the homepage does, and *Tour*
+  is in the navigation of every page (and *Interactive tour* in the homepage footer). Where its centred progress
+  bar would run into the buttons (narrow windows, and the last step's two actions), the bar gets a row of its own.
 - **Development builds say so.** A `-dev` version used to report its release verification as unavailable, as
   there is no release to verify. `/verified` now reports the newest finished verify run on the dev branch, and the
   page shows *Development build · vX.Y.Z-dev, not a release* with that run's result and a link to it. Releases

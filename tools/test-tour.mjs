@@ -11,7 +11,7 @@ const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PAT
 const root = new URL('../', import.meta.url);
 const origin = 'http://localhost';
 try {
-  for (const width of [1440, 1280, 1024, 768, 390]) {
+  for (const width of [1440, 1280, 1024, 768, 390, 340, 320]) {
     const page = await browser.newPage({ viewport: { width, height: 900 }, reducedMotion: 'reduce' });
     const errors = [];
     page.on('pageerror', e => errors.push(e.message));

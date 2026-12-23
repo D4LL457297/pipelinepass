@@ -1,6 +1,6 @@
 # Known issues
 
-What doesn't work yet in the live version (**0.14.0**), and what to do about it.
+What doesn't work yet in the live version (**0.15.1**), and what to do about it.
 
 Found something that isn't here? [Open an issue](https://github.com/D4LL457297/pipelinepass/issues). For a
 security problem, see [SECURITY.md](SECURITY.md) instead.
@@ -27,7 +27,7 @@ None open.
 
 | Issue | Status | Until then |
 | --- | --- | --- |
-| **Databases and settings aren't set up.** The first deploy doesn't create databases or other services, or set your app's settings. An app that needs PostgreSQL, MySQL, MongoDB, Redis or settings such as `DATABASE_URL` or a secret key won't start until you add them where it runs. In our latest test of 20 unfamiliar repositories, 6 passed their first pipeline run and answered correctly with nothing changed by hand; none of the 10 that need a database or settings did. | Open | Drop your project folder on the page first: the readiness table lists the database, services and settings your app needs. Set those up on your deploy target before the first deploy. For the CI tests, tick the temporary PostgreSQL, MySQL or Redis the check recommends (in development, 0.15.0-dev): the test job then starts throwaway ones. MongoDB for tests isn't available yet. |
+| **Databases and settings aren't set up.** The first deploy doesn't create databases or other services, or set your app's settings. An app that needs PostgreSQL, MySQL, MongoDB, Redis or settings such as `DATABASE_URL` or a secret key won't start until you add them where it runs. In our latest test of 20 unfamiliar repositories, 6 passed their first pipeline run and answered correctly with nothing changed by hand; none of the 10 that need a database or settings did. | Open | Drop your project folder on the page first: the readiness table lists the database, services and settings your app needs. Set those up on your deploy target before the first deploy. For the CI tests, tick the temporary PostgreSQL, MySQL or Redis the check recommends (since 0.15.1): the test job then starts throwaway ones. MongoDB for tests isn't available yet. |
 
 ## 🟡 Compatibility
 
