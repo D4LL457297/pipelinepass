@@ -316,6 +316,12 @@ try {
     const st = await page.evaluate(() => window.ppState()), r = await row(page, 'Application entry point'), found = await page.locator('#found').textContent();
     await page.close(); return { st, r, found };
   };
+  // A start script that runs pm2 in the background (danielfsousa/express-rest-boilerplate): start the file instead
+  { const pj = sc => JSON.stringify({ name: 'api', scripts: { start: sc }, dependencies: { express: '^4.21.0', pm2: '^5.4.0' } });
+    let { st, found } = await detected('pp-pm2', { 'package.json': pj('cross-env NODE_ENV=production pm2 start ./src/index.js'), 'yarn.lock': '', 'src/index.js': 'require("express")().listen(process.env.PORT);\n' });
+    check(st.start === 'node src/index.js' && /runs pm2 in the background/.test(found), 'pm2 start ./src/index.js: starts node src/index.js, and says why (got ' + st.start + ')');
+    ({ st } = await detected('pp-pm2rt', { 'package.json': pj('pm2-runtime start src/index.js'), 'src/index.js': 'require("express")().listen(process.env.PORT);\n' }));
+    check(st.start === 'npm start', 'pm2-runtime stays in the foreground: npm start, as before (got ' + st.start + ')'); }
   // Dependencies on one line in pyproject.toml (dependencies = ["flask"]), the app in a package
   { const { st, r } = await detected('pp-oneline', { 'pyproject.toml': '[project]\nname = "js_example"\ndescription = "Requests to Flask."\ndependencies = ["flask"]\n', 'js_example/__init__.py': FL + '\napp = Flask(__name__)\n\nfrom js_example import views\n', 'js_example/views.py': '', 'tests/test_js.py': '' });
     check(st.fw === 'flask' && st.start === 'gunicorn --bind 0.0.0.0:8000 js_example:app' && r.status === 'ok', 'Flask listed on one line in pyproject.toml, app in a package: js_example:app (got ' + st.fw + ', ' + st.start + ')'); }

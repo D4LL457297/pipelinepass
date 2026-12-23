@@ -1950,6 +1950,9 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
       const ts = dep.typescript && sc.build;
       S.fw = dep.next ? 'next' : dep['@nestjs/core'] ? 'nest' : dep.express ? 'express' : 'generic';
       if (S.fw === 'express' && sc.start) S.start = 'npm start';
+      // pm2 start / forever start return at once, and the container would stop: start the file they name instead
+      const dmn = S.start === 'npm start' && K.daemonStart(sc.start);
+      if (dmn && dmn.file && await readP(dmn.file) != null) { S.start = 'node ' + dmn.file; hint = ' Your start script runs ' + dmn.tool + ' in the background, which returns at once and would stop the container: it starts node ' + dmn.file + ' instead (Customize to change).'; }
       if (S.fw === 'express' && !sc.start && ts) hint = ' A TypeScript app with no start script: set the start command (node dist/server.js, say).';
       if (S.fw === 'express' && !sc.start && !ts) {
         const cands = [pj.main, 'server.js', 'app.js', 'index.js', 'src/server.js', 'src/app.js', 'src/index.js'].filter(Boolean);

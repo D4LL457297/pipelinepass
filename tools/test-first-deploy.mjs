@@ -164,5 +164,34 @@ const has = (r, label) => r.checks.find(x => x.label === label || (label instanc
   ]) check(!env(go(main, more)), 'Go: ' + what + ': nothing to say');
 }
 
+// ---- A start script that runs the app in the background (pm2 start): the container would stop at once
+{
+  const app = sc => ({ 'package.json': JSON.stringify({ name: 'x', scripts: { start: sc }, dependencies: { express: '4', pm2: '5' } }), 'package-lock.json': '{}', 'src/index.js': 'require("express")().listen(process.env.PORT)\n' });
+  const pm = r => r.checks.find(x => /in the background$/.test(x.label));
+  let r = rd({ lang: 'node', fw: 'express', start: 'npm start' }, app('cross-env NODE_ENV=production pm2 start ./src/index.js'));
+  check(pm(r) && pm(r).status === 'unsupported' && /node src\/index\.js/.test(JSON.stringify(r.actions)), 'npm start with pm2 start: stopped, with node src/index.js as the start command');
+  check(!pm(rd({ lang: 'node', fw: 'express', start: 'node src/index.js' }, app('pm2 start ./src/index.js'))), 'pm2 start, with the start command set to node: nothing to say');
+  check(!pm(rd({ lang: 'node', fw: 'express', start: 'npm start' }, app('pm2-runtime start src/index.js'))), 'pm2-runtime (foreground): nothing to say');
+  r = rd({ lang: 'node', fw: 'express', start: 'npm start' }, app('pm2 start ecosystem.config.js'));
+  check(pm(r) && /pm2-runtime/.test(JSON.stringify(r.actions)), 'pm2 start with an ecosystem file: stopped, suggesting pm2-runtime or node and the main file');
+}
+
+// ---- node-config: settings files kept out of git, so CI and the image don't have them
+{
+  const base = more => Object.assign({ 'package.json': JSON.stringify({ name: 'x', scripts: { start: 'node server.js' }, dependencies: { express: '4', config: '3' } }), 'package-lock.json': '{}',
+    'server.js': 'const config = require("config");\nconst db = config.get("mongoURI");\nconst s = config.get("jwtSecret");\n' }, more);
+  const cf = r => r.checks.find(x => x.label === 'Settings file not in the repository');
+  let r = rd({ lang: 'node', fw: 'express' }, base({ '.gitignore': 'node_modules/\nconfig/default.json\nconfig/production.json\n' }));
+  check(cf(r) && cf(r).status === 'unsupported' && /mongoURI, jwtSecret/.test(cf(r).detail) && r.actions.some(a => /"mongoURI": "MONGO_URI"/.test(a.text)), 'config package, no config file: stopped, naming the settings and the custom-environment-variables.json fix');
+  r = rd({ lang: 'node', fw: 'express' }, base({ 'config/default.json': null, '.gitignore': 'config/default.json\n' }));
+  check(cf(r) && /config\/default\.json is in \.gitignore/.test(cf(r).detail), 'config/default.json on your machine but in .gitignore: stopped (CI won\'t have it)');
+  r = rd({ lang: 'node', fw: 'express' }, base({ 'config/default.json': null, '.gitignore': 'config/*.json\n!config/default.json\n' }));
+  check(!cf(r), 'config/*.json ignored but default.json re-included with !: nothing to say');
+  check(!cf(rd({ lang: 'node', fw: 'express' }, base({ 'config/default.json': null }))), 'config/default.json committed: nothing to say');
+  check(!cf(rd({ lang: 'node', fw: 'express' }, base({ 'config/custom-environment-variables.json': null, '.gitignore': '/config/default.json\n' }))), 'custom-environment-variables.json committed: nothing to say');
+  const noCfgPkg = { 'package.json': JSON.stringify({ name: 'x', scripts: { start: 'node server.js' }, dependencies: { express: '4' } }), 'package-lock.json': '{}', 'server.js': 'const config = require("./config");\n' };
+  check(!cf(rd({ lang: 'node', fw: 'express' }, noCfgPkg)), 'a local ./config module, not the config package: nothing to say');
+}
+
 console.log(failed ? failed + ' failed' : 'all passed');
 process.exit(failed ? 1 : 0);

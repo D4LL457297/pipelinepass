@@ -2914,6 +2914,23 @@ fi
       if (lh.length) warn('Packages from ' + lh[0] + (lh.length > 1 ? ' and ' + (lh.length - 1) + ' more' : ''), lh.map(h => lockHosts[h] + ' package' + (lockHosts[h] > 1 ? 's' : '') + ' from ' + h).join(', ') + ' in package-lock.json, not the public npm registry. The CI tests and the image build download them from there, so both must reach it (with its token in an .npmrc set as a CI secret, if it needs one). If it was only a local mirror, regenerate the lockfile: npm install --registry=https://registry.npmjs.org/.');
       // npm start in the image runs the start script, and development tools aren't installed there
       const devTool = c.start === 'npm start' && ((pj && pj.scripts && pj.scripts.start || '').match(/\b(nodemon|ts-node-dev|ts-node|tsx|vite|webpack serve|next dev|nuxt dev)\b/) || [])[1];
+      // node-config ("config" package): its settings come from config/default.json and the like. Kept out of git
+      // (they often hold secrets), CI and the image don't have them, and config.get() throws at startup.
+      const pdepsProd = pj ? Object.assign({}, pj.dependencies) : {};
+      const usesCfg = pdepsProd.config && paths.some(p => files[p] != null && /\.[cm]?[jt]s$/.test(p) && !/(^|\/)node_modules\//.test(p) && /require\(\s*['"]config['"]\s*\)|from\s+['"]config['"]/.test(files[p]));
+      if (usesCfg) {
+        const ign = gitIgnored(txt('.gitignore'));
+        const cfgs = paths.filter(p => /^config\/(default|production|custom-environment-variables)(\.[\w-]+)?\.(json5?|ya?ml|[cm]?js|ts|toml|properties|hjson|xml)$/.test(p));
+        if (!cfgs.some(p => !ign(p))) {
+          const keys = [...new Set(paths.filter(p => files[p] != null && /\.[cm]?[jt]s$/.test(p)).flatMap(p => [...files[p].matchAll(/\bconfig\.(?:get|has)\(\s*['"]([\w.-]+)['"]/g)].map(m => m[1])))];
+          const which = cfgs.length ? cfgs.join(', ') + (cfgs.length > 1 ? ' are' : ' is') + ' in .gitignore' : 'There is no config/default.json';
+          no('Settings file not in the repository', which + ', and your app reads its settings with the config package' + (keys.length ? ' (' + keys.slice(0, 4).join(', ') + (keys.length > 4 ? ' and ' + (keys.length - 4) + ' more' : '') + ')' : '') + '. CI and the image only have what is committed, so config.get() stops the app at startup.',
+            'Commit config/default.json without secret values, and add config/custom-environment-variables.json mapping each setting to an environment variable (for example {"' + (keys[0] || 'mongoURI') + '": "' + (keys[0] || 'mongoURI').replace(/([a-z])([A-Z])/g, '$1_$2').replace(/[.-]/g, '_').toUpperCase() + '"}). Then set those variables where the app runs, secrets as secrets.');
+        }
+      }
+      const dmn = c.start === 'npm start' && daemonStart(pj && pj.scripts && pj.scripts.start);
+      if (dmn) no('Start script runs ' + dmn.tool + ' in the background', 'Your start script (' + pj.scripts.start + ') hands the app to ' + dmn.tool + ', which runs it in the background and returns. In a container the main process then ends, and the container stops before it answers.',
+        dmn.file ? 'Set the start command under Customize to node ' + dmn.file + ' (the platform restarts the container if it stops, as ' + dmn.tool + ' would).' : 'Set the start command under Customize to node and your app\'s main file, or use pm2-runtime, which stays in the foreground.');
       if (devTool) warn('Start script runs ' + devTool, 'Your start script (' + pj.scripts.start + ') runs ' + devTool + ', a development tool that isn\'t installed in the image (only production dependencies are). Set the start command to run the built app, such as node dist/server.js.');
       const meta = ['@remix-run/node', '@remix-run/serve', '@sveltejs/kit', 'nuxt', 'astro', 'gatsby', '@react-router/serve', 'solid-start', '@solidjs/start'].find(d => pdeps[d]);
       const server = ['express', 'next', '@nestjs/core', 'fastify', 'koa', '@hapi/hapi', 'hono'].some(d => pdeps[d]);
@@ -3267,6 +3284,26 @@ fi
     });
     return { verdict, checks, summary, attention, entries, testDbs, port: fixedPort, env: list.map(e => ({ name: e.name, required: !e.def, secret: e.secret, appSecret: e.appSecret, files: e.files })), services: services.map(s => ({ id: s.id, label: s.label, why: s.why, settings: s.settings })), actions };
   }
+  // Whether .gitignore (top level) ignores a path: *, **, a leading / and directory patterns; later lines and
+  // ! negations win, as git applies them.
+  function gitIgnored(text) {
+    const rules = String(text || '').split('\n').map(l => l.trim()).filter(l => l && !l.startsWith('#')).map(l => {
+      const neg = l.startsWith('!'); let pt = neg ? l.slice(1) : l; const dir = pt.endsWith('/'); pt = pt.replace(/\/+$/, '');
+      const anch = pt.includes('/'); pt = pt.replace(/^\//, '');
+      const re = pt.split('**').map(x => x.replace(/[.+^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[^/]*').replace(/\?/g, '[^/]')).join('.*');
+      return { neg, re: new RegExp((anch ? '^' : '(^|/)') + re + (dir ? '/' : '(/|$)')) };
+    });
+    return p => rules.reduce((ig, r) => r.re.test(p) ? !r.neg : ig, false);
+  }
+  // A start script that hands the app to a process manager in the background (pm2 start, forever start) returns
+  // at once: in a container, the main process ends and the container stops. pm2-runtime and pm2-docker, and
+  // --no-daemon, stay in the foreground. file: the script it starts, when it names one (not an ecosystem file).
+  function daemonStart(script) {
+    const m = String(script || '').match(/(?:^|[\s;&|])(pm2|forever)\s+start\b([^;&|]*)/);
+    if (!m || /--no-daemon\b/.test(m[2])) return null;
+    const f = (m[2].match(/(?:^|\s)["']?((?:\.\/)?[\w@./-]+\.[cm]?js)\b/) || [])[1];
+    return { tool: m[1], file: f && !/(^|\/)(ecosystem|pm2|process)[\w.-]*\.config\.[cm]?js$|ecosystem\.[cm]?js$/.test(f) ? f.replace(/^\.\//, '') : '' };
+  }
   // Which files readiness() wants, for the page's folder walk: manifests and config, and source to scan.
   const RD_LIMITS = { depth: 8, paths: 5000, files: 700, bytes: 8 << 20 };
   const RD_PRUNE = /^(node_modules|\.git|vendor|venv|\.venv|env|__pycache__|dist|build|target|out|\.next|\.nuxt|\.svelte-kit|coverage|\.gradle|\.mvn|\.idea|\.vscode|bin|obj|tmp|log|logs|\.cache|\.pytest_cache|\.tox|site-packages|static|staticfiles|media|uploads|assets|public)$/;
@@ -3278,6 +3315,7 @@ fi
     const base = p.split('/').pop(), depth = p.split('/').length;
     if (/^(package\.json|requirements[\w.-]*\.txt|pyproject\.toml|Pipfile|uv\.lock|go\.mod|pom\.xml|build\.gradle(\.kts)?|gradle-wrapper\.properties|runtime\.txt|\.python-version|\.nvmrc|\.node-version|Dockerfile|app\.json|schema\.prisma|Procfile)$/.test(base) && depth <= 3) return true;
     if (/^(docker-)?compose(\.[\w-]+)?\.ya?ml$/.test(base) && depth === 1) return true;
+    if (p === '.gitignore') return true;  // which files CI won't have
     // CI files: whether the project already starts a database for its tests
     if (/^(\.gitlab-ci\.ya?ml|bitbucket-pipelines\.yml|Jenkinsfile)$/.test(base) && depth === 1 || /^\.github\/workflows\/[^/]+\.ya?ml$/.test(p)) return true;
     if (/^(\.env(\.[\w-]+)*\.(example|sample|template|dist|defaults)|env\.example|example\.env|\.env\.[\w-]*sample)$/.test(base) && depth <= 2) return true;
@@ -3285,7 +3323,7 @@ fi
     return /\.(py|m?[jt]sx?|cjs|go|java|kt)$/.test(base) && !/\.(min|d)\.[jt]s$/.test(base);
   }
 
-  const api = { PYVERS, TEST_SVCS, readiness, readinessWants, RD_PRUNE, RD_LIMITS, generate, install, normalize, combos, verification, query, choose, strategyOf, DEFAULTS, ADDONS, LANGS, FWS, CIS, DEPLOYS, REGS, VERSIONS: V, TRIVY_FLAGS };
+  const api = { daemonStart, PYVERS, TEST_SVCS, readiness, readinessWants, RD_PRUNE, RD_LIMITS, generate, install, normalize, combos, verification, query, choose, strategyOf, DEFAULTS, ADDONS, LANGS, FWS, CIS, DEPLOYS, REGS, VERSIONS: V, TRIVY_FLAGS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PipelinePass = api;
 })(this);

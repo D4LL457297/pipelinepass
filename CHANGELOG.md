@@ -50,6 +50,16 @@ first deploy.
     it starts. The fix shown: `_ = godotenv.Load()`, or for viper, ignore the missing file and read the
     environment. Found in two Benchmark 4 projects and two earlier ones; apps that check for the file first, or
     load another file that's committed, aren't flagged.
+  - A Node.js app that reads its settings with the `config` package, when `config/default.json` (and the
+    like) isn't committed or is in `.gitignore`: CI and the image don't have it, so `config.get()` stops the app.
+    Stopped before the deploy, naming the settings it reads, with the fix: commit the file without secrets and
+    map each setting to an environment variable in `config/custom-environment-variables.json`. The page reads
+    the top-level `.gitignore` for this (never the settings files themselves).
+- **A start script that runs the app in the background.** `pm2 start` and `forever start` hand the app to a
+  daemon and return, so the container's main process ends and the container stops. The page now starts the
+  file they name (`node src/index.js`) and says why; you can still change it under Customize. With the start
+  command left at `npm start`, the readiness check stops it with that fix. `pm2-runtime`, `pm2-docker` and
+  `--no-daemon` stay in the foreground and are left alone.
   - Django's SQLite setting (`django.db.backends.sqlite3`) counts as SQLite: data lost on every deploy unless
     it's on a volume.
 - **"Fix an error": npm 11 and older lockfiles.** "Missing: … from lock file" when `npm install` works on your

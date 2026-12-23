@@ -88,6 +88,8 @@ failed, from the job logs:
 | The app: redirects plain HTTP to HTTPS in production (302) | the-example-app.nodejs | None: correct behind HTTPS; counted as a miss, as answered before the run |
 | The project: Django 1.10 pinned, which imports `distutils` (removed in Python 3.12) | django-realworld | Stopped by the readiness check, with the upgrade to make |
 | A Go app that exits when its `.env` file is missing (the file holds secrets, so it's never in the image) | amitshekhariitbhu, Massad | Stopped before the deploy, with the code change (`_ = godotenv.Load()`, or viper reading the environment). Also true of two earlier cases: bxcodec/go-clean-arch, zhashkevych/todo-app |
+| `npm start` runs `pm2 start`, which returns at once (the container stops) | danielfsousa | The page starts the file pm2 names (`node src/index.js`); with `npm start` kept, readiness stops it with that fix. It still needs MongoDB and its settings |
+| Settings read with the `config` package from a `config/default.json` that's in `.gitignore` | devconnector | Stopped before the deploy, naming the settings and the fix (`custom-environment-variables.json`). It still needs MongoDB |
 | A database, keys or settings PipelinePass doesn't provide | 4 others | Named by the readiness check, as before; MongoDB for CI tests is now available for Node.js and Python |
 
 The 0.16.0-dev runs are on the same 20 after fixes made from them, so they are *not* an independent measure:
