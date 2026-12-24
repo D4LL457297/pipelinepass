@@ -129,8 +129,9 @@ jobs:
           helm upgrade --install kg-sample out/chart --namespace kg --create-namespace \
             --set image.repository=kg-sample --set image.tag=ci --atomic --wait --timeout 5m
           kubectl -n kg get deploy,pods,svc,ingress,hpa
-          # five minutes for the probe's own image to download and start (kubectl's default is one)
-          kubectl -n kg run probe --rm -i --restart=Never --pod-running-timeout=5m --image=curlimages/curl:8.11.1 -- curl -fsS --retry 5 --retry-connrefused http://kg-sample/ \
+          # Called through the Service from the cluster's node, which has curl: no other image to download
+          ip=$(kubectl -n kg get svc kg-sample -o jsonpath='{.spec.clusterIP}')
+          docker exec kg-control-plane curl -fsS --max-time 10 --retry 5 --retry-connrefused "http://$ip/" \
             || { kubectl -n kg get events --sort-by=.lastTimestamp | tail -30; exit 1; }
 
   frameworks:
