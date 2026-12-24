@@ -129,7 +129,9 @@ jobs:
           helm upgrade --install kg-sample out/chart --namespace kg --create-namespace \
             --set image.repository=kg-sample --set image.tag=ci --atomic --wait --timeout 5m
           kubectl -n kg get deploy,pods,svc,ingress,hpa
-          kubectl -n kg run probe --rm -i --restart=Never --image=curlimages/curl:8.11.1 -- curl -fsS --retry 5 --retry-connrefused http://kg-sample/
+          # five minutes for the probe's own image to download and start (kubectl's default is one)
+          kubectl -n kg run probe --rm -i --restart=Never --pod-running-timeout=5m --image=curlimages/curl:8.11.1 -- curl -fsS --retry 5 --retry-connrefused http://kg-sample/ \
+            || { kubectl -n kg get events --sort-by=.lastTimestamp | tail -30; exit 1; }
 
   frameworks:
     name: Real build and run (${{ matrix.sample }})
