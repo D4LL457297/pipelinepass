@@ -36,7 +36,9 @@ const sample = process.argv[2], S = SAMPLES[sample];
 if (!S) throw new Error('usage: node tests/test-db.mjs ' + Object.keys(SAMPLES).join('|'));
 const lang = S.lang, src = path.join(root, 'examples', sample);
 let failed = 0;
-const check = (ok, what) => { console.log((ok ? 'PASS: ' : 'FAIL: ') + sample + ': ' + what); if (!ok) failed++; };
+const check = (ok, what) => { console.log((ok ? 'PASS: ' : 'FAIL: ') + sample + ': ' + what); if (!ok) { failed++; services(); } };
+// After a failed check: is each service still running, how did it end, and what did it log last (test logins only)
+const services = () => { for (const n of started) { const s = docker('inspect', '-f', '{{.State.Status}}, exit code {{.State.ExitCode}}, out of memory {{.State.OOMKilled}}, {{.State.Error}}', n); if (s.status !== 0) continue; const l = docker('logs', '--tail', '40', n); console.log('--- ' + n + ': ' + s.stdout.trim() + '\n' + (l.stdout + l.stderr).slice(-6000)); } };
 const docker = (...a) => spawnSync('docker', a, { encoding: 'utf8' });
 const tag = 'ppdb' + process.pid, started = [], nets = [];
 const copy = () => { const d = fs.mkdtempSync(path.join(os.tmpdir(), tag + '-')); fs.cpSync(src, d, { recursive: true }); return d; };
