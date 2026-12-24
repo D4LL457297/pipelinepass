@@ -1,7 +1,7 @@
 // First-deployment failures found in real projects (tests/realworld, Benchmark 4), each turned into a rule:
 // what the generated files do, and what the readiness check says before the first deploy.
 //   node tools/test-first-deploy.mjs
-import { createRequire } from 'module';
+import { createRequire } from 'module'; import fs from 'fs';
 const require = createRequire(import.meta.url);
 const K = require('../gen.js');
 let failed = 0;
@@ -466,6 +466,13 @@ const has = (r, label) => r.checks.find(x => x.label === label || (label instanc
 // ---- Next.js: next.config.ts needs TypeScript again when the app starts
 { const D = K.generate({ lang: 'node', fw: 'next' }).files.Dockerfile, a = D.indexOf('cp -rL node_modules/typescript'), b = D.indexOf('npm prune'), z = D.indexOf('cp -r /tmp/typescript');
   check(a > 0 && a < b && b < z && z < D.lastIndexOf('\nFROM ') && !/\/tmp\/typescript/.test(K.generate({ lang: 'node', fw: 'nest' }).files.Dockerfile), 'Next.js: TypeScript survives the pruning, for next.config.ts'); }
+
+// ---- every project file the rules look at is one the scanner reads
+{ const src = fs.readFileSync(new URL('../gen.js', import.meta.url), 'utf8'), names = new Set([...src.matchAll(/\btxt\('([^']+)'\)/g)].map(m => m[1])), missing = [...names].filter(n => !K.readinessWants(n, 10));
+  check(names.size > 8 && !missing.length, 'every file a rule reads is read by the scanner' + (missing.length ? ', except ' + missing.join(', ') : ' (' + names.size + ')'));
+  check(['base', 'production', 'prod', 'dev', 'common', 'local'].every(n => K.readinessWants('requirements/' + n + '.txt', 10)) && !K.readinessWants('notes/base.txt', 10) && !K.readinessWants('.env', 10), 'requirements/*.txt is read; other text files and .env aren\'t');
+  const inc = K.reqIncludes('requirements/web/a.txt', '-r ../base.txt # c\n-rb.txt\n--constraint=c.txt\n-r ../../../x.txt\n-r /etc/x.txt\n-r https://u:p@h.example/r.txt\n# -r no.txt\nrequests\n--requirement\n').map(x => x.to || (x.url ? x.raw : 'outside'));
+  check(inc.join() === 'requirements/base.txt,requirements/web/b.txt,requirements/web/c.txt,outside,outside,https://h.example/r.txt', 'includes are found from the including file\'s folder, stay in the project, and hide logins'); }
 
 console.log(failed ? failed + ' failed' : 'all passed');
 process.exit(failed ? 1 : 0);

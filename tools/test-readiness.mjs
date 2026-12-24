@@ -88,6 +88,13 @@ async function drop(page, dir) {
     return window.ppReadiness();
   }, path.basename(dir));
 }
+// A real folder chosen through the page's own <input webkitdirectory>: the browser walks it, the page reads it
+async function choose(page, dir) {
+  await page.evaluate(() => { document.getElementById('found').textContent = ''; });
+  await page.locator('#drop-input').setInputFiles(dir);
+  await page.waitForFunction(() => document.getElementById('found').textContent && !document.getElementById('rdy').hidden, null, { timeout: 20000 });
+  return page.evaluate(() => { const r = window.ppReadiness(); return { start: ppState().start, verdict: r.verdict, first: r.first && r.first.label, checks: r.checks.map(x => [x.label, x.status, x.detail]) }; });
+}
 async function newPage(dir) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   const errors = []; page.on('pageerror', e => errors.push(e.message));
@@ -138,6 +145,48 @@ try {
     const box = await page.locator('#rdy-first').textContent();
     check(/^First likely blocker: PostgreSQL connection \(configuration\)/.test(box) && /After that: /.test(box) && !(await row(page, 'Project scan')), 'Django with only settings missing: PostgreSQL first, the rest after it, no scan row');
     await page.close(); }
+
+  // Real folder selection: what the scanner reads must reach the rules
+  { const FA = { 'main.py': 'from fastapi import FastAPI\napp = FastAPI()\n' }, GIT = 'fastapi\nuvicorn\nsix @ git+https://example.org/a.git\n', OK = 'fastapi\nuvicorn\n';
+    const pages = async (name, files, want, what) => { const d = make('pick-' + name, files), { page, errors } = await newPage(d); const r = await choose(page, d);
+      check(want(r) && !errors.length, 'folder upload, ' + (what || name) + ': ' + r.verdict + ', ' + (r.first || 'no blocker')); await page.close(); };
+    const lab = l => r => r.checks.some(x => x[0] === l), first = l => r => r.first === l && r.verdict !== 'ready', clean = r => !r.first && r.verdict === 'ready';
+    await pages('direct', { ...FA, 'requirements.txt': GIT }, first('Packages from Git'), 'a Git package in requirements.txt');
+    await pages('base', { ...FA, 'requirements.txt': '-r requirements/base.txt\n', 'requirements/base.txt': GIT }, first('Packages from Git'), 'the same in requirements/base.txt');
+    await pages('base-ok', { ...FA, 'requirements.txt': '-r requirements/base.txt\n', 'requirements/base.txt': OK }, clean, 'ordinary packages in requirements/base.txt');
+    await pages('chain', { ...FA, 'requirements.txt': '-rrequirements/production.txt\n', 'requirements/production.txt': '--requirement=./common/web.txt\n', 'requirements/common/web.txt': '-r ../base.txt\n', 'requirements/base.txt': GIT }, first('Packages from Git'), 'a chain of includes, each from its own folder');
+    await pages('dev', { ...FA, 'requirements.txt': '-r requirements/base.txt\n', 'requirements/base.txt': OK, 'requirements/dev.txt': '-r base.txt\npsycopg2\nx @ git+ssh://git@example.org/x.git\n' }, clean, 'a Git package and a database driver only in requirements/dev.txt');
+    await pages('dev-import', { 'main.py': 'import yaml\nfrom fastapi import FastAPI\napp = FastAPI()\n', 'requirements.txt': '-r requirements/base.txt\n', 'requirements/base.txt': OK, 'requirements/dev.txt': 'PyYAML\n' }, lab('Packages the image doesn\'t install'), 'an import only requirements/dev.txt has');
+    await pages('driver', { ...FA, 'db.py': 'import os, psycopg2\ndb = psycopg2.connect(os.environ["DATABASE_URL"])\n', 'requirements.txt': '-r requirements/prod.txt\n', 'requirements/prod.txt': OK + 'psycopg2\n' }, first('PostgreSQL connection'), 'a database driver in requirements/prod.txt');
+    await pages('pins', { ...FA, 'pyproject.toml': '[project]\nname = "x"\ndependencies = ["fastapi", "uvicorn"]\n', 'requirements/base.txt': 'fastapi==0.115.0\nuvicorn==0.30.0\n' }, r => !r.first && lab('Pinned versions not used')(r), 'pins in requirements/base.txt beside a pyproject.toml');
+    await pages('loop', { ...FA, 'requirements.txt': '-r requirements/a.txt\n', 'requirements/a.txt': OK + '-r b.txt\n', 'requirements/b.txt': '-r a.txt\n' }, first('Requirements files include each other'), 'files that include each other');
+    await pages('twice', { ...FA, 'requirements.txt': '-r requirements/a.txt\n-r requirements/b.txt\n', 'requirements/a.txt': OK + '-r c.txt\n', 'requirements/b.txt': '-r c.txt\n', 'requirements/c.txt': 'six\n' }, clean, 'one file included twice, which pip accepts');
+    await pages('missing', { ...FA, 'requirements.txt': OK + '-r requirements/nope.txt\n' }, first('Requirements file not found'), 'an included file that isn\'t there');
+    await pages('up', { ...FA, 'requirements.txt': OK + '-r ../shared.txt\n' }, first('Requirements file not found'), 'an included file outside the project');
+    await pages('elsewhere', { ...FA, 'requirements.txt': '-r reqs/prod.txt\n', 'reqs/prod.txt': OK }, first('Requirements file outside requirements/'), 'an included file the image build doesn\'t keep');
+    await pages('constraint', { ...FA, 'requirements.txt': OK + '-c requirements/limits.txt\n', 'requirements/limits.txt': 'psycopg2==2.9\n' }, clean, 'a constraints file: limits, not packages');
+    await pages('big', { ...FA, 'requirements.txt': '-r requirements/base.txt\n', 'requirements/base.txt': OK + '# ' + 'x'.repeat(270000) + '\n' }, r => r.verdict !== 'ready' && r.checks.some(x => /requirements\/base\.txt/.test(x[2])), 'an included file too large to read: never ready');
+    // .env is never opened, even when a requirements file names it
+    { const d = make('pick-env', { ...FA, 'requirements.txt': OK + '-r .env\n', '.env': 'SECRET=' + SECRET + '\n' }), { page } = await newPage(d), at = opened.length; await page.click('.mswitch button[data-mode="easy"]'); await drop(page, d);
+      check(!opened.slice(at).includes('.env'), 'a requirements file that names .env: it still isn\'t opened'); await page.close(); }
+
+    // Django: only the entry point that is started can give a setting its value
+    const st = n => 'import os\nos.environ.setdefault("DJANGO_SETTINGS_MODULE", "demo.settings")\nfrom django.core.' + n + ' import get_' + n + '_application\n', EN = 'os.environ.setdefault("SECRET_KEY", "x")\n', run = n => 'application = get_' + n + '_application()\n';
+    const dj = o => ({ 'requirements.txt': 'django\ngunicorn\nuvicorn\n', 'manage.py': 'import django\n', 'demo/__init__.py': '', 'demo/settings.py': 'import os\nSECRET_KEY = os.environ["SECRET_KEY"]\n', 'demo/wsgi.py': st('wsgi') + run('wsgi'), 'demo/asgi.py': st('asgi') + run('asgi'), ...o });
+    const need = r => /demo\.wsgi$/.test(r.start) && /SECRET_KEY/.test(r.first || ''), free = r => /demo\.wsgi$/.test(r.start) && !r.first;
+    await pages('dj-none', dj({}), need, 'SECRET_KEY with no value anywhere');
+    await pages('dj-before', dj({ 'demo/wsgi.py': st('wsgi') + EN + run('wsgi') }), free, 'set in the started wsgi.py, before Django loads');
+    await pages('dj-after', dj({ 'demo/wsgi.py': st('wsgi') + run('wsgi') + EN }), need, 'set there after Django has loaded');
+    await pages('dj-imported', dj({ 'demo/wsgi.py': 'from demo import settings\n' + st('wsgi') + EN + run('wsgi') }), need, 'set there after the settings were imported');
+    await pages('dj-asgi', dj({ 'demo/asgi.py': st('asgi') + EN + run('asgi') }), need, 'set only in asgi.py, which isn\'t started');
+    await pages('dj-other', dj({ 'other/asgi.py': st('asgi') + EN + run('asgi') }), need, 'set only in another project\'s asgi.py');
+    await pages('dj-other-wsgi', dj({ 'other/wsgi.py': st('wsgi') + EN + run('wsgi') }), need, 'set only in another project\'s wsgi.py');
+    await pages('dj-settings', dj({ 'demo/settings.py': 'import os\n' + EN + 'SECRET_KEY = os.environ["SECRET_KEY"]\n' }), free, 'set in the settings before it is read');
+    // the same files, started through ASGI: the answers swap
+    { const d = make('pick-dj-asgi-run', dj({ 'demo/asgi.py': st('asgi') + EN + run('asgi') })), { page } = await newPage(d); await choose(page, d);
+      const lbl = async v => { await page.evaluate(v => { const i = document.getElementById('f-start'); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); }, v); await page.waitForTimeout(500); return page.evaluate(() => (window.ppReadiness().first || {}).label || ''); };
+      check(await lbl('uvicorn demo.asgi:application --host 0.0.0.0 --port 8000') === '' && /SECRET_KEY/.test(await lbl('gunicorn --bind 0.0.0.0:8000 demo.wsgi')), 'started with uvicorn demo.asgi, its value counts; with gunicorn demo.wsgi it doesn\'t'); await page.close(); }
+  }
 
   // Python entry points in the places larger projects put them. Each command was also started for real.
   { const fa = 'from fastapi import FastAPI\n', R = { 'requirements.txt': 'fastapi\nuvicorn\n' }, FL = { 'requirements.txt': 'flask\ngunicorn\n' };

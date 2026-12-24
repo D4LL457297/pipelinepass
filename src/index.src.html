@@ -1962,11 +1962,11 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
     if (lang === 'python') {
       // requirements.txt with the files it includes (-r requirements/prod.txt, and theirs), up to 8
       let req = await read('requirements.txt');
-      const incs = [...req.matchAll(/^\s*(?:-r|--requirement)\s+(\S+)/gm)].map(m => m[1]);
+      const more = (from, t) => K.reqIncludes(from, t).filter(x => x.to && !x.constraint && !/(^|\/)\./.test(x.to)).map(x => x.to), incs = more('requirements.txt', req);
       for (let i = 0; i < incs.length && i < 8; i++) {
-        const p = incs[i].replace(/^\.\//, ''), t = (await readP(p)) || '', base = p.includes('/') ? p.slice(0, p.lastIndexOf('/') + 1) : '';
+        const p = incs[i], t = (await readP(p)) || '';
         req += '\n' + t;
-        for (const m of t.matchAll(/^\s*(?:-r|--requirement)\s+(\S+)/gm)) incs.push(base + m[1].replace(/^\.\//, ''));
+        for (const x of more(p, t)) if (!incs.includes(x)) incs.push(x);
       }
       // What the app is installed with decides the framework; then anything else the project lists (dev groups, other
       // requirements files), where a Flask used only by the tests can no longer win over the app's own FastAPI
