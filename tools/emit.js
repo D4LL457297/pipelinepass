@@ -84,7 +84,7 @@ if (what === 'lint') {
   fs.writeFileSync(path.join(out, 'test-strict.sh'), 'set -e\n' + strict.join('\n') + '\n');
   const gl = KG.generate(Object.assign({ ci: 'github', lang }, S)).files['.github/workflows/ci.yml'].split('\n');
   const gcmds = gl.slice(gl.indexOf('  test:'), gl.indexOf('  build:')).filter(l => l.startsWith('      - run: ')).map(l => l.slice(13));
-  fs.writeFileSync(path.join(out, 'test-github.sh'), 'set -e\n' + gcmds.join('\n') + '\n');
+  fs.writeFileSync(path.join(out, 'test-github.sh'), 'set -e\n' + (g.config.buildtools ? 'apk add --no-cache git python3 make g++  # GitHub\'s runner has these; the image that stands in for it here doesn\'t\n' : '') + gcmds.join('\n') + '\n');
   fs.writeFileSync(path.join(out, 'meta.env'), [
     'TEST_IMAGE=' + image, 'PORT=' + g.config.port, 'SAMPLE_DIR=' + path.relative(path.join(__dirname, '..'), dir),
     'TRIVY_VERSION=' + KG.VERSIONS.trivy, 'TRIVY_FLAGS="' + KG.TRIVY_FLAGS + '"', ''].join('\n'));

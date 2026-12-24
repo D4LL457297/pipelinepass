@@ -15,10 +15,12 @@ Node.js projects:
 - **Named before the first build**: an install script that needs the Git repository, scripts that call a package manager the
   image doesn't have, a `devEngines` rule that stops npm, packages from the workspace around the folder, and packages that can't
   be installed on Node.js 24 or Alpine Linux.
+- **Next.js apps with a `next.config.ts` start.** `next start` needs TypeScript to read that file, and the image had dropped it
+  with the other development packages, so the app stopped at startup. This is `create-next-app`'s usual layout.
 - **`next.config` that loads a development package** is reported: `next start` reads it again, without those packages.
 - **A top folder that only holds other apps** is recognised, and the report lists the folders to choose from.
 
-Projects that install with npm and need none of this get exactly the same files as before.
+Apart from Next.js, projects that install with npm and need none of this get exactly the same files as before.
 
 ## Unreleased (0.16.3)
 

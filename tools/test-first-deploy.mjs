@@ -500,6 +500,10 @@ const has = (r, label) => r.checks.find(x => x.label === label || (label instanc
     check(blocks(nd(pj, { ...code, 'yarn.lock': yl('    other "1"\n') }, { fw: 'next', pm: 'yarn@1' }), 'Development packages') && !nd(pj, { ...code, 'yarn.lock': yl('    webpack "5"\n') }, { fw: 'next', pm: 'yarn@1' }).first, 'yarn.lock: a development package that a runtime one needs too stays in the image');
     check(blocks(nd(pj, { ...code, 'package-lock.json': nl(true) }, { fw: 'next' }), 'Development packages') && !nd(pj, { ...code, 'package-lock.json': nl(false) }, { fw: 'next' }).first, 'package-lock.json: the same');
     check(nd({}, { 'yarn.lock': 'a@1:\n  resolved "https://npm.corp.example/a"\n' }, { pm: 'yarn@1' }).checks.some(x => x.label === 'Packages from npm.corp.example'), 'yarn.lock: packages from another registry are named'); }
+  for (const x of [{}, { pm: 'pnpm@10' }, { pm: 'yarn@1' }, { srcfirst: true }]) {
+    const D = K.generate({ lang: 'node', fw: 'next', ...x }).files.Dockerfile, a = D.indexOf('cp -rL node_modules/typescript'), b = D.search(/npm prune|pnpm prune|--production/), z = D.indexOf('cp -r /tmp/typescript');
+    check(a > 0 && a < b && b < z && z < D.lastIndexOf('\nFROM ') && !/\/tmp\/typescript/.test(K.generate({ lang: 'node', fw: 'nest', ...x }).files.Dockerfile), 'Next.js, ' + JSON.stringify(x) + ': TypeScript survives the pruning, for next.config.ts'); }
+  check(blocks(nd({ dependencies: { express: '4', bcrypt: '3.0.1' } }, L), 'bcrypt 3.0.1') && !nd({ dependencies: { express: '4', bcrypt: '^5.1.1' } }, L).first && K.nodeNeeds({ dependencies: { bcrypt: '^4.0.1' } }, 'express').tools && !K.nodeNeeds({ dependencies: { bcrypt: '^5.1.1' } }, 'express').tools, 'bcrypt: 3 can\'t be compiled for Node.js 24, 4 needs a compiler, 5 neither');
   // folders
   const sub = (d, dep) => ({ [d + '/package.json']: JSON.stringify({ scripts: { start: 'x' }, dependencies: { [dep]: '1' } }) });
   r = rd({ lang: 'node', fw: 'generic' }, { 'package.json': '{"name":"root","devDependencies":{"husky":"9"}}', ...sub('apps/server', 'fastify'), ...sub('apps/web', 'next') }, { startFound: false });

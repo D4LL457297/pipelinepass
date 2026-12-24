@@ -167,7 +167,7 @@
       L.gh = ['      - uses: actions/setup-node@v5', '        with:', '          node-version: 24', '          package-manager-cache: false  # pnpm is installed below',
         '      - uses: actions/cache@v4', '        with:', '          path: ~/.local/share/pnpm/store', "          key: pnpm-${{ hashFiles('pnpm-lock.yaml') }}"];
       L.bbCache = null; L.jenkinsVols = ['pipelinepass-pnpm:/root/.local/share/pnpm'];
-      L.glCache = { vars: [], key: 'pnpm-lock.yaml', paths: ['.pnpm-store/'], swap: [inst, inst + ' --store-dir .pnpm-store'] };
+      L.glCache = { vars: [], key: 'pnpm-lock.yaml', paths: ['node_modules/.pnpm-store/'], swap: [inst, inst + ' --store-dir node_modules/.pnpm-store'] };  // in node_modules, where linters and test runners don't look
     } else {
       const inst = 'yarn install --frozen-lockfile';
       L.setup = () => tools.concat(inst);
@@ -762,6 +762,9 @@
   }
 
   // ---------------------------------------------------------------- Docker
+  // next start reads next.config.ts again and needs TypeScript for it, which is usually a development package
+  const TS_KEEP = ['# next start reads next.config.ts again, and needs your TypeScript for it: kept when development packages go', 'RUN if [ -f next.config.ts ] && [ -d node_modules/typescript ]; then cp -rL node_modules/typescript /tmp/typescript; fi'];
+  const TS_BACK = ['RUN if [ -d /tmp/typescript ] && [ ! -e node_modules/typescript ]; then cp -r /tmp/typescript node_modules/typescript; fi'];
   function dockerfile(c) {
     const p = c.port;
     const cmd = c.start ? JSON.stringify(c.start.split(/\s+/)).replace(/","/g, '", "') : '';
@@ -778,20 +781,21 @@
         'RUN ' + ({ npm: 'npm ci', pnpm: 'CI=true pnpm install --frozen-lockfile', yarn: 'yarn install --frozen-lockfile' })[pm],
         ts ? '# TypeScript (a tsconfig.json and a build script) is compiled; plain JavaScript skips this' : '',
         'RUN ' + (ts ? 'if [ -f tsconfig.json ]; then ' + bld + '; fi' : bld),
+        ].concat(c.fw === 'next' ? TS_KEEP : [], [
         '# Only what the app needs to run is kept',
-        'RUN ' + ({ npm: 'npm prune --omit=dev --ignore-scripts', pnpm: 'CI=true pnpm prune --prod --ignore-scripts', yarn: 'yarn install --frozen-lockfile --production --ignore-scripts --prefer-offline' })[pm] + ' && mkdir -p node_modules', '',
+        'RUN ' + ({ npm: 'npm prune --omit=dev --ignore-scripts', pnpm: 'CI=true pnpm prune --prod --ignore-scripts', yarn: 'yarn install --frozen-lockfile --production --ignore-scripts --prefer-offline' })[pm] + ' && mkdir -p node_modules'], c.fw === 'next' ? TS_BACK : [], ['',
         'FROM node:24-alpine', 'ENV NODE_ENV=production PORT=' + p + (c.fw === 'next' ? ' NEXT_TELEMETRY_DISABLED=1' : ''), 'WORKDIR /app',
         'COPY --from=build /app ./'], c.fw === 'next' ? ['# Next.js writes its cache under .next at run time', 'COPY --from=build --chown=1000:1000 /app/.next ./.next'] : [], [
         '# Numeric UID so Kubernetes runAsNonRoot can verify it (uid 1000 = "node")', 'USER 1000',
-        'EXPOSE ' + p, 'CMD ' + cmd, '']).filter((x, i, a) => x !== '' || a[i + 1] === undefined || /^FROM/.test(a[i + 1])).join('\n');
+        'EXPOSE ' + p, 'CMD ' + cmd, ''])).filter((x, i, a) => x !== '' || a[i + 1] === undefined || /^FROM/.test(a[i + 1])).join('\n');
     }
     if (c.lang === 'node' && (F.build || c.fw === 'generic')) return [
       // Next.js and NestJS compile at build time: install everything, build, then drop the dev dependencies.
       // "Other" does the same when package.json has a build script (TypeScript apps), and skips it otherwise.
       '# syntax=docker/dockerfile:1',
       'FROM node:24-alpine AS build', 'WORKDIR /app'].concat(c.fw === 'next' ? ['ENV NEXT_TELEMETRY_DISABLED=1'] : [], c.buildtools ? ['# Git and a compiler, for the packages that need them. Not in the final image.', 'RUN ' + NODE_TOOLS] : [], [
-      'COPY package.json package-lock.json ./', 'RUN npm ci', 'COPY . .',
-      'RUN npm run build' + (F.build ? '' : ' --if-present') + ' && npm prune --omit=dev', '',
+      'COPY package.json package-lock.json ./', 'RUN npm ci', 'COPY . .'], c.fw === 'next' ? TS_KEEP : [], [
+      'RUN npm run build' + (F.build ? '' : ' --if-present') + ' && npm prune --omit=dev'], c.fw === 'next' ? TS_BACK : [], ['',
       'FROM node:24-alpine', 'ENV NODE_ENV=production PORT=' + p + (c.fw === 'next' ? ' NEXT_TELEMETRY_DISABLED=1' : ''), 'WORKDIR /app',
       'COPY --from=build /app ./'], c.fw === 'next' ? ['# Next.js writes its cache under .next at run time', 'COPY --from=build --chown=1000:1000 /app/.next ./.next'] : [], [
       '# Numeric UID so Kubernetes runAsNonRoot can verify it (uid 1000 = "node")', 'USER 1000',
@@ -894,7 +898,7 @@
     if (c.deploy !== 'helm' && c.deploy !== 'none') common.push('deploy/', '.flyctl/', 'ecs/', 'fly.toml');
     if (oidc(c) && c.deploy === 'cloudrun') common.push('gha-creds-*.json');
     const extra = {
-      node: ['node_modules', 'coverage', '.npm'].concat(pmName(c) === 'pnpm' ? ['.pnpm-store'] : pmName(c) === 'yarn' ? ['.yarn-cache'] : []),
+      node: ['node_modules', 'coverage', '.npm'].concat(pmName(c) === 'yarn' ? ['.yarn-cache'] : []),
       python: ['__pycache__', '*.pyc', '.venv', 'venv', '.pytest_cache', '.ruff_cache'],
       go: ['bin/', 'vendor/'],
       java: c.fw === 'gradle' ? ['build/', '.gradle'] : ['target/', '.mvn/wrapper/maven-wrapper.jar']
@@ -2944,7 +2948,7 @@ fi
     // Express with npm installs without the project's prepare script (usually husky)
     const hooks = ['preinstall', 'install', 'postinstall'].concat(fw === 'express' ? [] : 'prepare').filter(k => typeof sc[k] === 'string')
       .map(k => ({ k, parts: sc[k].split(/&&|;/).map(x => x.trim()).filter(x => x && !/\|\|/.test(x) && !/^(husky\b|npx (-y |--yes )?(only-allow|husky|simple-git-hooks|lefthook)\b|simple-git-hooks|lefthook\b|is-ci\b|echo\b|exit 0|true$)/.test(x)) }));
-    const git = hooks.find(h => h.parts.some(x => /^git\s/.test(x))), nat = NODE_NATIVE.find(d => deps[d]);
+    const git = hooks.find(h => h.parts.some(x => /^git\s/.test(x))), nat = NODE_NATIVE.find(d => deps[d]) || (/^[\^~]?4\./.test(deps.bcrypt || '') ? 'bcrypt 4' : '');
     const repo = hooks.find(h => h.parts.some(x => /^git\s+(config(?!\s+--(global|system))|submodule|rev-parse|log|describe|update-index)\b/.test(x)));
     const src = hooks.find(h => h.parts.some(x => !/^git\s/.test(x)));
     return { src: src ? 'its ' + src.k + ' script (' + sc[src.k] + ')' : /^\s*(legacy-peer-deps|force|registry|@[\w-]+:registry|install-strategy|omit|node-linker)\s*=/m.test(npmrc || '') ? 'its .npmrc settings' : '',
@@ -3071,6 +3075,7 @@ fi
       if (nn.src && pmn === 'npm' && !c.srcfirst && c.fw !== 'express') warn('build', 'Install script runs before your source is there', 'Installing runs ' + nn.src + ', and the image build installs your packages before it copies your source. If the script reads your files, turn on Copy source first under Customize.');
       // Packages that can't be installed on Node.js 24, or on Alpine Linux, which the image uses
       const dead = ['node-sass', 'fibers', 'grpc'].find(d => pdeps[d]), cv = /^[\^~]?[12]\./.test(prod.canvas || '');
+      if (/^[\^~]?[0-3]\./.test(pdeps.bcrypt || '')) no('dependencies', 'bcrypt ' + pdeps.bcrypt + ' on Node.js 24', 'bcrypt before version 4 can\'t be compiled for Node.js 24, so installing your packages stops there.', 'Update bcrypt to version 5 or newer.');
       if (dead) no('dependencies', dead + ' on Node.js 24', dead + ' is no longer maintained and can\'t be compiled for Node.js 24, so installing your packages stops there.', 'Replace it with ' + { 'node-sass': 'sass', fibers: 'async functions', grpc: '@grpc/grpc-js' }[dead] + '.');
       if (cv) warn('dependencies', 'canvas ' + prod.canvas, 'canvas before version 3 has no ready-made build for Alpine Linux, which the image uses, and compiling it needs graphics libraries that aren\'t there.', { blocks: true });
       // next start reads next.config again, in an image without the development packages
