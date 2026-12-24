@@ -149,8 +149,37 @@
   // The language as this config uses it: Gradle swaps the build tool, image and caches.
   // Python follows the project's version (pyver) where PipelinePass has one: the CI image, setup-python and labels.
   const PYVERS = ['3.12', '3.13', '3.14'], PYDEF = '3.12';
+  // Node.js: the project's own package manager, by its lockfile. Yarn 2 and later, and Bun, aren't here yet.
+  const PMS = ['npm', 'pnpm@8', 'pnpm@9', 'pnpm@10', 'pnpm@11', 'pnpm@12', 'yarn@1'];
+  const pmName = c => c.pm.split('@')[0], pmLock = c => ({ npm: 'package-lock.json', pnpm: 'pnpm-lock.yaml', yarn: 'yarn.lock' })[pmName(c)];
+  const NODE_TOOLS = 'apk add --no-cache git python3 make g++';
+  // The test script, read without npm: npm refuses to run at all where devEngines names another package manager
+  const nodeTest = (pm, nt) => 'case "$(node -p "(require(\'./package.json\').scripts || {}).test || \'\'")" in ""|*"no test specified"*) ' + nt + ' ;; *) ' + pm + ' test ;; esac';
+  const nodeL = c => {
+    const pm = pmName(c), L = {}, tools = c.buildtools && c.ci !== 'github' ? [NODE_TOOLS] : [];  // GitHub's runners have them
+    if (pm === 'npm') { if (tools.length) L.setup = () => tools.concat('npm ci'); return L; }
+    L.test = nt => [nodeTest(pm, nt)];
+    if (pm === 'pnpm') {
+      const inst = 'pnpm install --frozen-lockfile';
+      // Jenkins mounts the workspace: the store is named, or pnpm would put it in the workspace
+      L.setup = () => tools.concat('npm install -g ' + c.pm, inst + (c.ci === 'jenkins' ? ' --store-dir /root/.local/share/pnpm/store' : ''));
+      L.lint = ['pnpm run --if-present lint'];
+      L.gh = ['      - uses: actions/setup-node@v5', '        with:', '          node-version: 24', '          package-manager-cache: false  # pnpm is installed below',
+        '      - uses: actions/cache@v4', '        with:', '          path: ~/.local/share/pnpm/store', "          key: pnpm-${{ hashFiles('pnpm-lock.yaml') }}"];
+      L.bbCache = null; L.jenkinsVols = ['pipelinepass-pnpm:/root/.local/share/pnpm'];
+      L.glCache = { vars: [], key: 'pnpm-lock.yaml', paths: ['.pnpm-store/'], swap: [inst, inst + ' --store-dir .pnpm-store'] };
+    } else {
+      const inst = 'yarn install --frozen-lockfile';
+      L.setup = () => tools.concat(inst);
+      L.gh = LANGS.node.gh.map(x => x.replace('cache: npm', 'cache: yarn'));
+      L.jenkinsVols = ['pipelinepass-yarn:/usr/local/share/.cache/yarn'];
+      L.glCache = { vars: [], key: 'yarn.lock', paths: ['.yarn-cache/'], swap: [inst, inst + ' --cache-folder .yarn-cache'] };
+    }
+    return L;
+  };
   const LL = c => {
     const L = Object.assign({}, LANGS[c.lang], FWS[c.lang][c.fw].L || {});
+    if (c.lang === 'node' && c.pm) Object.assign(L, nodeL(c));
     if (c.lang === 'python' && c.pyver && c.pyver !== PYDEF) {
       const v = x => x.split(PYDEF).join(c.pyver);
       Object.assign(L, { label: v(L.label), image: v(L.image), gh: L.gh.map(v) });
@@ -193,6 +222,10 @@
       postgres: !!cfg.postgres, redis: !!cfg.redis,
       // Python's version: 3.12 unless the project needs a newer one (detected from requires-python or .python-version)
       pyver: lang === 'python' && PYVERS.includes(String(cfg.pyver)) ? String(cfg.pyver) : PYDEF,
+      // Node.js: the package manager; the source copied before installing, for install scripts that read it (prisma
+      // generate); Git and a compiler for the packages that need them
+      pm: lang === 'node' && PMS.includes(String(cfg.pm)) ? String(cfg.pm) : 'npm',
+      srcfirst: lang === 'node' && !!cfg.srcfirst && !/^(pnpm|yarn)@/.test(String(cfg.pm)), buildtools: lang === 'node' && !!cfg.buildtools,
       // A temporary PostgreSQL for the CI tests: only when switched on (the readiness check recommends it, never sets it)
       ...Object.fromEntries(Object.values(TEST_SVCS).flatMap(t => [[t.key, !!cfg[t.key] && svcFor(t, lang)], [t.ver, t.versions.includes(String(cfg[t.ver])) ? String(cfg[t.ver]) : t.def]])),
       envs: deploy !== 'none' && cfg.envs === 'staging' ? 'staging' : 'prod',
@@ -733,11 +766,30 @@
     const p = c.port;
     const cmd = c.start ? JSON.stringify(c.start.split(/\s+/)).replace(/","/g, '", "') : '';
     const F = FWS[c.lang][c.fw];
+    // pnpm and Yarn, or an install that needs the source: everything is copied, installed, built, and the
+    // development packages are dropped
+    if (c.lang === 'node' && (pmName(c) !== 'npm' || c.srcfirst)) {
+      const pm = pmName(c), ts = c.fw === 'express';
+      const bld = F.build ? pm + ' run build' : pm === 'yarn' ? 'if [ -n "$(node -p "(require(\'./package.json\').scripts || {}).build || \'\'")" ]; then yarn run build; fi' : pm + ' run --if-present build';
+      return ['# syntax=docker/dockerfile:1', 'FROM node:24-alpine AS build', 'WORKDIR /app'].concat(c.fw === 'next' ? ['ENV NEXT_TELEMETRY_DISABLED=1'] : [],
+        c.buildtools ? ['# Git and a compiler, for the packages and install scripts that need them. Not in the final image.', 'RUN ' + NODE_TOOLS] : [],
+        pm === 'pnpm' ? ['RUN npm install -g ' + c.pm] : [], [
+        '# The source comes first: the install reads its settings, patches and scripts (prisma generate, say)', 'COPY . .',
+        'RUN ' + ({ npm: 'npm ci', pnpm: 'CI=true pnpm install --frozen-lockfile', yarn: 'yarn install --frozen-lockfile' })[pm],
+        ts ? '# TypeScript (a tsconfig.json and a build script) is compiled; plain JavaScript skips this' : '',
+        'RUN ' + (ts ? 'if [ -f tsconfig.json ]; then ' + bld + '; fi' : bld),
+        '# Only what the app needs to run is kept',
+        'RUN ' + ({ npm: 'npm prune --omit=dev --ignore-scripts', pnpm: 'CI=true pnpm prune --prod --ignore-scripts', yarn: 'yarn install --frozen-lockfile --production --ignore-scripts --prefer-offline' })[pm] + ' && mkdir -p node_modules', '',
+        'FROM node:24-alpine', 'ENV NODE_ENV=production PORT=' + p + (c.fw === 'next' ? ' NEXT_TELEMETRY_DISABLED=1' : ''), 'WORKDIR /app',
+        'COPY --from=build /app ./'], c.fw === 'next' ? ['# Next.js writes its cache under .next at run time', 'COPY --from=build --chown=1000:1000 /app/.next ./.next'] : [], [
+        '# Numeric UID so Kubernetes runAsNonRoot can verify it (uid 1000 = "node")', 'USER 1000',
+        'EXPOSE ' + p, 'CMD ' + cmd, '']).filter((x, i, a) => x !== '' || a[i + 1] === undefined || /^FROM/.test(a[i + 1])).join('\n');
+    }
     if (c.lang === 'node' && (F.build || c.fw === 'generic')) return [
       // Next.js and NestJS compile at build time: install everything, build, then drop the dev dependencies.
       // "Other" does the same when package.json has a build script (TypeScript apps), and skips it otherwise.
       '# syntax=docker/dockerfile:1',
-      'FROM node:24-alpine AS build', 'WORKDIR /app'].concat(c.fw === 'next' ? ['ENV NEXT_TELEMETRY_DISABLED=1'] : [], [
+      'FROM node:24-alpine AS build', 'WORKDIR /app'].concat(c.fw === 'next' ? ['ENV NEXT_TELEMETRY_DISABLED=1'] : [], c.buildtools ? ['# Git and a compiler, for the packages that need them. Not in the final image.', 'RUN ' + NODE_TOOLS] : [], [
       'COPY package.json package-lock.json ./', 'RUN npm ci', 'COPY . .',
       'RUN npm run build' + (F.build ? '' : ' --if-present') + ' && npm prune --omit=dev', '',
       'FROM node:24-alpine', 'ENV NODE_ENV=production PORT=' + p + (c.fw === 'next' ? ' NEXT_TELEMETRY_DISABLED=1' : ''), 'WORKDIR /app',
@@ -758,16 +810,16 @@
     switch (c.lang) {
       case 'node': return [
         '# syntax=docker/dockerfile:1',
-        'FROM node:24-alpine AS deps', 'WORKDIR /app', 'COPY package.json package-lock.json ./',
+        'FROM node:24-alpine AS deps', 'WORKDIR /app'].concat(c.buildtools ? ['# Git and a compiler, for the packages that need them. Not in the final image.', 'RUN ' + NODE_TOOLS] : [], ['COPY package.json package-lock.json ./',
         '# mkdir: an app with no runtime dependencies gets no node_modules, which breaks the COPY below',
         '# --ignore-scripts, then rebuild: dependencies\' install steps run, the project\'s own "prepare" (often husky,',
         '# a dev tool that isn\'t installed here) does not',
-        'RUN npm ci --omit=dev --ignore-scripts && npm rebuild && mkdir -p node_modules', ''].concat(c.fw === 'express' ? [
-        'FROM node:24-alpine AS build', 'WORKDIR /app', 'COPY . .',
+        'RUN npm ci --omit=dev --ignore-scripts && npm rebuild && mkdir -p node_modules', ''], c.fw === 'express' ? [
+        'FROM node:24-alpine AS build', 'WORKDIR /app'].concat(c.buildtools ? ['RUN ' + NODE_TOOLS] : [], ['COPY . .',
         '# TypeScript (a tsconfig.json and a build script) compiles here with every dependency, which are then',
         '# dropped. Plain JavaScript skips this step and the image holds the same files as without it.',
         'RUN if [ -f tsconfig.json ] && [ "$(npm pkg get scripts.build)" != "{}" ]; then \\',
-        '      npm ci --ignore-scripts && npm rebuild && npm run build && rm -rf node_modules; fi', ''] : [], [
+        '      npm ci --ignore-scripts && npm rebuild && npm run build && rm -rf node_modules; fi', '']) : [], [
         'FROM node:24-alpine', 'ENV NODE_ENV=production PORT=' + p, 'WORKDIR /app',
         'COPY --from=deps /app/node_modules ./node_modules', c.fw === 'express' ? 'COPY --from=build /app ./' : 'COPY . .',
         '# Numeric UID so Kubernetes runAsNonRoot can verify it (uid 1000 = "node")', 'USER 1000',
@@ -842,7 +894,7 @@
     if (c.deploy !== 'helm' && c.deploy !== 'none') common.push('deploy/', '.flyctl/', 'ecs/', 'fly.toml');
     if (oidc(c) && c.deploy === 'cloudrun') common.push('gha-creds-*.json');
     const extra = {
-      node: ['node_modules', 'coverage', '.npm'],
+      node: ['node_modules', 'coverage', '.npm'].concat(pmName(c) === 'pnpm' ? ['.pnpm-store'] : pmName(c) === 'yarn' ? ['.yarn-cache'] : []),
       python: ['__pycache__', '*.pyc', '.venv', 'venv', '.pytest_cache', '.ruff_cache'],
       go: ['bin/', 'vendor/'],
       java: c.fw === 'gradle' ? ['build/', '.gradle'] : ['target/', '.mvn/wrapper/maven-wrapper.jar']
@@ -1213,7 +1265,8 @@
 
     // Code
     if (c.lang === 'node') {
-      add('Code', 'Commit package-lock.json', '`npm ci` refuses to run without a lockfile, and the Docker build copies it explicitly.', 'npm install && git add package-lock.json');
+      if (pmName(c) !== 'npm') add('Code', 'Commit ' + pmLock(c), 'The CI tests and the Docker build install exactly the versions in it (--frozen-lockfile), and stop if it doesn\'t match package.json.', pmName(c) + ' install && git add ' + pmLock(c));
+      else add('Code', 'Commit package-lock.json', '`npm ci` refuses to run without a lockfile, and the Docker build copies it explicitly.', 'npm install && git add package-lock.json');
       add('Code', 'Start command exists: ' + c.start, 'The container runs `' + c.start + '`. Your server must listen on 0.0.0.0 and port ' + c.port + ' (process.env.PORT is set for you).');
       if (c.fw === 'next') add('Code', 'package.json has a build script', 'The Docker build runs `npm run build` (usually `next build`), then the container runs `' + c.start + '`, which reads PORT.');
       if (c.fw === 'nest') add('Code', 'npm run build writes dist/main.js', 'The Docker build runs `npm run build` (usually `nest build`). In main.ts, listen on the port from the environment: `await app.listen(process.env.PORT ?? ' + c.port + ', \'0.0.0.0\')`.');
@@ -1364,7 +1417,7 @@
       ['Build & deploy gated to ' + c.branch, 'Feature branches and PRs run tests only.'],
       ['Supported runtimes only', 'Node 24, Python 3.12, Go 1.26 and Java 21. End-of-life images fail security scans on fixable CVEs.']
     ];
-    if (c.lang === 'node') h.push(['Apps with no runtime dependencies build too', '`npm ci --omit=dev` creates no node_modules for them, which breaks the Dockerfile COPY; the folder is created up front.']);
+    if (c.lang === 'node' && pmName(c) === 'npm' && !c.srcfirst) h.push(['Apps with no runtime dependencies build too', '`npm ci --omit=dev` creates no node_modules for them, which breaks the Dockerfile COPY; the folder is created up front.']);
     if (c.lang === 'node') h.push(['`--if-present` on lint', 'A project without a lint script doesn\'t fail the pipeline on day one.']);
     h.push(c.strict ? ['Require tests: no tests, no deploy', 'If the test step finds no tests, the pipeline fails, so a green run always means tests ran and passed.']
       : ['"No tests found" is never a silent pass', { github: 'If the test step finds no tests, the run gets a "No tests found" warning instead of a plain pass, and the deploy still goes ahead. Turn on Require tests to fail instead.',
@@ -1521,6 +1574,12 @@ step "Checking your project"
 [ -f "$\{PP_FILES_DIR:-.}/@CIFILE@" ] || die "@CIFILE@ is missing. Run this from your repository root after adding the PipelinePass files."
 #@if node
 [ -f package.json ] || die "No package.json here. Run this from your Node.js project's root folder."
+#@end
+#@if ownlock
+[ -f @PMLOCK@ ] || die "No @PMLOCK@ here, and CI installs from it. Run @PM@ install, then run this again."
+ok "@PMLOCK@ is there"
+#@end
+#@if npmlock
 if [ -f package-lock.json ]; then ok "package-lock.json is there"
 else
   need npm "Install Node.js 24 from https://nodejs.org"
@@ -1543,6 +1602,8 @@ else
     fi
   fi
 fi
+#@end
+#@if node
 grep -q '"start"' package.json 2>/dev/null || [ -f server.js ] || warn "The container starts your app with \"@START@\". Check that file exists, or change the start command on pipelinepass.com."
 #@end
 #@if python
@@ -2401,7 +2462,7 @@ FILES=(@FILES@)
 PP_PATHS=(); PP_REQ=0; PP_ASKDEP=()
 PP_DEP=""
 #@if node
-PP_DEP=package-lock.json
+PP_DEP=@PMLOCK@
 #@end
 #@if python
 PP_DEP=requirements.txt
@@ -2503,7 +2564,8 @@ fi
   function upScript(c, names) {
     const helm = c.deploy === 'helm', nss = helm ? targets(c).map(t => t.ns) : [], T = targets(c);
     const f = { helm, staging: deploys(c) && c.envs === 'staging', ingress: c.ingress, hpa: c.hpa, builtin: c.registry === 'builtin', generic: c.registry === 'generic',
-      pyserver: c.lang === 'python' && /^(gunicorn|uvicorn)\b/.test(c.start), platform: deploys(c) && !helm, oidc: oidc(c), gradle: c.lang === 'java' && c.fw === 'gradle', testsvc: testSvcs(c).length > 0 };
+      pyserver: c.lang === 'python' && /^(gunicorn|uvicorn)\b/.test(c.start), platform: deploys(c) && !helm, oidc: oidc(c), gradle: c.lang === 'java' && c.fw === 'gradle', testsvc: testSvcs(c).length > 0,
+      npmlock: c.lang === 'node' && pmName(c) === 'npm', ownlock: c.lang === 'node' && pmName(c) !== 'npm' };
     f[c.ci] = true; f[c.lang] = true; f[c.deploy] = true;
     const n = needs(c);
     const out = [], stack = [];
@@ -2513,7 +2575,7 @@ fi
       if (line === '#@end') { stack.pop(); return; }
       if (stack.every(Boolean)) out.push(line);
     });
-    const sub = {
+    const sub = { PM: pmName(c), PMLOCK: pmLock(c),
       APP: c.app, BRANCH: c.branch, PORT: String(c.port), START: c.start, PYSERVER: (c.start.match(/^(gunicorn|uvicorn)\b/) || [''])[0], CIFILE: CIS[c.ci].file, NS: c.ns, NSS: nss.join(' '),
       HOSTS: c.ingress ? T.map(t => t.host).join(' ') : '',
       CINAME: { gitlab: 'GitLab', github: 'GitHub', jenkins: 'Jenkins', bitbucket: 'Bitbucket' }[c.ci], PLATNAME: PLATNAME[c.deploy] ? ' and ' + PLATNAME[c.deploy] : '',
@@ -2805,8 +2867,8 @@ fi
 
   // The page's settings before anything is picked. "" means the language's own default (framework, port, start).
   const DEFAULTS = { ci: 'gitlab', lang: 'node', fw: '', gomain: '', registry: 'builtin', deploy: 'helm', envs: 'prod', ingress: false, hpa: false, host: '',
-    scan: true, lint: true, strict: false, postgres: false, redis: false, cipg: false, pgver: '16', cimysql: false, mysqlver: '8.4', ciredis: false, redisver: '7', cimongo: false, mongover: '8.0', pyver: '3.12', app: 'my-app', port: '', branch: 'main', namespace: '', start: '' };
-  const ADDONS = ['scan', 'lint', 'strict', 'postgres', 'redis', 'cipg', 'cimysql', 'ciredis', 'cimongo', 'ingress', 'hpa'];
+    scan: true, lint: true, strict: false, postgres: false, redis: false, cipg: false, pgver: '16', cimysql: false, mysqlver: '8.4', ciredis: false, redisver: '7', cimongo: false, mongover: '8.0', pyver: '3.12', pm: 'npm', srcfirst: false, buildtools: false, app: 'my-app', port: '', branch: 'main', namespace: '', start: '' };
+  const ADDONS = ['scan', 'lint', 'strict', 'postgres', 'redis', 'cipg', 'cimysql', 'ciredis', 'cimongo', 'ingress', 'hpa', 'srcfirst', 'buildtools'];
   // The one-line command's query: only settings that change what is generated. A setting is left out when it is
   // the default, or when setting it back to the default generates the same (staging with Build only, a domain off
   // Kubernetes and VMs, a build path without Custom build path, ...). Settings are dropped one at a time and each
@@ -2874,6 +2936,31 @@ fi
       deps: { python: ['kafka-python', 'confluent-kafka', 'aiokafka'], node: ['kafkajs'], go: ['github.com/segmentio/kafka-go', 'github.com/IBM/sarama', 'github.com/Shopify/sarama'], java: ['spring-kafka'] },
       image: /^(bitnami\/kafka|confluentinc\/cp-kafka|apache\/kafka)\b/, addon: /kafka/ }
   ];
+  // What installing a Node.js project needs: its files (src), Git and a compiler (tools), and whether an install
+  // script reads the Git history (repo), which the image build doesn't have. Each is the reason, or ''.
+  const NODE_NATIVE = ['better-sqlite3', 're2', 'isolated-vm', 'microtime', 'deasync', 'node-expat', 'farmhash', 'node-gyp'];
+  function nodeNeeds(pj, fw, npmrc) {
+    const sc = (pj && pj.scripts) || {}, deps = Object.assign({}, pj && pj.devDependencies, pj && pj.dependencies);
+    // Express with npm installs without the project's prepare script (usually husky)
+    const hooks = ['preinstall', 'install', 'postinstall'].concat(fw === 'express' ? [] : 'prepare').filter(k => typeof sc[k] === 'string')
+      .map(k => ({ k, parts: sc[k].split(/&&|;/).map(x => x.trim()).filter(x => x && !/\|\|/.test(x) && !/^(husky\b|npx (-y |--yes )?(only-allow|husky|simple-git-hooks|lefthook)\b|simple-git-hooks|lefthook\b|is-ci\b|echo\b|exit 0|true$)/.test(x)) }));
+    const git = hooks.find(h => h.parts.some(x => /^git\s/.test(x))), nat = NODE_NATIVE.find(d => deps[d]);
+    const repo = hooks.find(h => h.parts.some(x => /^git\s+(config(?!\s+--(global|system))|submodule|rev-parse|log|describe|update-index)\b/.test(x)));
+    const src = hooks.find(h => h.parts.some(x => !/^git\s/.test(x)));
+    return { src: src ? 'its ' + src.k + ' script (' + sc[src.k] + ')' : /^\s*(legacy-peer-deps|force|registry|@[\w-]+:registry|install-strategy|omit|node-linker)\s*=/m.test(npmrc || '') ? 'its .npmrc settings' : '',
+      tools: git ? 'its ' + git.k + ' script runs git' : nat ? nat + ' is compiled when it is installed' : '', repo: repo ? { k: repo.k, cmd: sc[repo.k] } : null };
+  }
+  // The packages Yarn 1 keeps without the development ones: what dependencies need, and what those need
+  function yarnProd(lock, deps) {
+    const by = new Map(), seen = new Set(), todo = Object.entries(deps || {}).map(([n, v]) => n + '@' + v);
+    for (const b of String(lock || '').replace(/\r/g, '').split(/\n(?=\S)/)) {
+      const m = b.match(/^([^#\s].*):$/m); if (!m) continue;
+      const d = (b.match(/^  (?:dependencies|optionalDependencies):\n(?: {4}.*\n?)+/gm) || []).join('\n'), out = [...d.matchAll(/^ {4}"?([^\s"]+)"? "?([^"\n]+)"?$/gm)].map(x => x[1] + '@' + x[2]);
+      for (const k of m[1].split(', ')) by.set(k.replace(/^"|"$/g, ''), out);
+    }
+    while (todo.length) { const k = todo.pop(); if (seen.has(k)) continue; seen.add(k); todo.push(...(by.get(k) || [])); }
+    return new Set([...seen].map(k => k.replace(/(.)@.*$/, '$1')));
+  }
   // What a Python project declares, by the file it is installed from. Requirement lines are kept as written.
   const pyName = l => ((String(l).match(/^\s*([A-Za-z0-9][\w.-]*)/) || [])[1] || '').toLowerCase().replace(/[_.]+/g, '-');
   function pyProject(text) {
@@ -2949,15 +3036,63 @@ fi
       const want = eng ? +eng[1] : 0;
       if (want > 24) no('dependencies', 'Node.js ' + want, 'Your project asks for Node.js ' + want + ' (' + (pj && pj.engines && pj.engines.node ? 'engines in package.json' : '.nvmrc') + '); PipelinePass builds with Node.js 24.', 'Allow Node.js 24 in engines, or wait for a newer Node.js in PipelinePass.');
       else if (want && want < 18) warn('dependencies', 'Node.js ' + want, 'Your project asks for Node.js ' + want + '; PipelinePass builds with Node.js 24. Old dependencies can fail to install there.');
+      // The apps in folders below: a package.json with a server framework
+      const APPFW = { next: 'Next.js', '@nestjs/core': 'NestJS', express: 'Express', fastify: 'Fastify', koa: 'Koa', '@hapi/hapi': 'hapi', hono: 'Hono', nuxt: 'Nuxt' };
+      const inner = paths.filter(p => /^(?!.*(^|\/)(examples?|tests?|docs?|e2e|templates?|fixtures?)\/)([^/]+\/){1,2}package\.json$/.test(p) && files[p] != null).map(p => { let j; try { j = JSON.parse(files[p]); } catch (x) { return null; } const f = Object.keys(APPFW).find(d => (j.dependencies || {})[d]); return f && j.scripts && (j.scripts.start || j.scripts.build) ? { dir: p.slice(0, -13), fw: APPFW[f] } : null; }).filter(Boolean);
+      const innerList = inner.slice(0, 4).map(x => x.dir + ' (' + x.fw + ')').join(', ') + (inner.length > 4 ? ' and ' + (inner.length - 4) + ' more' : '');
+      const psc = (pj && pj.scripts) || {}, pmn = pmName(c), prod = (pj && pj.dependencies) || {};
+      // A root that only holds the apps: nothing to start, no server framework of its own
+      const bareRoot = pj && inner.length && !psc.start && !pj.main && !Object.keys(APPFW).some(d => pdeps[d]) && !paths.some(p => /^(server|index|app|main)\.[cm]?[jt]s$/.test(p));
+      if (bareRoot && !has('pnpm-workspace.yaml')) no('structure', 'No app in the top folder', 'This folder\'s package.json starts nothing: the apps are in ' + innerList + '. PipelinePass deploys one app per folder.', 'Drop the folder of one app, such as ' + inner[0].dir + '.');
+      // Packages only the workspace around this folder has
+      const wsd = Object.keys(pdeps).filter(d => /^(workspace|catalog|link|portal):/.test(pdeps[d]));
+      if (wsd.length && !has('pnpm-workspace.yaml')) no('dependencies', 'Packages from the workspace', wsd.slice(0, 3).join(', ') + (wsd.length > 3 ? ' and ' + (wsd.length - 3) + ' more' : '') + (wsd.length > 1 ? ' come' : ' comes') + ' from the workspace around this folder (' + pdeps[wsd[0]] + '), which the image build doesn\'t have, so installing stops.', 'Publish ' + (wsd.length > 1 ? 'them' : 'it') + ' to a registry and use the published version, or write your own Dockerfile that builds from the workspace.');
+
+      // ---- the package manager
+      const lockOf = { pnpm: 'pnpm-lock.yaml', yarn: 'yarn.lock' }[pmn];
+      if (lockOf && !has(lockOf)) no('dependencies', 'No ' + lockOf, 'This pipeline installs with ' + c.pm.replace('@', ' ') + ', which needs ' + lockOf + '.', 'Run ' + pmn + ' install and commit ' + lockOf + ', or choose another package manager under Customize.');
+      else if (lockOf) add('Project', 'Installed with ' + (pmn === 'yarn' ? 'Yarn 1' : 'pnpm ' + c.pm.split('@')[1]), 'ready', 'The exact versions in ' + lockOf + '.', 'dependencies');
+      // npm refuses to run anything where devEngines names another package manager
+      const de = [].concat((pj && pj.devEngines && pj.devEngines.packageManager) || []).filter(x => x && x.name);
+      if (de.length && !de.some(x => x.name === 'npm') && !/^(warn|ignore)$/.test(de[de.length - 1].onFail || '')) {
+        if (pmn === 'npm') no('dependencies', 'npm not allowed by devEngines', 'package.json allows only ' + de.map(x => x.name).join(' or ') + ' (devEngines), and this pipeline installs with npm, which then stops.', 'Choose your package manager under Customize, or allow npm in devEngines.');
+        else if (/^npm\s/.test(c.start)) no('startup', 'npm not allowed by devEngines', 'The start command is ' + c.start + ', and package.json allows only ' + de.map(x => x.name).join(' or ') + ' (devEngines): npm stops before it starts your app.', 'Set the start command under Customize to node --run start.');
+      }
+      // A script that calls a package manager the image doesn't have
+      const calls = (s, own) => (String(s || '').match(/(?:^|&&|;|\|\|)\s*(?:\w+=\S+\s+|cross-env\s+)*(pnpm|pnpx|bun|bunx)\b/) || []).slice(1).find(x => !(own && x[0] === 'p'));
+      const cs = /^(npm|pnpm|yarn)( run)? start$|^node --run start$/.test(c.start) && calls(psc.start, false), cb = c.fw !== 'express' && calls(psc.build, pmn === 'pnpm');
+      if (cb) no('build', 'Build script runs ' + cb, 'Your build script (' + psc.build + ') runs ' + cb + ', which the image build doesn\'t have.', cb[0] === 'p' ? 'Choose pnpm under Customize (it needs pnpm-lock.yaml), or call the tools directly in the script.' : 'Call the tools directly in the build script, such as next build.');
+      if (cs) no('startup', 'Start script runs ' + cs, 'Your start script (' + psc.start + ') runs ' + cs + ', which isn\'t in the final image.', 'Start the app directly, such as node dist/server.js: set it under Customize.');
+
+      // ---- what installing runs
+      const nn = nodeNeeds(pj, pmn === 'npm' && !c.srcfirst ? c.fw : '', '');
+      if (nn.repo) no('dependencies', 'Install script needs the Git repository', 'Your ' + nn.repo.k + ' script (' + nn.repo.cmd + ') runs a git command on the repository. The image build has your files but not the .git folder, so it stops there.', 'Let the script pass without a repository: add || true after the git command.');
+      else if (nn.tools && /runs git$/.test(nn.tools) && !c.buildtools) no('dependencies', 'Install script needs Git', 'When your packages are installed, ' + nn.tools + ', and the image that installs them has no git.', 'Turn on Build tools under Customize.');
+      if (nn.src && pmn === 'npm' && !c.srcfirst && c.fw !== 'express') warn('build', 'Install script runs before your source is there', 'Installing runs ' + nn.src + ', and the image build installs your packages before it copies your source. If the script reads your files, turn on Copy source first under Customize.');
+      // Packages that can't be installed on Node.js 24, or on Alpine Linux, which the image uses
+      const dead = ['node-sass', 'fibers', 'grpc'].find(d => pdeps[d]), cv = /^[\^~]?[12]\./.test(prod.canvas || '');
+      if (dead) no('dependencies', dead + ' on Node.js 24', dead + ' is no longer maintained and can\'t be compiled for Node.js 24, so installing your packages stops there.', 'Replace it with ' + { 'node-sass': 'sass', fibers: 'async functions', grpc: '@grpc/grpc-js' }[dead] + '.');
+      if (cv) warn('dependencies', 'canvas ' + prod.canvas, 'canvas before version 3 has no ready-made build for Alpine Linux, which the image uses, and compiling it needs graphics libraries that aren\'t there.', { blocks: true });
+      // next start reads next.config again, in an image without the development packages
+      const nc = c.fw === 'next' && ['next.config.js', 'next.config.mjs', 'next.config.ts', 'next.config.cjs'].find(p => files[p] != null);
+      if (nc) {
+        const code = files[nc].replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.*$/gm, '');
+        const used = [...code.matchAll(/^(?:import\s+(?!type\b)(?:[^'"\n]*?\sfrom\s+)?['"]([^'"./][^'"]*)['"]|(?:(?:const|let|var)\s[^=\n]+=\s*)?require\(\s*['"]([^'"./][^'"]*)['"]\s*\))/gm)].map(m => (m[1] || m[2]).split('/').slice(0, (m[1] || m[2])[0] === '@' ? 2 : 1).join('/'));
+        // one that a package under dependencies also needs stays in the image: the lockfile says so
+        let lk = {}; try { lk = pmn === 'npm' && txt('package-lock.json') ? JSON.parse(txt('package-lock.json')).packages || {} : {}; } catch (x) { lk = {}; }
+        const kept = pmn === 'yarn' && txt('yarn.lock') ? yarnProd(txt('yarn.lock'), prod) : new Set();
+        const gone = [...new Set(used)].filter(d => pj && pj.devDependencies && pj.devDependencies[d] && !prod[d] && !(pj.optionalDependencies || {})[d] && !kept.has(d) && !(lk['node_modules/' + d] && !lk['node_modules/' + d].dev));
+        if (gone.length) no('startup', 'Development packages in ' + nc, nc + ' loads ' + gone.join(', ') + ', from devDependencies. next start reads ' + nc + ' too, and the image keeps only the packages under dependencies, so the app stops with "Cannot find module".', 'Move ' + gone.join(', ') + ' to dependencies in package.json.');
+      }
       // pnpm 10 and later also keep plain settings in this file: a workspace only when it lists packages
-      if (has('pnpm-workspace.yaml') && (files['pnpm-workspace.yaml'] == null || /^packages\s*:/m.test(txt('pnpm-workspace.yaml')))) no('structure', 'pnpm workspace', 'pnpm workspaces aren\'t supported: drop the folder of one app.', 'Drop the folder of the app inside the workspace.');
-      else if (!has('package-lock.json') && (has('pnpm-lock.yaml') || has('yarn.lock') || has('bun.lockb') || has('bun.lock'))) warn('dependencies', 'npm, not ' + (has('pnpm-lock.yaml') ? 'pnpm' : has('yarn.lock') ? 'Yarn' : 'Bun'), 'PipelinePass installs with npm. The setup helper creates package-lock.json from package.json, which can pick other versions than your lockfile (and can fail where peer dependencies conflict).');
+      if (has('pnpm-workspace.yaml') && (files['pnpm-workspace.yaml'] == null || /^packages\s*:/m.test(txt('pnpm-workspace.yaml')))) no('structure', 'pnpm workspace', 'pnpm workspaces aren\'t supported: drop the folder of one app' + (inner.length ? ' (here: ' + innerList + ')' : '') + '.', 'Drop the folder of the app inside the workspace' + (inner.length ? ', such as ' + inner[0].dir : '') + '.');
+      else if (pmn === 'npm' && !has('package-lock.json') && (has('pnpm-lock.yaml') || has('yarn.lock') || has('bun.lockb') || has('bun.lock'))) warn('dependencies', 'npm, not ' + (has('pnpm-lock.yaml') ? 'pnpm' : has('yarn.lock') ? 'Yarn' : 'Bun'), 'PipelinePass installs with npm. The setup helper creates package-lock.json from package.json, which can pick other versions than your lockfile (and can fail where peer dependencies conflict).');
       // Packages the lockfile downloads from somewhere other than the public registry: the CI job and the image
       // build fetch them from there, so both need to reach it (a company registry, or a mirror that was only local)
       const lockHosts = {};
-      for (const m of txt('package-lock.json').matchAll(/"resolved":\s*"https?:\/\/([^/"]+)/g)) if (!/^(registry\.npmjs\.org|registry\.yarnpkg\.com|codeload\.github\.com)$/.test(m[1])) lockHosts[m[1]] = (lockHosts[m[1]] || 0) + 1;
+      for (const m of (pmn === 'yarn' ? txt('yarn.lock') : txt('package-lock.json')).matchAll(/"?resolved"?:?\s*"https?:\/\/([^/"]+)/g)) if (!/^(registry\.npmjs\.org|registry\.yarnpkg\.com|codeload\.github\.com|github\.com)$/.test(m[1])) lockHosts[m[1]] = (lockHosts[m[1]] || 0) + 1;
       const lh = Object.keys(lockHosts).sort((a, b) => lockHosts[b] - lockHosts[a]);
-      if (lh.length) warn('dependencies', 'Packages from ' + lh[0] + (lh.length > 1 ? ' and ' + (lh.length - 1) + ' more' : ''), lh.map(h => lockHosts[h] + ' package' + (lockHosts[h] > 1 ? 's' : '') + ' from ' + h).join(', ') + ' in package-lock.json, not the public npm registry. The CI tests and the image build download them from there, so both must reach it (with its token in an .npmrc set as a CI secret, if it needs one). If it was only a local mirror, regenerate the lockfile: npm install --registry=https://registry.npmjs.org/.');
+      if (lh.length) warn('dependencies', 'Packages from ' + lh[0] + (lh.length > 1 ? ' and ' + (lh.length - 1) + ' more' : ''), lh.map(h => lockHosts[h] + ' package' + (lockHosts[h] > 1 ? 's' : '') + ' from ' + h).join(', ') + ' in ' + pmLock(c) + ', not the public npm registry. The CI tests and the image build download them from there, so both must reach it (with its token in an .npmrc set as a CI secret, if it needs one). If it was only a local mirror, regenerate the lockfile' + (pmn === 'npm' ? ': npm install --registry=https://registry.npmjs.org/.' : ' with the public registry.'));
       // npm start in the image runs the start script, and development tools aren't installed there
       const devTool = c.start === 'npm start' && ((pj && pj.scripts && pj.scripts.start || '').match(/\b(nodemon|ts-node-dev|ts-node|tsx|vite|webpack serve|next dev|nuxt dev)\b/) || [])[1];
       // node-config ("config" package): its settings come from config/default.json and the like. Kept out of git
@@ -3455,10 +3590,10 @@ fi
     const split = l => [(l || []).filter(p => !aside(p)), (l || []).filter(aside)];
     const [unreadApp, unreadAside] = split(left.unread), [overApp, overAside] = split(left.over), [largeApp, largeAside] = split(left.large);
     const some = v => v.slice(0, 3).join(', ') + (v.length > 3 ? ' and ' + (v.length - 3) + ' more' : ''), files_ = n => n + ' file' + (n > 1 ? 's' : '');
-    const largeCode = largeApp.filter(p => !/(^|\/)(package-lock\.json|uv\.lock)$/.test(p));  // a lockfile holds no settings
+    const largeCode = largeApp.filter(p => !/(^|\/)(package-lock\.json|yarn\.lock|uv\.lock)$/.test(p));  // a lockfile holds no settings
     const total = Object.keys(files).length + ['unread', 'over', 'large'].reduce((n, k) => n + (left[k] || []).length, 0);
     const reasons = [
-      largeApp.length ? files_(largeApp.length) + ' too large to read (over ' + kb(RD_LIMITS.file) + (largeApp.some(p => p === 'package-lock.json' || p === 'uv.lock') ? ', or ' + kb(RD_LIMITS.lock) + ' for a lockfile' : '') + '): ' + some(largeApp) : '',
+      largeApp.length ? files_(largeApp.length) + ' too large to read (over ' + kb(RD_LIMITS.file) + (largeApp.some(p => p === 'package-lock.json' || p === 'yarn.lock' || p === 'uv.lock') ? ', or ' + kb(RD_LIMITS.lock) + ' for a lockfile' : '') + '): ' + some(largeApp) : '',
       unreadApp.length ? unreadApp.length + ' of ' + total + ' files it looks for not read, because it reads up to ' + RD_LIMITS.files + ': ' + some(unreadApp) : '',
       overApp.length ? files_(overApp.length) + ' not read, because it reads up to ' + kb(RD_LIMITS.bytes) + ' in all: ' + some(overApp) : '',
       left.paths ? 'it stopped listing files at ' + RD_LIMITS.paths : '',
@@ -3621,7 +3756,7 @@ fi
   function readinessWants(p, size) {
     if (/(^|\/)\.env$/.test(p) || /(^|\/)\.env\.(local|production|prod|development|dev)$/.test(p)) return false;  // real values: never read
     // package-lock.json is often larger than the other files: where its packages are downloaded from
-    if (p === 'package-lock.json' || p === 'uv.lock') return size <= RD_LIMITS.lock;
+    if (p === 'package-lock.json' || p === 'yarn.lock' || p === 'uv.lock') return size <= RD_LIMITS.lock;
     if (size > RD_LIMITS.file) return false;
     const base = p.split('/').pop(), depth = p.split('/').length;
     if (/^(package\.json|requirements[\w.-]*\.txt|pyproject\.toml|Pipfile|uv\.lock|go\.mod|pom\.xml|build\.gradle(\.kts)?|gradle-wrapper\.properties|runtime\.txt|\.python-version|\.nvmrc|\.node-version|Dockerfile|app\.json|schema\.prisma|Procfile)$/.test(base) && depth <= 3) return true;
@@ -3635,7 +3770,7 @@ fi
     return /\.(py|m?[jt]sx?|cjs|go|java|kt)$/.test(base) && !/\.(min|d)\.[jt]s$/.test(base);
   }
 
-  const api = { pyProject, pyName, scanProject, readRank, RD_STAGES, daemonStart, PYVERS, TEST_SVCS, readiness, readinessWants, RD_PRUNE, RD_LIMITS, generate, install, normalize, combos, verification, query, choose, strategyOf, DEFAULTS, ADDONS, LANGS, FWS, CIS, DEPLOYS, REGS, VERSIONS: V, TRIVY_FLAGS };
+  const api = { pyProject, pyName, scanProject, readRank, RD_STAGES, daemonStart, nodeNeeds, PMS, PYVERS, TEST_SVCS, readiness, readinessWants, RD_PRUNE, RD_LIMITS, generate, install, normalize, combos, verification, query, choose, strategyOf, DEFAULTS, ADDONS, LANGS, FWS, CIS, DEPLOYS, REGS, VERSIONS: V, TRIVY_FLAGS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PipelinePass = api;
 })(this);

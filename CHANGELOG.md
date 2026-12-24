@@ -4,7 +4,23 @@ Versions follow `MAJOR.MINOR.PATCH`. While PipelinePass is in beta the major ver
 new features bump the middle number, fixes bump the last one. Every release is a git tag and a
 GitHub Release; the live site shows its version in the footer.
 
-## Unreleased
+## Unreleased (0.16.4)
+
+Node.js projects:
+
+- **pnpm (8 to 12) and Yarn 1 projects install with their own package manager**, from their own lockfile, in the CI tests and in
+  the image. It's detected, and can be changed under Customize. Yarn 2 and later, and Bun, still install with npm, and the report says so.
+- **Install scripts that read your files** (`prisma generate` in `postinstall`) or need `.npmrc` settings work: the image copies
+  your source before it installs. Scripts that run Git, and packages that are compiled, get Git and a compiler while installing.
+- **Named before the first build**: an install script that needs the Git repository, scripts that call a package manager the
+  image doesn't have, a `devEngines` rule that stops npm, packages from the workspace around the folder, and packages that can't
+  be installed on Node.js 24 or Alpine Linux.
+- **`next.config` that loads a development package** is reported: `next start` reads it again, without those packages.
+- **A top folder that only holds other apps** is recognised, and the report lists the folders to choose from.
+
+Projects that install with npm and need none of this get exactly the same files as before.
+
+## Unreleased (0.16.3)
 
 Fewer false alarms: in our 46-project list, 5 of the 20 apps that worked on their first run had been told that something
 required was missing. Each cause is a rule now, with a test for the case that must still be a requirement.

@@ -28,7 +28,7 @@ pass "$SAMPLE: tests present, Require tests passes"
 # The same app without tests
 cp -R "$SRC" "$W/none"
 case "$LANG_" in
-  node) (cd "$W/none" && rm -rf test && npm pkg delete scripts.test) ;;
+  node) (cd "$W/none" && rm -rf test && node -e 'const fs = require("fs"), p = JSON.parse(fs.readFileSync("package.json")); delete p.scripts.test; fs.writeFileSync("package.json", JSON.stringify(p))') ;;
   python) rm -rf "$W/none"/test_*.py "$W/none/tests" ;;
   go) find "$W/none" -name '*_test.go' -delete ;;
   java) rm -rf "$W/none/src/test" ;;

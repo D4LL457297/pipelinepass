@@ -463,5 +463,50 @@ const has = (r, label) => r.checks.find(x => x.label === label || (label instanc
   r = req('', { 'other.py': 'import os\nREGION = os.environ["PAYMENTS_REGION"]\n' }); check(!r.first && r.verdict === 'review', 'the same in a file that may never be imported: to review');
 }
 
+// ---- Node.js: the package manager, install scripts, Next.js settings and folders without an app
+{
+  const nd = (pj, f, cfg) => rd({ lang: 'node', fw: 'express', start: 'npm start', ...cfg }, Object.assign({ 'package.json': JSON.stringify(Object.assign({ name: 'a', scripts: { start: 'node server.js' }, dependencies: { express: '4' } }, pj)), 'server.js': 'require("express")().listen(process.env.PORT)' }, f), { startFound: true });
+  const L = { 'package-lock.json': '{}' }, blocks = (r, l) => !!r.first && r.first.label.startsWith(l);
+  for (const [pm, lock, cmds] of [['pnpm@10', 'pnpm-lock.yaml', ['npm install -g pnpm@10', 'pnpm install --frozen-lockfile']], ['yarn@1', 'yarn.lock', ['yarn install --frozen-lockfile']]])
+    for (const fw of ['express', 'next', 'nest', 'generic']) {
+      const g = K.generate({ lang: 'node', fw, pm, ci: 'github' }), D = g.files.Dockerfile, all = Object.entries(g.files).filter(([k]) => !/\.sh$/.test(k)).map(x => x[1]).join('\n');
+      check(cmds.every(x => D.includes(x) && g.files['.github/workflows/ci.yml'].includes(x)) && !/npm ci\b|package-lock\.json/.test(all) && !/npm ci\b/.test(K.install(g)), pm + ', ' + fw + ': its own lockfile everywhere, npm ci nowhere');
+    }
+  check(K.normalize({ lang: 'node', pm: 'pnpm@10; rm -rf /' }).pm === 'npm' && K.normalize({ lang: 'python', pm: 'pnpm@10' }).pm === 'npm', 'an unknown package manager, or another language: npm');
+  check(!/apk add/.test(K.generate({ lang: 'node' }).files.Dockerfile) && !/apk add/.test(K.generate({ lang: 'node', buildtools: true }).files.Dockerfile.split('\nFROM ').pop()), 'Git and the compiler: only when asked for, never in the final image');
+  let r = nd({}, { 'pnpm-lock.yaml': '' }, { pm: 'pnpm@10' }); check(!r.first && !r.checks.some(x => /^npm, not|No package-lock/.test(x.label)), 'pnpm with its lockfile: nothing to warn about');
+  check(blocks(nd({}, L, { pm: 'pnpm@10' }), 'No pnpm-lock.yaml') && nd({}, { 'bun.lock': '' }).checks.some(x => x.label === 'npm, not Bun'), 'no lockfile for the chosen one: a blocker; Bun: npm is used, and said');
+  // devEngines
+  const DE = { devEngines: { packageManager: { name: 'pnpm' } } };
+  check(blocks(nd(DE, { 'pnpm-lock.yaml': '' }, { pm: 'pnpm@10' }), 'npm not allowed') && !nd(DE, { 'pnpm-lock.yaml': '' }, { pm: 'pnpm@10', start: 'node --run start' }).first, 'devEngines names pnpm: npm start is a blocker, node --run start isn\'t');
+  check(!nd({ devEngines: { packageManager: { name: 'pnpm', onFail: 'warn' } } }, L).first, 'devEngines that only warns: no blocker');
+  // scripts that call what isn't there
+  check(blocks(nd({ scripts: { start: 'pnpm run serve' } }, { 'pnpm-lock.yaml': '' }, { pm: 'pnpm@10' }), 'Start script runs pnpm') && !nd({ scripts: { start: 'node pnpm.js' } }, L).first, 'a start script that calls pnpm: a blocker; a file with that name isn\'t');
+  check(blocks(nd({ scripts: { start: 'node server.js', build: 'pnpm tsc' } }, L, { fw: 'generic' }), 'Build script runs pnpm') && !nd({ scripts: { start: 'node server.js', build: 'pnpm tsc' } }, { 'pnpm-lock.yaml': '' }, { fw: 'generic', pm: 'pnpm@10' }).first, 'a build script that calls pnpm: a blocker with npm, fine with pnpm');
+  // install scripts
+  const N = (s, fw, rc) => K.nodeNeeds({ scripts: s }, fw || '', rc || '');
+  check(N({ postinstall: 'prisma generate' }).src && N({ prepare: 'husky && npm run build' }).src && !N({ prepare: 'husky' }).src && !N({ preinstall: 'npx only-allow pnpm' }).src && !N({ prepare: 'npm run build' }, 'express').src, 'install scripts: those that need the source, and those that don\'t');
+  check(N({}, '', 'legacy-peer-deps=true\n').src && !N({}, '', '# legacy-peer-deps=true\nfund=false\n').src, '.npmrc settings that change the install');
+  check(N({ postinstall: 'git config --global x y && gulp' }).tools && !N({ postinstall: 'git config --global x y' }).repo && N({ prepare: 'git config core.hooksPath .h' }).repo && !N({ prepare: 'git config core.hooksPath .h || true' }).repo && !N({ postinstall: 'node git.js' }).tools, 'git in install scripts: global settings need git, the rest a repository, unless failing is allowed');
+  check(blocks(nd({ scripts: { start: 'node s', postinstall: 'git config --global x y' } }, L, { fw: 'generic' }), 'Install script needs Git') && !nd({ scripts: { start: 'node s', postinstall: 'git config --global x y' } }, L, { fw: 'generic', buildtools: true }).first, 'an install script that runs git: a blocker without Build tools, fine with them');
+  check(blocks(nd({ scripts: { start: 'node s', prepare: 'git config core.hooksPath .h' } }, L, { fw: 'generic', buildtools: true }), 'Install script needs the Git repository') && !nd({ scripts: { start: 'node server.js', prepare: 'git config core.hooksPath .h' } }, L).first, 'one that needs the repository: a blocker, except in Express, whose image skips it');
+  check(blocks(nd({ dependencies: { express: '4', 'node-sass': '^7' } }, L), 'node-sass') && !nd({ dependencies: { express: '4', sass: '1' } }, L).first && blocks(nd({ dependencies: { express: '4', canvas: '^2.11.2' } }, L), 'canvas') && !nd({ dependencies: { express: '4', canvas: '^3.0.0' } }, L).first, 'packages that can\'t be installed there, and their newer versions that can');
+  // next.config
+  const nx = (code, more, file) => nd({ scripts: { build: 'next build', start: 'next start' }, dependencies: { next: '15', react: '19' }, devDependencies: { '@next/bundle-analyzer': '15', typescript: '5' }, ...more }, { ...L, [file || 'next.config.js']: code }, { fw: 'next' });
+  check(blocks(nx("const a = require('@next/bundle-analyzer')({});\nmodule.exports = a({});\n"), 'Development packages') && blocks(nx("import a from '@next/bundle-analyzer';\nexport default a({});\n", {}, 'next.config.mjs'), 'Development packages'), 'next.config loads a development package: a blocker (the app was run without it, and stops)');
+  check(!nx("// require('@next/bundle-analyzer')\nmodule.exports = process.env.ANALYZE ? {\n  ...require('@next/bundle-analyzer')\n} : {};\n").first && !nx("import type { X } from 'typescript';\nexport default {};\n", {}, 'next.config.ts').first && !nx("const a = require('@next/bundle-analyzer');\n", { dependencies: { next: '15', '@next/bundle-analyzer': '15' } }).first, 'a comment, a conditional load, a type, or a package in dependencies: not');
+  { const code = { 'next.config.js': "const w = require('webpack');\nmodule.exports = {};\n" }, pj = { scripts: { build: 'next build', start: 'next start' }, dependencies: { next: '15', plug: '^1' }, devDependencies: { webpack: '^5' } };
+    const yl = d => '# yarn lockfile v1\n\n\nplug@^1:\n  version "1.0.0"\n  resolved "https://registry.yarnpkg.com/plug"\n  dependencies:\n' + d + '\n"webpack@^5", webpack@5:\n  version "5.0.0"\n', nl = dev => JSON.stringify({ packages: { 'node_modules/webpack': { version: '5', ...(dev ? { dev: true } : {}) } } });
+    check(blocks(nd(pj, { ...code, 'yarn.lock': yl('    other "1"\n') }, { fw: 'next', pm: 'yarn@1' }), 'Development packages') && !nd(pj, { ...code, 'yarn.lock': yl('    webpack "5"\n') }, { fw: 'next', pm: 'yarn@1' }).first, 'yarn.lock: a development package that a runtime one needs too stays in the image');
+    check(blocks(nd(pj, { ...code, 'package-lock.json': nl(true) }, { fw: 'next' }), 'Development packages') && !nd(pj, { ...code, 'package-lock.json': nl(false) }, { fw: 'next' }).first, 'package-lock.json: the same');
+    check(nd({}, { 'yarn.lock': 'a@1:\n  resolved "https://npm.corp.example/a"\n' }, { pm: 'yarn@1' }).checks.some(x => x.label === 'Packages from npm.corp.example'), 'yarn.lock: packages from another registry are named'); }
+  // folders
+  const sub = (d, dep) => ({ [d + '/package.json']: JSON.stringify({ scripts: { start: 'x' }, dependencies: { [dep]: '1' } }) });
+  r = rd({ lang: 'node', fw: 'generic' }, { 'package.json': '{"name":"root","devDependencies":{"husky":"9"}}', ...sub('apps/server', 'fastify'), ...sub('apps/web', 'next') }, { startFound: false });
+  check(r.first.label === 'No app in the top folder' && /apps\/server \(Fastify\), apps\/web \(Next\.js\)/.test(r.first.detail), 'a root without an app: says which folders have one');
+  check(!nd({}, { ...L, ...sub('client', 'next') }).first && !nd({ scripts: {}, main: 'server.js' }, { ...L, ...sub('admin', 'express') }).checks.some(x => x.label === 'No app in the top folder'), 'an app at the top with another below: not');
+  check(blocks(nd({ dependencies: { express: '4', '@acme/ui': 'workspace:*' } }, L), 'Packages from the workspace'), 'a package from the workspace around the folder: a blocker');
+}
+
 console.log(failed ? failed + ' failed' : 'all passed');
 process.exit(failed ? 1 : 0);

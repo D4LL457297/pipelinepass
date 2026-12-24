@@ -1,0 +1,21 @@
+{
+  "name": "node-pnpm",
+  "version": "1.0.0",
+  "private": true,
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test",
+    "postinstall": "node prepare.js"
+  },
+  "dependencies": {
+    "is-number": "7.0.0"
+  },
+  "devDependencies": {
+    "is-odd": "3.0.1"
+  },
+  "devEngines": {
+    "packageManager": {
+      "name": "pnpm"
+    }
+  }
+}

@@ -9,8 +9,8 @@
 // host name, branch or anything from the user's code is stored.
 import K, { VERSION } from '../lib/gen.mjs';
 
-const TEXT = ['ci', 'lang', 'fw', 'gomain', 'registry', 'deploy', 'envs', 'app', 'port', 'branch', 'namespace', 'start', 'host', 'pgver', 'mysqlver', 'redisver', 'mongover', 'pyver'];
-const BOOL = ['scan', 'lint', 'strict', 'postgres', 'redis', 'cipg', 'cimysql', 'ciredis', 'cimongo', 'ingress', 'hpa'];
+const TEXT = ['ci', 'lang', 'fw', 'gomain', 'registry', 'deploy', 'envs', 'app', 'port', 'branch', 'namespace', 'start', 'host', 'pgver', 'mysqlver', 'redisver', 'mongover', 'pyver', 'pm'];
+const BOOL = ['scan', 'lint', 'strict', 'postgres', 'redis', 'cipg', 'cimysql', 'ciredis', 'cimongo', 'ingress', 'hpa', 'srcfirst', 'buildtools'];
 const DATASET = 'pipelinepass_installs';
 
 export function config(q) {
@@ -23,7 +23,8 @@ export function config(q) {
 // The data point for one install: tool choices only, from the normalised config.
 export function datapoint(cfg) {
   const n = K.normalize(cfg);
-  const addons = BOOL.filter(k => n[k]).join(',') || 'none';
+  // how a Node.js project installs isn't a tool choice: left out of the counts
+  const addons = BOOL.filter(k => n[k] && k !== 'srcfirst' && k !== 'buildtools').join(',') || 'none';
   return { indexes: [n.ci], blobs: [n.ci, n.lang, n.registry, n.deploy, n.envs, addons], doubles: [1] };
 }
 

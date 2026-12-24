@@ -45,9 +45,12 @@ if (what === 'lint') {
   // from its .python-version
   const factory = what === 'python-factory', quarkus = what === 'java-quarkus', pyver = what === 'python-pyver';
   const pyproject = what === 'python-pyproject', expressTs = what === 'node-express-ts', ready = what === 'node-ready';
-  const [lang, fw] = pyproject || factory ? ['python', 'flask'] : ready ? ['node', 'express'] : quarkus ? ['java', 'maven'] : pyver ? ['python', 'fastapi'] : what.split('-');
+  // node-pnpm, node-yarn: installed with their own package manager. node-postinstall: npm, with an install script
+  // that reads the source and runs git. Settings as the page detects them (tools/test-readiness.mjs checks)
+  const NODEPM = { 'node-pnpm': { pm: 'pnpm@10', start: 'node --run start' }, 'node-yarn': { pm: 'yarn@1' }, 'node-postinstall': { srcfirst: true, buildtools: true } }[what];
+  const [lang, fw] = NODEPM ? ['node', 'generic'] : pyproject || factory ? ['python', 'flask'] : ready ? ['node', 'express'] : quarkus ? ['java', 'maven'] : pyver ? ['python', 'fastapi'] : what.split('-');
   if (!KG.LANGS[lang] || (fw && !KG.FWS[lang][fw])) throw new Error('unknown sample ' + what);
-  const S = Object.assign({ app: 'kg-sample', fw }, pyproject ? { start: 'gunicorn --bind 0.0.0.0:8000 hello:create_app()' } : factory ? { start: FACTORY_START } : expressTs || ready ? { start: 'npm start' } : pyver ? { pyver: '3.14', start: PYVER_START } : {});
+  const S = Object.assign({ app: 'kg-sample', fw }, NODEPM || {}, pyproject ? { start: 'gunicorn --bind 0.0.0.0:8000 hello:create_app()' } : factory ? { start: FACTORY_START } : expressTs || ready ? { start: 'npm start' } : pyver ? { pyver: '3.14', start: PYVER_START } : {});
   const g = KG.generate(Object.assign({ ci: 'gitlab', lang, deploy: 'helm', ingress: true, hpa: true }, S));
   let dir = path.join(__dirname, '..', 'examples', ready ? 'try/ready' : what);
   if (!fs.existsSync(dir)) dir = path.join(__dirname, '..', 'examples', lang);

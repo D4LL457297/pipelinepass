@@ -96,7 +96,7 @@ async function deploy(c, st, dir, log) {
   const g = K.generate(cfg), n = K.normalize(cfg), port = n.port;
   const step = (name, r) => { fs.writeFileSync(path.join(log, name + '.log'), (r.stdout || '') + (r.stderr || '')); return r.status === 0; };
   // setup helper, step 1 (tools/up.tpl.sh): package-lock.json for Node, gunicorn/uvicorn in requirements.txt for Python
-  if (n.lang === 'node' && !fs.existsSync(dir + '/package-lock.json')) {
+  if (n.lang === 'node' && n.pm === 'npm' && !fs.existsSync(dir + '/package-lock.json')) {
     const r = sh('docker', ['run', '--rm', '--network', 'host', ...proxyArgs(), ...caArgs(), '-v', dir + ':/src', '-w', '/src', 'node:24-alpine', 'npm', 'install', '--package-lock-only', '--ignore-scripts', '--no-audit', '--no-fund']);
     if (!step('0-lockfile', r)) return { stage: 'prepare', why: 'npm install --package-lock-only failed', log: tail(r.stderr) };
   }

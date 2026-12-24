@@ -34,7 +34,7 @@ None open.
 | Issue | Status | Until then |
 | --- | --- | --- |
 | Poetry 1 (`[tool.poetry]` only), Pipenv, or dependencies declared as `dynamic` in `pyproject.toml`. | Open | Export a `requirements.txt`: `poetry export -o requirements.txt` or `pipenv requirements > requirements.txt`. |
-| pnpm workspaces aren't supported. pnpm, Yarn and Bun projects build with npm: the setup helper creates a `package-lock.json`, so package versions can differ from your own lockfile's. | Open | Check the created `package-lock.json` before committing it. |
+| pnpm, npm and Yarn workspaces aren't supported. Yarn 2 and later, and Bun projects build with npm: the setup helper creates a `package-lock.json`, so package versions can differ from your own lockfile's. | Open | Drop the folder of one app. Check the created `package-lock.json` before committing it. |
 | Maven projects split into several modules aren't supported: the image only builds the top-level `pom.xml` and `src`. | Open | None yet. |
 | Very old Python apps (3.6-era pinned packages) fail: the image uses Python 3.12 or newer. An exact Django pin that can't start there (before 3.2; before 4.1 on Python 3.13+) is stopped by the readiness check (next version); other packages aren't checked. | Open | Update the pinned packages to versions that support Python 3.12. |
 | A `package-lock.json` written by an older npm can be rejected by npm 11 (the image's), as out of sync with `package.json` ("Missing: ... from lock file"), although older npm accepts it. | Open | Run `npm install` with npm 11 (Node.js 24) and commit the updated lockfile. |

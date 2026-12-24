@@ -139,6 +139,24 @@ try {
     check(/^First likely blocker: PostgreSQL connection \(configuration\)/.test(box) && /After that: /.test(box) && !(await row(page, 'Project scan')), 'Django with only settings missing: PostgreSQL first, the rest after it, no scan row');
     await page.close(); }
 
+  // Node.js: the sample apps CI builds are detected with the settings CI builds them with
+  for (const [n, want, found] of [['node-pnpm', ['pnpm@10', false, false, 'node --run start'], 'pnpm 10'], ['node-yarn', ['yarn@1', false, false, 'npm start'], 'Yarn 1'], ['node-postinstall', ['npm', true, true, 'npm start'], 'copies your source first']]) {
+    const d = path.join(ROOT, 'examples', n), { page, errors } = await newPage(d); await page.click('.mswitch button[data-mode="easy"]'); const r = await drop(page, d);
+    const s = await page.evaluate(() => { const s = ppState(); return [s.pm, !!s.srcfirst, !!s.buildtools, s.start]; }), t = await page.locator('#found').textContent();
+    check(JSON.stringify(s) === JSON.stringify(want) && t.includes(found) && !errors.length && !r.first, 'examples/' + n + ': ' + JSON.stringify(s)); await page.close(); }
+  // which package manager
+  { const P = x => JSON.stringify({ name: 'a', scripts: { start: 'node server.js' }, dependencies: { express: '4' }, ...x }), Y1 = '# yarn lockfile v1\n';
+    for (const [n, files, want] of [
+      ['pmboth', { 'package.json': P(), 'package-lock.json': '{}', 'yarn.lock': Y1 }, 'npm'],
+      ['pmnamed', { 'package.json': P({ packageManager: 'pnpm@9.1.0' }), 'package-lock.json': '{}', 'pnpm-lock.yaml': "lockfileVersion: '9.0'\n" }, 'pnpm@9'],
+      ['pm8', { 'package.json': P(), 'pnpm-lock.yaml': "lockfileVersion: '6.0'\n" }, 'pnpm@8'],
+      ['pmold', { 'package.json': P(), 'pnpm-lock.yaml': 'lockfileVersion: 5.4\n' }, 'npm'],
+      ['pmberry', { 'package.json': P({ packageManager: 'yarn@4.1.0' }), 'yarn.lock': '# x\n\n__metadata:\n  version: 8\n' }, 'npm'],
+      ['pmbun', { 'package.json': P(), 'bun.lock': '{}' }, 'npm']]) {
+      const d = make(n, { ...files, 'server.js': '' }), { page } = await newPage(d); await page.click('.mswitch button[data-mode="easy"]'); const r = await drop(page, d);
+      const pm = await page.evaluate(() => ppState().pm), cmd = await page.locator('#c-one').textContent();
+      check(pm === want && (want === 'npm' ? !/pm=/.test(cmd) : cmd.includes('pm=' + encodeURIComponent(want)) || cmd.includes('pm=' + want)), 'package manager, ' + n + ': ' + pm); await page.close(); } }
+
   // Python entry points in the places larger projects put them. Each command was also started for real.
   { const fa = 'from fastapi import FastAPI\n', R = { 'requirements.txt': 'fastapi\nuvicorn\n' }, FL = { 'requirements.txt': 'flask\ngunicorn\n' };
     const cases = [
@@ -173,10 +191,10 @@ try {
     check(errors.length === 0, 'main.go too large to read: no page errors'); await page.close(); }
 
   // What might stop the install comes before a database that is known to be missing
-  { const d = make('yarnapp', { 'package.json': JSON.stringify({ scripts: { start: 'node server.js' }, dependencies: { express: '4', pg: '8' } }), 'yarn.lock': '', 'server.js': 'require("express")().listen(process.env.PORT)' });
+  { const d = make('yarnapp', { 'package.json': JSON.stringify({ scripts: { start: 'node server.js' }, dependencies: { express: '4', pg: '8' } }), 'bun.lock': '', 'server.js': 'require("express")().listen(process.env.PORT)' });
     const { page } = await newPage(d); await page.click('.mswitch button[data-mode="easy"]'); await drop(page, d);
     const box = await page.locator('#rdy-first').textContent();
-    check(/^Check first: npm, not Yarn \(dependencies\)/.test(box) && /Then, known to stop it: PostgreSQL connection \(configuration\)/.test(box), 'an install that may fail is shown before the missing database');
+    check(/^Check first: npm, not Bun \(dependencies\)/.test(box) && /Then, known to stop it: PostgreSQL connection \(configuration\)/.test(box), 'an install that may fail is shown before the missing database');
     await page.close(); }
 
   // A temporary PostgreSQL for CI tests: recommended when detected, added only when the developer ticks it

@@ -9,6 +9,8 @@ node_modules/
 out/
 # caches the sample apps' generated test steps write when run locally
 examples/*/.npm/
+examples/*/.pnpm-store/
+examples/*/.yarn-cache/
 examples/*/.gradle/
 examples/*/.pytest_cache/
 examples/*/.ruff_cache/

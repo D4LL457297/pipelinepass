@@ -27,6 +27,9 @@ const fwSamples = [];
 for (const ci of Object.keys(KG.CIS)) for (const lang of Object.keys(KG.LANGS)) for (const fw of Object.keys(KG.FWS[lang]).slice(1))
   for (const d of [{ deploy: 'none' }, { deploy: 'helm', envs: 'staging', ingress: true }, { deploy: 'ssh', envs: 'prod' }, { deploy: 'cloudrun', envs: 'staging' }])
     fwSamples.push(Object.assign({ ci, lang, fw, gomain: 'cmd/server', lint: true, registry: 'generic', scan: true, postgres: true, redis: false }, d));
+// Node.js with each package manager, and with the source first and build tools, on every CI
+for (const ci of Object.keys(KG.CIS)) for (const fw of Object.keys(KG.FWS.node)) for (const x of KG.PMS.map(pm => ({ pm })).concat({ srcfirst: true, buildtools: true }, { buildtools: true, strict: true, pm: 'pnpm@10' }))
+  fwSamples.push(Object.assign({ ci, lang: 'node', fw, deploy: 'helm', cipg: true }, x));
 const extra = strictSamples.length + fwSamples.length;
 for (const combo of KG.combos().concat(strictSamples, fwSamples)) {
   const cfg = Object.assign({ app: 'My Cool_App!' }, combo);

@@ -607,6 +607,7 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
       <label class="fld wide" id="w-host"><span>Hostname<small class="hint">The domain your app is served on, with HTTPS.</small></span><input id="f-host" data-k="host" maxlength="100" inputmode="url"></label>
       <label class="fld wide" id="w-gomain"><span>Build path<small class="hint">The folder of your main package, from the repo root.</small></span><input id="f-gomain" data-k="gomain" maxlength="100" placeholder="./cmd/my-app"></label>
       <label class="fld" id="w-pyver"><span>Python version<small class="hint">The CI test image and the container's Python.</small></span><select id="f-pyver" data-k="pyver"></select></label>
+      <label class="fld" id="w-pm"><span>Package manager<small class="hint">It installs from its own lockfile.</small></span><select id="f-pm" data-k="pm"></select></label>
       <label class="fld wide" id="w-start"><span>Start command<small class="hint">The command the container runs to start your app.</small></span><input id="f-start" data-k="start" maxlength="200"></label>
     </div>
     </div>
@@ -819,7 +820,7 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 <style>
 footer{background:var(--panel);border-top:1px solid var(--line);padding:22px 0;font-size:14px;color:var(--mute)}
 </style>
-<footer><div class="wrap"><a href="https://github.com/D4LL457297/pipelinepass/releases">v0.16.3-dev</a> · <a href="/tour">Interactive tour</a> · <a href="/docs">Docs</a> · <a href="/errors/">Error library</a> · <a href="#handled">What's handled</a> · <a href="#tested">How it's tested</a> · <a href="/docs#roadmap">Roadmap</a> · <a href="/security">Security</a> · PipelinePass is in beta. The page runs in your browser and your code never leaves your computer; the one-line command sends only your tool choices to fetch your files. Generated files are yours to use and change. Hit a failure we missed? <a href="https://github.com/D4LL457297/pipelinepass/issues">Open an issue on GitHub</a>.<br>PipelinePass is not affiliated with or endorsed by GitLab, GitHub, Atlassian (Bitbucket), the Jenkins project, Docker, the Kubernetes project, Amazon Web Services, Google Cloud, Fly.io, Render, the OpenJS Foundation (Node.js), the Python Software Foundation or the Go project. Their names and logos are trademarks of their respective owners and are shown, unmodified, only to say which tools a pipeline works with.</div></footer>
+<footer><div class="wrap"><a href="https://github.com/D4LL457297/pipelinepass/releases">v0.16.4-dev</a> · <a href="/tour">Interactive tour</a> · <a href="/docs">Docs</a> · <a href="/errors/">Error library</a> · <a href="#handled">What's handled</a> · <a href="#tested">How it's tested</a> · <a href="/docs#roadmap">Roadmap</a> · <a href="/security">Security</a> · PipelinePass is in beta. The page runs in your browser and your code never leaves your computer; the one-line command sends only your tool choices to fetch your files. Generated files are yours to use and change. Hit a failure we missed? <a href="https://github.com/D4LL457297/pipelinepass/issues">Open an issue on GitHub</a>.<br>PipelinePass is not affiliated with or endorsed by GitLab, GitHub, Atlassian (Bitbucket), the Jenkins project, Docker, the Kubernetes project, Amazon Web Services, Google Cloud, Fly.io, Render, the OpenJS Foundation (Node.js), the Python Software Foundation or the Go project. Their names and logos are trademarks of their respective owners and are shown, unmodified, only to say which tools a pipeline works with.</div></footer>
 
 <script src="/assets/vendor/jszip-3.10.1.min.js"></script>
 <script>window.PP_LOGOS = { gitlab: 'assets/logos/gitlab.png', github: 'assets/logos/github.png', bitbucket: 'assets/logos/bitbucket.png', docker: 'assets/logos/docker.png', kubernetes: 'assets/logos/kubernetes.png', node: 'assets/logos/node.png', python: 'assets/logos/python.png', go: 'assets/logos/go.png', brand: 'favicon.svg' };</script>
@@ -862,13 +863,15 @@ function fwNote(c, quick) {
 function fwButtons(c, k) {
   return Object.entries(K.FWS[c.lang]).map(([v, f]) => '<button type="button" data-' + k + '="fw" data-v="' + v + '" aria-pressed="' + (c.fw === v) + '">' + esc(f.label) + '</button>').join('');
 }
-const TGS = [['ingress','HTTPS domain',1],['hpa','Autoscaling',1],['scan','Trivy scan'],['lint','Lint step'],['strict','Require tests'],['postgres','Local Postgres'],['redis','Local Redis']];
+const TGS = [['ingress','HTTPS domain',1],['hpa','Autoscaling',1],['scan','Trivy scan'],['lint','Lint step'],['strict','Require tests'],['postgres','Local Postgres'],['redis','Local Redis'],['srcfirst','Copy source first'],['buildtools','Build tools']];
 
 $('segs').innerHTML = SEGS.map(g => '<div class="grp" id="g-' + g.k + '" style="margin-bottom:16px"><span>' + g.label + (g.hint ? '<small class="hint">' + esc(g.hint) + '</small>' : '') + '</span><div class="seg" role="group" aria-label="' + g.label + '">' +
   g.opts.map(([v,l]) => '<button type="button" id="s-' + g.k + '-' + v + '" data-k="' + g.k + '" data-v="' + v + '">' + esc(l) + '</button>').join('') +
   '</div>' + (g.k === 'registry' ? '<p class="note" id="regnote"></p>' : '') + (g.k === 'strategy' ? '<p class="note" id="envnote"></p>' : '') + '</div>' +
   (g.k === 'lang' ? '<div class="grp" id="g-fw" style="margin-bottom:16px"><span>Framework<small class="hint">Sets the build and the start command.</small></span><div class="seg" role="group" aria-label="Framework" id="s-fw"></div><p class="note" id="fwnote"></p></div>' : '')).join('');
 $('tgs').innerHTML = TGS.map(([k,l]) => '<label id="l-' + k + '"><input type="checkbox" id="c-' + k + '" data-k="' + k + '">' + l + '</label>').join('');
+$('l-srcfirst').title = 'Copy your source before npm ci in the image, for install scripts that read your files, such as prisma generate.';
+$('l-buildtools').title = 'Git and a compiler while your packages are installed, for those that need them. Not in the final image.';
 $('l-strict').title = 'Fail the pipeline when the test step finds no tests. Off: no tests found shows as a warning, never a plain pass.';
 
 function syncForm() {
@@ -912,6 +915,7 @@ function render() {
   $('stacksum').textContent = [K.CIS[c.ci].label, c.lang === 'python' ? L.label.replace('3.12', c.pyver) : L.label, K.DEPLOYS[c.deploy].label + (c.envs === 'staging' ? ', Staging → Prod' : ''), c.app].join(' · ');
   $('f-namespace').placeholder = c.app; $('f-app').placeholder = 'my-app';
   $('w-pyver').hidden = c.lang !== 'python'; $('f-pyver').value = c.pyver;
+  $('w-pm').hidden = c.lang !== 'node'; $('f-pm').value = c.pm; $('l-buildtools').hidden = c.lang !== 'node'; $('l-srcfirst').hidden = c.lang !== 'node' || c.pm !== 'npm';
   $('w-start').hidden = !L.hasStart; $('w-ns').hidden = c.deploy !== 'helm';
   const k8s = c.deploy === 'helm';
   $('l-ingress').hidden = !(k8s || c.deploy === 'ssh'); $('l-hpa').hidden = !k8s;
@@ -968,6 +972,7 @@ $('segs').addEventListener('click', e => {
 });
 $('tgs').addEventListener('change', e => { const k = e.target.dataset.k; if (k) { pick(k, e.target.checked); window.ppRender(); } });
 $('testdb').innerHTML = Object.values(K.TEST_SVCS).map(t => '<div class="tsv"><label><input type="checkbox" id="ct-' + t.key + '" data-k="' + t.key + '">' + t.label + '</label><select id="f-' + t.ver + '" data-k="' + t.ver + '" aria-label="' + t.label + ' version">' + t.versions.slice().reverse().map(v => '<option>' + v + '</option>').join('') + '</select></div>').join('');
+$('f-pm').innerHTML = K.PMS.map(v => '<option value="' + v + '">' + (v === 'npm' ? 'npm (default)' : v === 'yarn@1' ? 'Yarn 1' : v.replace('@', ' ')) + '</option>').join('');
 $('f-pyver').innerHTML = K.PYVERS.slice().reverse().map(v => '<option value="' + v + '">Python ' + v + (v === '3.12' ? ' (default)' : '') + '</option>').join('');
 $('testdb').addEventListener('change', e => { const k = e.target.dataset.k; if (k) { pick(k, e.target.type === 'checkbox' ? e.target.checked : e.target.value); window.ppRender(); } });
 // The readiness check follows every change of settings (a Python version, a start command): it is recomputed from
@@ -1887,10 +1892,10 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
   const showRun = v => {
     const r = $('t-run'); r.hidden = false;
     // A development build (a -dev version) isn't a release: say so, and link the newest verification of dev
-    if (v.dev || /-dev$/.test('0.16.3-dev')) {
+    if (v.dev || /-dev$/.test('0.16.4-dev')) {
       const tag = '<span class="devtag">Development build</span>', when = v.at ? ' · ' + ago(v.at) + ' ago' : '';
       const sha = v.sha ? ' · Commit <a href="https://github.com/D4LL457297/pipelinepass/commit/' + esc(v.sha) + '"><code>' + esc(v.sha.slice(0, 7)) + '</code></a>' : '';
-      const head = tag + '<b>v' + esc(v.version || '0.16.3-dev') + ', not a release</b> · ';
+      const head = tag + '<b>v' + esc(v.version || '0.16.4-dev') + ', not a release</b> · ';
       r.className = 'tfoot vrun dev ' + (v.ok && v.conclusion === 'success' ? 'ok' : v.ok ? 'fail' : 'wait');
       r.innerHTML = head + (v.ok && v.conclusion === 'success' ? 'The latest verification of the dev branch passed' + sha + when + ' · <a href="' + esc(v.url) + '">View test results</a>'
         : v.ok ? 'The latest verification of the dev branch failed' + sha + when + ' · <a href="' + esc(v.url) + '">See what failed</a>'
@@ -1898,7 +1903,7 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
         : 'The latest verification of the dev branch is unavailable right now · <a href="' + RUNS + '?query=branch%3Adev">See the dev runs on GitHub</a>');
       return;
     }
-    const rel = 'release v' + esc(v.version || '0.16.3-dev');
+    const rel = 'release v' + esc(v.version || '0.16.4-dev');
     const sha = v.sha ? ' · Commit <a href="https://github.com/D4LL457297/pipelinepass/commit/' + esc(v.sha) + '"><code>' + esc(v.sha.slice(0, 7)) + '</code></a>' : '';
     if (v.ok && v.conclusion === 'success') {
       r.className = 'tfoot vrun ok';
@@ -1958,20 +1963,36 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
     if (lang === 'node' && pdep.next && !['app', 'pages', 'src'].some(d => names.has(d))) mono = dirs.filter(d => !/^(node_modules|public|docs?)$/.test(d)).slice(0, 3).join(', ');
     if (mono) lang = null;
     if (lang) { S.lang = lang; S.port = ''; S.start = ''; found.push(K.LANGS[lang].label.replace(/ \(.*\)/, '')); }
-    S.fw = ''; S.gomain = ''; S.pyver = '';
+    S.fw = ''; S.gomain = ''; S.pyver = ''; S.pm = ''; S.srcfirst = false; S.buildtools = false;
     let hint = '', note = '', corrected = null;  // note: said, but not a problem; corrected: a start command PipelinePass fixed
     if (lang === 'node') {
       const dep = pdep, sc = pj.scripts || {};
       // TypeScript Express (a build script and a tsconfig.json) is Express too: its image compiles it first
       const ts = dep.typescript && sc.build;
       S.fw = dep.next ? 'next' : dep['@nestjs/core'] ? 'nest' : dep.express ? 'express' : 'generic';
-      if (S.fw === 'express' && sc.start) S.start = 'npm start';
+      // The project's own package manager: the one package.json names, else the one whose lockfile is there
+      const pmf = String(pj.packageManager || '').match(/^(npm|pnpm|yarn)@(\d+)/) || [], hasL = { pnpm: names.has('pnpm-lock.yaml'), yarn: names.has('yarn.lock') };
+      const want = pmf[1] && pmf[1] !== 'npm' && hasL[pmf[1]] ? pmf[1] : names.has('package-lock.json') || pmf[1] === 'npm' ? 'npm' : hasL.pnpm ? 'pnpm' : hasL.yarn ? 'yarn' : 'npm';
+      if (want === 'pnpm') {
+        const lv = ((await read('pnpm-lock.yaml')).slice(0, 400).match(/^lockfileVersion:\s*['"]?(\d+)/m) || [])[1];
+        const v = pmf[1] === 'pnpm' && K.PMS.includes('pnpm@' + pmf[2]) ? pmf[2] : { 6: '8', 9: '10' }[lv];
+        if (v) S.pm = 'pnpm@' + v;
+      } else if (want === 'yarn' && !(pmf[1] === 'yarn' && +pmf[2] > 1) && !/^__metadata:/m.test((await read('yarn.lock')).slice(0, 2000))) S.pm = 'yarn@1';
+      const nn = K.nodeNeeds(pj, S.pm ? '' : S.fw, S.pm ? '' : await read('.npmrc'));
+      S.srcfirst = !S.pm && !!nn.src; S.buildtools = !!nn.tools && !nn.repo;
+      if (S.pm) found.push(S.pm === 'yarn@1' ? 'Yarn 1' : S.pm.replace('@', ' '));
+      if (S.srcfirst) note += ' Installing uses ' + nn.src + ', so the image copies your source first.';
+      if (S.buildtools) note += ' The image installs with Git and a compiler: ' + nn.tools + '.';
+      // npm refuses to run where devEngines names another package manager: Node.js runs the start script itself
+      const de = [].concat((pj.devEngines && pj.devEngines.packageManager) || []).filter(x => x && x.name);
+      const start = S.pm && de.length && !de.some(x => x.name === 'npm') && !/^(warn|ignore)$/.test(de[de.length - 1].onFail || '') ? 'node --run start' : 'npm start';
+      if (S.fw === 'express' && sc.start || start !== 'npm start' && sc.start) S.start = start;
       // pm2 start / forever start return at once, and the container would stop: start the file they name instead
       const dmn = S.start === 'npm start' && K.daemonStart(sc.start);
       if (dmn && dmn.file && await readP(dmn.file) != null) {
         S.start = 'node ' + dmn.file;
         corrected = { cmd: S.start, why: 'Your start script (' + sc.start + ') runs ' + dmn.tool + ' in the background, which returns at once and would stop the container. ' + dmn.file + ' exists, so the container starts it directly.' };
-        note = ' Your start script runs ' + dmn.tool + ' in the background, which returns at once and would stop the container: it starts node ' + dmn.file + ' instead (Customize to change).';
+        note += ' Your start script runs ' + dmn.tool + ' in the background, which returns at once and would stop the container: it starts node ' + dmn.file + ' instead (Customize to change).';
       }
       if (S.fw === 'express' && !sc.start && ts) hint = ' A TypeScript app with no start script: set the start command (node dist/server.js, say).';
       if (S.fw === 'express' && !sc.start && !ts) {
@@ -2134,7 +2155,7 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
     if (S.pyver && found.includes(K.LANGS.python.label)) found[found.indexOf(K.LANGS.python.label)] = 'Python ' + S.pyver + ' (from ' + pyFrom + ')';
     S.app = dir.name; found.push('app "' + K.normalize(S).app + '"');
     Object.keys(prov).forEach(k => delete prov[k]);
-    if (lang) ['lang', 'fw', 'start', 'gomain', 'pyver'].forEach(k => { if (S[k]) prov[k] = S[k]; });
+    if (lang) ['lang', 'fw', 'start', 'gomain', 'pyver', 'pm'].forEach(k => { if (S[k]) prov[k] = S[k]; });
     if (ci) prov.ci = S.ci;
     if (found.includes('Kubernetes') || found.includes('Fly.io') || found.includes('Render')) prov.deploy = S.deploy;
     prov.app = S.app; store.set('kg.prov', prov);

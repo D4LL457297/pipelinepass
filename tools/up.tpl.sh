@@ -88,6 +88,12 @@ step "Checking your project"
 [ -f "${PP_FILES_DIR:-.}/@CIFILE@" ] || die "@CIFILE@ is missing. Run this from your repository root after adding the PipelinePass files."
 #@if node
 [ -f package.json ] || die "No package.json here. Run this from your Node.js project's root folder."
+#@end
+#@if ownlock
+[ -f @PMLOCK@ ] || die "No @PMLOCK@ here, and CI installs from it. Run @PM@ install, then run this again."
+ok "@PMLOCK@ is there"
+#@end
+#@if npmlock
 if [ -f package-lock.json ]; then ok "package-lock.json is there"
 else
   need npm "Install Node.js 24 from https://nodejs.org"
@@ -110,6 +116,8 @@ else
     fi
   fi
 fi
+#@end
+#@if node
 grep -q '"start"' package.json 2>/dev/null || [ -f server.js ] || warn "The container starts your app with \"@START@\". Check that file exists, or change the start command on pipelinepass.com."
 #@end
 #@if python
@@ -968,7 +976,7 @@ FILES=(@FILES@)
 PP_PATHS=(); PP_REQ=0; PP_ASKDEP=()
 PP_DEP=""
 #@if node
-PP_DEP=package-lock.json
+PP_DEP=@PMLOCK@
 #@end
 #@if python
 PP_DEP=requirements.txt
