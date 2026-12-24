@@ -257,9 +257,9 @@ const has = (r, label) => r.checks.find(x => x.label === label || (label instanc
   big = await read(N, { ...nd, 'package.json': nd['package.json'] + ' '.repeat(270000) });
   check(big.r.incomplete && big.r.verdict !== 'ready' && /package\.json/.test(scanRow(big.r).detail), 'package.json over the limit: incomplete');
   big = await read(N, { ...nd, 'package-lock.json': ' '.repeat(3200000) });
-  check(big.r.incomplete && big.r.verdict === 'review' && /3 MB for package-lock\.json/.test(scanRow(big.r).detail), 'package-lock.json over its own, larger limit: incomplete, with that limit');
+  check(big.r.incomplete && big.r.verdict === 'review' && /3 MB for a lockfile/.test(scanRow(big.r).detail), 'package-lock.json over its own, larger limit: incomplete, with that limit');
   check(!(await read(N, { ...nd, 'package-lock.json': ' '.repeat(2000000) })).r.incomplete, 'package-lock.json under it: complete');
-  big = await read({ lang: 'python', fw: 'flask' }, { 'pyproject.toml': '[project]\nname = "x"\ndependencies = ["flask"]\n', 'app.py': '', 'uv.lock': ' '.repeat(270000) });
+  big = await read({ lang: 'python', fw: 'flask' }, { 'pyproject.toml': '[project]\nname = "x"\ndependencies = ["flask"]\n', 'app.py': '', 'uv.lock': ' '.repeat(3200000) });
   check(big.r.incomplete && /uv\.lock/.test(scanRow(big.r).detail) && !/\.env file/.test(scanRow(big.r).detail), 'uv.lock over the limit: incomplete, without advice to look for settings in a lockfile');
   // 4. a known blocker still decides, and tests and docs stay a note
   big = await read({ lang: 'go' }, { ...go, 'main.go': goMain, 'store.go': pad('package main\n') });
@@ -411,6 +411,56 @@ const has = (r, label) => r.checks.find(x => x.label === label || (label instanc
     ['main() that connects', 'class A {\n  public static void main(String[] a) {\n    SpringApplication.run(A.class, a).getBean(DataSource.class).getConnection();\n  }\n}'], ['a @Bean', 'class A {\n  @Bean Object x(JdbcTemplate j) { return j.queryForList("x"); }\n}'], ['@EventListener', 'class A { @EventListener void on(Object e) {} }']])
     check(needs(sp(['spring-boot-starter-jdbc'], url, { 'src/main/java/A.java': t }), 'PostgreSQL connection'), 'Spring JDBC, still required: ' + w);
   check(!sp(['spring-boot-starter-jdbc'], url, { 'src/main/java/A.java': 'class A {\n  private final DataSource d;\n  @Autowired\n  public A(DataSource d) {\n    this.d = d;\n  }\n  @GetMapping("/db") String db() { d.getConnection(); }\n  public static void main(String[] args) {\n    SpringApplication.run(A.class, args);\n  }\n}' }).first, 'Spring JDBC, only some pages: a connection inside a request handler');
+}
+
+// ---- Python: what the image installs, and what it can't
+{
+  const U = { lang: 'python', fw: 'fastapi', start: 'uvicorn main:app --host 0.0.0.0 --port 8000' }, F = { startFound: true };
+  const py = (f, cfg) => rd({ ...U, ...cfg }, Object.assign({ 'main.py': 'from fastapi import FastAPI\napp = FastAPI()\n' }, f), F);
+  const req = (t, more) => py(Object.assign({ 'requirements.txt': 'fastapi\nuvicorn\n' + t }, more));
+  const pp = (deps, rest, more, cfg) => py(Object.assign({ 'pyproject.toml': '[project]\nname = "x"\ndependencies = [\n  "fastapi",\n' + deps + ']\n' + (rest || '') }, more), cfg);
+  const first = (r, l) => !!r.first && r.first.label === l && r.first.stage === 'dependencies';
+  // reading pyproject.toml
+  const P = K.pyProject('[project]\ndependencies = [  # [not] a list\n  "a[x,y]>=1", # "no"\n  \'b_c; python_version < "3.13"\',\n]\n[project.optional-dependencies]\ntest = ["pytest"]\n[dependency-groups]\ndev = ["ruff", {include-group = "test"}]\n[tool.uv.sources]\nb-c = [\n  { index = "alt", marker = "x" },\n]\nd = { git = "https://g/x" }\n[[tool.uv.index]]\nname = "alt"\nurl = "https://alt.example/simple"\n[tool.poetry.group.docs.dependencies]\nmkdocs = "^1"\n');
+  check(P.deps.map(K.pyName).join() === 'a,b-c' && P.groups.test.join() === 'pytest' && P.groups.dev[0] === 'ruff' && P.groups.docs.join() === 'mkdocs' && P.sources['b-c'].at === 'alt' && P.sources.d.kind === 'git' && P.indexes[0].url === 'https://alt.example/simple', 'pyproject.toml: dependencies, groups, sources and registries read apart');
+  // requirement lines: each blocker was run with the image's own commands
+  check(first(req('six @ git+https://github.com/benjaminp/six\n'), 'Packages from Git'), 'git+https: the image has no git, so it is the first blocker');
+  check(first(req('git+ssh://git@github.com/acme/secret.git@v1#egg=secret\n'), 'Packages from private Git repositories'), 'git+ssh: a blocker, and says there is no key');
+  check(first(req('-e ./libs/core\n'), 'Packages from a folder of this project') && first(req('./libs/core\n'), 'Packages from a folder of this project') && first(req('-r requirements/base.txt\n', { 'requirements/base.txt': '-e ./core\n' }), 'Packages from a folder of this project'), 'a local folder, also in an included file: a blocker');
+  check(!req('six @ https://files.pythonhosted.org/six.tar.gz\n# git+https://x\n--extra-index-url https://download.pytorch.org/whl/cpu\n').first, 'a release archive, a comment and a public registry: no blocker');
+  let r = req('--extra-index-url https://bob:hunter2@acme.jfrog.io/artifactory/api/pypi/simple\n');
+  check(first(r, 'Private package registry') && !/hunter2|bob/.test(JSON.stringify(r)) && /acme\.jfrog\.io/.test(r.first.detail), 'a registry with a login: a blocker, and the login is never shown');
+  check(first(req('--index-url https://${PIP_TOKEN}@pkgs.example.com/simple\n'), 'Private package registry'), 'a registry whose login is a variable: a blocker');
+  r = req('--extra-index-url https://pypi.example.com/simple\n'); check(!r.first && has(r, 'Packages from another registry'), 'an unknown registry: to check, not a blocker');
+  // uv
+  const lock = '[[package]]\nname = "x"\nversion = "0"\nsource = { virtual = "." }\ndependencies = [\n    { name = "fastapi" },\n    { name = "tool" },\n]\n\n[package.dev-dependencies]\ndev = [\n    { name = "devonly" },\n]\n\n[[package]]\nname = "fastapi"\nsource = { registry = "https://pypi.org/simple" }\n\n[[package]]\nname = "tool"\nsource = { registry = "https://pypi.org/simple" }\ndependencies = [\n    { name = "deep" },\n]\n\n[[package]]\nname = "deep"\nsource = { registry = "https://alt.example/simple" }\n\n[[package]]\nname = "devonly"\nsource = { git = "https://g/dev" }\n';
+  r = pp('  "tool",\n', '', { 'uv.lock': lock });
+  const out = has(r, 'Packages from outside PyPI');
+  check(out && /deep \(alt\.example\)/.test(out.detail) && !/devonly/.test(out.detail) && /uv export --frozen --no-dev/.test(out.detail), 'uv.lock: a package another one needs, locked from another registry, is named with the export command; a dev one isn\'t');
+  r = pp('  "tool",\n', '[tool.uv.sources]\ntool = { workspace = true }\nunused = { git = "https://g/x" }\n', {});
+  check(/tool \(a folder of this project\)/.test(has(r, 'Packages from outside PyPI').detail) && /can't install packages from a folder/.test(has(r, 'Packages from outside PyPI').detail) && !/unused/.test(has(r, 'Packages from outside PyPI').detail), 'a workspace package: named, without advice that wouldn\'t work');
+  check(!has(pp('', '', { 'uv.lock': lock.replace('https://alt.example/simple', 'https://pypi.org/simple') }), 'Packages from outside PyPI'), 'uv.lock with everything from PyPI: nothing to say');
+  check(!req('', { 'uv.lock': lock, 'pyproject.toml': '[project]\nname = "x"\ndependencies = ["tool"]\n' }).checks.some(x => x.label === 'Packages from outside PyPI'), 'with a requirements.txt, uv.lock isn\'t what gets installed');
+  // requirements/
+  r = pp('', '', { 'requirements/base.txt': 'fastapi==0.1\nuvicorn[standard]==0.2\n# x==1\n' });
+  check(/pins 2 versions/.test((has(r, 'Pinned versions not used') || {}).detail) && /-r requirements\/base\.txt$/.test(has(r, 'Pinned versions not used').detail), 'pins in requirements/ next to a pyproject.toml: said, with the line to add');
+  r = py({ 'requirements/base.txt': 'fastapi\npsycopg2\n', 'requirements/dev.txt': '-r base.txt\npytest\n' });
+  check(r.first.label === 'requirements.txt' && /-r requirements\/base\.txt/.test(r.first.fix) && r.services.some(x => x.id === 'postgres'), 'only requirements/: the one line to add, and the services in it are still found');
+  // the app's dependencies and the development ones
+  r = pp('', '[dependency-groups]\ndev = ["psycopg2-binary", "redis"]\n'); check(!r.first && !r.services.length, 'a database driver only in the dev group: not required');
+  r = pp('  "psycopg2-binary",\n', '[dependency-groups]\ndev = ["pytest"]\n'); check(r.services.some(x => x.id === 'postgres') && r.verdict === 'config', 'the same driver in the main dependencies: required');
+  r = req('', { 'requirements-dev.txt': 'redis\n' }); check(!r.services.length, 'requirements-dev.txt: not what the app is installed with');
+  r = req('', { 'main.py': 'import yaml\nfrom fastapi import FastAPI\napp = FastAPI()\n', 'requirements-dev.txt': 'PyYAML\n' });
+  check(!r.first && /pyyaml/.test(has(r, 'Packages the image doesn\'t install').detail) && /requirements-dev\.txt/.test(has(r, 'Packages the image doesn\'t install').detail), 'imported by the start file, listed only for development: said');
+  r = py({ 'requirements.txt': 'numpy\n', 'requirements-app.txt': 'fastapi\n' }); check(first(r, 'Packages the image doesn\'t install'), 'the framework itself only in requirements-app.txt: a blocker');
+  r = py({ 'requirements.txt': 'gradio\n', 'requirements-app.txt': 'fastapi\n' }); check(!r.first, 'the same with gradio, which brings FastAPI: not a blocker');
+  // src/ and the start command
+  const S2 = { 'src/shop/__init__.py': '', 'src/shop/api.py': 'from fastapi import FastAPI\napp = FastAPI()\n', 'requirements.txt': 'fastapi\n' };
+  check(rd({ ...U, start: 'uvicorn shop.api:app' }, S2, F).first.label === 'src layout' && !rd({ ...U, start: 'uvicorn --app-dir src shop.api:app' }, S2, F).first, 'a module only src/ has, with requirements.txt too: a blocker without --app-dir src, fine with it');
+  // a setting the start file or the settings can't do without, whatever its name
+  const mf = 'import os\nfrom fastapi import FastAPI\nREGION = os.environ["PAYMENTS_REGION"]\napp = FastAPI()\n';
+  r = req('', { 'main.py': mf }); check(r.first && r.first.label === 'PAYMENTS_REGION' && r.verdict === 'config', 'os.environ["PAYMENTS_REGION"] in the start file: required');
+  r = req('', { 'other.py': 'import os\nREGION = os.environ["PAYMENTS_REGION"]\n' }); check(!r.first && r.verdict === 'review', 'the same in a file that may never be imported: to review');
 }
 
 console.log(failed ? failed + ' failed' : 'all passed');

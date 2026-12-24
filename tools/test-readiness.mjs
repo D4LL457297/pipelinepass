@@ -139,6 +139,25 @@ try {
     check(/^First likely blocker: PostgreSQL connection \(configuration\)/.test(box) && /After that: /.test(box) && !(await row(page, 'Project scan')), 'Django with only settings missing: PostgreSQL first, the rest after it, no scan row');
     await page.close(); }
 
+  // Python entry points in the places larger projects put them. Each command was also started for real.
+  { const fa = 'from fastapi import FastAPI\n', R = { 'requirements.txt': 'fastapi\nuvicorn\n' }, FL = { 'requirements.txt': 'flask\ngunicorn\n' };
+    const cases = [
+      ['fsrc', { ...R, 'src/dtk/__init__.py': '', 'src/dtk/api/app.py': fa + 'def create_app(settings: Settings | None = None) -> FastAPI:\n    return FastAPI()\n' }, 'uvicorn --factory --app-dir src dtk.api.app:create_app --host 0.0.0.0 --port 8000'],
+      ['froot', { ...R, 'deploy_api.py': fa + 'app = FastAPI()\n', 'other.py': '' }, 'uvicorn deploy_api:app --host 0.0.0.0 --port 8000'],
+      ['fsrcmain', { ...R, 'src/main.py': fa + 'from src.db import x\napp = FastAPI()\n', 'src/db.py': '' }, 'uvicorn src.main:app --host 0.0.0.0 --port 8000'],
+      ['fsrcplain', { ...R, 'src/main.py': fa + 'from db import x\napp = FastAPI()\n', 'src/db.py': '' }, 'uvicorn --app-dir src main:app --host 0.0.0.0 --port 8000'],
+      ['fsrcrel', { ...R, 'src/main.py': fa + 'from .db import x\napp = FastAPI()\n', 'src/db.py': '' }, 'uvicorn src.main:app --host 0.0.0.0 --port 8000'],
+      ['flpkg', { ...FL, 'shop/__init__.py': '', 'shop/app.py': 'from flask import Flask\ndef create_app(\n    cfg: Optional[str] = None,\n) -> Flask:\n    return Flask(__name__)\n' }, 'gunicorn --bind 0.0.0.0:8000 shop.app:create_app()'],
+      ['djsrc', { 'pyproject.toml': '[project]\nname = "x"\ndependencies = ["django"]\n', 'src/manage.py': 'import django', 'src/shop/wsgi.py': '', 'src/shop/__init__.py': '' }, 'gunicorn --pythonpath src --bind 0.0.0.0:8000 shop.wsgi'],
+      ['devflask', { 'pyproject.toml': '[project]\nname = "x"\ndependencies = ["fastapi"]\n[dependency-groups]\ndev = ["flask", "django"]\n', 'main.py': fa + 'app = FastAPI()\n' }, 'uvicorn main:app --host 0.0.0.0 --port 8000']
+    ];
+    for (const [n, files, want] of cases) { const d = make(n, files), { page, errors } = await newPage(d); await page.click('.mswitch button[data-mode="easy"]'); await drop(page, d);
+      const got = await page.evaluate(() => ppState().start); check(got === want && !errors.length, 'entry point, ' + n + ': ' + got); await page.close(); }
+    // what it can't be sure of: ask, or say it wasn't found
+    for (const [n, files, label] of [['ftwo', { ...R, 'a_api.py': fa + 'app = FastAPI()\n', 'b_api.py': fa + 'app = FastAPI()\n' }, /2 possible entry points/], ['fargs', { ...R, 'src/x/app.py': fa + 'def create_app(settings) -> FastAPI:\n    return FastAPI()\n' }, /^Startup command$/]]) {
+      const d = make(n, files), { page } = await newPage(d); await page.click('.mswitch button[data-mode="easy"]'); const r = await drop(page, d);
+      check(r.verdict === 'config' && r.first && label.test(r.first.label), 'entry point, ' + n + ': not guessed (' + (r.first || {}).label + ')'); await page.close(); } }
+
   // The CI database checkbox stays beside its label on a phone
   { const { page } = await newPage(P.django); await page.click('.mswitch button[data-mode="easy"]'); await drop(page, P.django);
     for (const w of [320, 390]) { await page.setViewportSize({ width: w, height: 800 });

@@ -79,7 +79,7 @@ try {
     check(ids.length === Object.keys(S.on).length && ids.every(i => /--health-cmd/.test(job.services[i].options)), 'github: ' + labels + ' as services, each with a health check');
     // Without the services the same tests fail: the sample really needs them (nothing is listening yet)
     const off = yaml.load(K.generate(Object.assign({ ci: 'github', lang, deploy: 'none' }, OFF)).files['.github/workflows/ci.yml']);
-    check(run(['--network', 'host', '-v', copy() + ':/src', '-w', '/src', img], off.jobs.test.steps.filter(s => s.run).map(s => s.run).join('\n')) !== 0, 'github: without the services the tests fail (the sample needs them)');
+    check(run(['--network', 'host', '-v', copy() + ':/src', '-w', '/src', img], off.jobs.test.steps.filter(s => s.run).map(s => s.run).join('\n')) !== 0 && docker('image', 'inspect', img).status === 0, 'github: without the services the tests fail (the sample needs them)');
     const addr = execFileSync('hostname', ['-I'], { encoding: 'utf8' }).trim().split(/\s+/).find(a => /^\d+\.\d+\.\d+\.\d+$/.test(a) && !a.startsWith('127.'));
     for (const id of ids) {
       const svc = job.services[id], m = String(svc.ports[0]).match(/^127\.0\.0\.1:(\d+):(\d+)$/), name = tag + '-gh-' + id;
@@ -92,15 +92,16 @@ try {
     check(run(['--network', 'host', ...envArgs(job.env), '-v', copy() + ':/src', '-w', '/src', img], job.steps.filter(s => s.run).map(s => s.run).join('\n')) === 0, 'github: wait, migrate and the tests pass against the temporary services');
     if (ids.includes('mysql')) {
       const q = (user, sql) => docker('exec', tag + '-gh-mysql', 'mysql', '-u' + user, ...(user === 'app' ? ['-papp'] : []), '-e', sql).status === 0;
-      check(!q('root', 'SELECT 1'), 'mysql: root has a password (no login without one)');
-      check(!q('app', 'CREATE DATABASE other_db') && !q('app', 'SELECT * FROM mysql.user'), 'mysql: the app account can\'t create other databases or read the system tables');
+      const up = q('app', 'SELECT 1');  // a server that isn't there refuses everything: that proves nothing
+      check(up && !q('root', 'SELECT 1'), 'mysql: root has a password (no login without one)');
+      check(up && !q('app', 'CREATE DATABASE other_db') && !q('app', 'SELECT * FROM mysql.user'), 'mysql: the app account can\'t create other databases or read the system tables');
       check(q('app', 'CREATE DATABASE test_app; DROP DATABASE test_app'), 'mysql: the app account can create and drop test_* databases (test runners such as Django\'s)');
     }
     if (ids.includes('mongo')) {
       // mongosh in the service's own image, as root (with its password), as app, and with no login at all
       const q = (user, js) => docker('exec', tag + '-gh-mongo', 'mongosh', '--quiet', ...(user ? ['-u', user, '-p', user === 'root' ? 'test-only-root' : 'app', '--authenticationDatabase', 'admin'] : []), '--eval', js).status === 0;
       check(q('root', 'db.adminCommand({ ping: 1 })') && !q('', 'db.adminCommand({ listDatabases: 1 })'), 'mongo: no anonymous access (root logs in with its password only)');
-      check(!q('app', 'db.getSiblingDB("admin").createUser({ user: "x", pwd: "x", roles: ["root"] })') && !q('app', 'db.getSiblingDB("admin").grantRolesToUser("app", ["root"])')
+      check(q('app', 'db.runCommand({ ping: 1 })') && !q('app', 'db.getSiblingDB("admin").createUser({ user: "x", pwd: "x", roles: ["root"] })') && !q('app', 'db.getSiblingDB("admin").grantRolesToUser("app", ["root"])')
         && !q('app', 'db.getSiblingDB("admin").system.users.findOne()') && !q('app', 'db.adminCommand({ setParameter: 1, logLevel: 2 })'), 'mongo: the app account can\'t manage users or roles, read the user table or change the server');
       check(q('app', 'db.getSiblingDB("test_x").a.insertOne({ a: 1 }); db.getSiblingDB("test_x").dropDatabase()'), 'mongo: the app account can create and drop its own test databases');
     }

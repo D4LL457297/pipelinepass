@@ -1914,9 +1914,14 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
     for await (const [n, h] of dir.entries()) { names.add(n); if ((h.kind === 'directory' || h.isDirectory) && n[0] !== '.') dirs.push(n); }
     const readP = dir.readPath || (p => readAt(dir, p));
     const read = async (n) => { try { return await (await (await dir.getFileHandle(n)).getFile()).text(); } catch (x) { return ''; } };
+    // the folders in a folder, in order
+    const subs = async p => { try { let d = dir; for (const x of p.split('/')) d = await d.getDirectoryHandle(x); const out = []; for await (const [n, h] of d.entries()) if ((h.kind === 'directory' || h.isDirectory) && n[0] !== '.' && n !== '__pycache__') out.push(n); return out.sort(); } catch (x) { return []; } };
     let pj = null; try { pj = names.has('package.json') ? JSON.parse(await read('package.json')) : null; } catch (x) { pj = {}; }
     const pdep = pj ? Object.assign({}, pj.dependencies, pj.devDependencies) : {};
-    const pyMark = names.has('requirements.txt') || names.has('pyproject.toml') || names.has('manage.py');
+    // the requirements/ file a deploy would use, when there is no requirements.txt at the top
+    let reqDir = '';
+    if (names.has('requirements')) for (const n of ['production', 'prod', 'base', 'main', 'common', 'requirements']) if (await readP('requirements/' + n + '.txt') != null) { reqDir = 'requirements/' + n + '.txt'; break; }
+    const pyMark = names.has('requirements.txt') || names.has('pyproject.toml') || names.has('manage.py') || !!reqDir;
     const jvm = names.has('pom.xml') || names.has('build.gradle') || names.has('build.gradle.kts') || names.has('gradlew');
     // A package.json only for front-end tooling next to the app: next to a Python app, one with no start script
     // and no server framework; next to a Maven or Gradle build, any without a server framework (its start
@@ -1963,13 +1968,19 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
         req += '\n' + t;
         for (const m of t.matchAll(/^\s*(?:-r|--requirement)\s+(\S+)/gm)) incs.push(base + m[1].replace(/^\.\//, ''));
       }
-      req = (req + '\n' + (await read('pyproject.toml'))).toLowerCase();
+      // What the app is installed with decides the framework; then anything else the project lists (dev groups, other
+      // requirements files), where a Flask used only by the tests can no longer win over the app's own FastAPI
+      const PP = K.pyProject(await read('pyproject.toml'));
+      const mainReq = (req + '\n' + (names.has('requirements.txt') ? '' : PP.deps.concat(PP.poetry).join('\n')) + '\n' + (reqDir && !names.has('requirements.txt') ? await readP(reqDir) : '')).toLowerCase();
+      let otherReq = ''; for (const n of names) if (/^requirements[\w.-]+\.txt$/.test(n) && !/dev|test|lint|docs/.test(n)) otherReq += '\n' + await read(n);
+      const allReq = (req + '\n' + (await read('pyproject.toml')) + '\n' + mainReq).toLowerCase();
       // manage.py is Django's, unless it's another tool's (a Flask CLI script, say)
       const djangoManage = names.has('manage.py') && /django/i.test(await read('manage.py'));
       // A dependency at the start of a line (requirements.txt, one per line in pyproject.toml), or a quoted name in a
       // one-line list (dependencies = ["flask>=3", "gunicorn"]): followed by a version, extras, a marker or its quote
-      const pyDep = n => new RegExp('^\\s*["\']?' + n + '\\b', 'm').test(req) || new RegExp('["\']' + n + '(?:\\[[^\\]]*\\])?\\s*(?:[<>=~!;]|["\'])').test(req);
-      S.fw = djangoManage || pyDep('django') ? 'django' : pyDep('fastapi') ? 'fastapi' : pyDep('flask') ? 'flask' : '';
+      const pyDep = (req, n) => new RegExp('^\\s*["\']?' + n + '(?![\\w-])', 'm').test(req) || new RegExp('["\']' + n + '(?:\\[[^\\]]*\\])?\\s*(?:[<>=~!;]|["\'])').test(req);
+      const srcManage = !djangoManage && dirs.includes('src') && /django/i.test((await readP('src/manage.py')) || '');
+      S.fw = djangoManage || srcManage ? 'django' : [mainReq, allReq, otherReq.toLowerCase()].map(r => ['django', 'fastapi', 'flask'].find(n => pyDep(r, n))).find(Boolean) || '';
       const port = K.LANGS.python.port;
       // Python's version: the one the project pins (.python-version, runtime.txt) when PipelinePass has it, else the
       // lowest its requires-python allows when that is newer than 3.12, else 3.12
@@ -1979,6 +1990,8 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
       S.pyver = newer(pin) && !(rqp && +rqp.split('.')[1] > +pin.split('.')[1]) ? pin : newer(rqp) ? rqp : '';
       pyFrom = S.pyver === pin ? (names.has('.python-version') ? '.python-version' : 'runtime.txt') : S.pyver ? 'requires-python' : '';
       if (S.fw === 'django') for (const d of dirs.slice(0, 40)) if (await readP(d + '/wsgi.py') != null) { S.start = 'gunicorn --bind 0.0.0.0:' + port + ' ' + d + '.wsgi'; break; }
+      // Django under src/: gunicorn is told where the project is
+      if (S.fw === 'django' && !S.start && dirs.includes('src')) for (const d of (await subs('src')).slice(0, 80)) if (await readP('src/' + d + '/wsgi.py') != null) { S.start = 'gunicorn --pythonpath src --bind 0.0.0.0:' + port + ' ' + d + '.wsgi'; break; }
       // The app object: the Procfile's gunicorn/uvicorn line or .flaskenv's FLASK_APP when they name one (never .env:
       // it can hold real secrets, and the page doesn't open it),
       // else main.py / app.py / app/main.py
@@ -2022,12 +2035,50 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
         if (top.length > 1) flaskChoices = top; else if (top.length) mod = top[0];
         else {
           const pk = [];
-          for (const d of dirs.slice(0, 40)) for (const f of ['main', 'app', 'api', 'asgi', 'server', '__init__']) {
+          for (const d of dirs.filter(d => d !== 'src').slice(0, 40)) for (const f of ['main', 'app', 'api', 'asgi', 'server', '__init__']) {
             const x = fa(d + (f === '__init__' ? '' : '.' + f), await readP(d + '/' + f + '.py'));
             if (x) { pk.push(x); break; }
           }
           if (pk.length > 1) flaskChoices = pk; else if (pk.length) mod = pk[0];
         }
+      }
+      // Nothing in the usual places: any file at the top, then packages (src/ too) and the folders in them where an app
+      // is often put, for an app object or a factory (create_app) that needs no arguments. Several: ask.
+      if (!mod && !flaskChoices.length && (S.fw === 'fastapi' || S.fw === 'flask')) {
+        const cls = S.fw === 'fastapi' ? 'FastAPI' : 'Flask', FACTORY = '(create_app|make_app|get_app|build_app|create_application|get_application)';
+        const optional = params => { let n = 0, cur = ''; const all = []; for (const ch of params.replace(/#.*$/gm, '')) { if ('([{'.includes(ch)) n++; if (')]}'.includes(ch)) n--; if (ch === ',' && !n) { all.push(cur); cur = ''; } else cur += ch; } all.push(cur); return all.map(x => x.trim()).filter(Boolean).every(x => x === '*' || x === '/' || x[0] === '*' || /=/.test(x)); };
+        const entry = t => {
+          if (!t) return null;
+          const o = t.match(new RegExp('^(\\w+)\\s*(?::\\s*[\\w.]+\\s*)?=\\s*(?:\\w+\\.)?' + cls + '\\(', 'm')) || t.match(/^(app|application)\s*(?::\s*[\w.]+\s*)?=\s*(?:create_app|make_app|get_app|build_app|create_application|get_application)\(/m);
+          if (o) return { obj: o[1] };
+          const f = t.match(new RegExp('^def ' + FACTORY + '\\(', 'm')); if (!f) return null;
+          let n = 1, k = f.index + f[0].length; const a = k; for (; k < t.length && n; k++) if (t[k] === '(') n++; else if (t[k] === ')') n--;
+          const ret = (t.slice(k).match(/^\s*->\s*["']?([\w.]+)/) || [])[1] || '';
+          return optional(t.slice(a, k - 1)) && (new RegExp(cls + '$').test(ret) || !ret && new RegExp('\\b' + cls + '\\(').test(t)) ? { factory: f[1] } : null;
+        };
+        const NAMES = ['main', 'app', 'api', 'asgi', 'wsgi', 'server', 'application', 'factory', '__init__'], INNER = ['api', 'app', 'web', 'server', 'http', 'core'];
+        const SKIP = /^(tests?|docs?|examples?|scripts?|docker|migrations|alembic|node_modules|tools?|benchmarks?)$/;
+        const look = async (base, list) => { const out = []; for (const f of list) { const e = entry(await readP(base + f + '.py')); if (e) out.push(Object.assign(e, { path: base + f })); } return out; };
+        let hits = await look('', [...names].filter(n => /^\w+\.py$/.test(n) && !/^(test_|conftest|setup)/.test(n)).sort().slice(0, 40).map(n => n.slice(0, -3))), root = '';
+        for (const r of ['', 'src/']) {
+          if (hits.length) break;
+          if (r && !dirs.includes('src')) break;
+          root = r;
+          if (r) hits = await look(r, NAMES.slice(0, -1));
+          for (const d of (r ? await subs('src') : dirs).filter(d => !SKIP.test(d) && d !== 'src').slice(0, 30)) {
+            if (hits.length > 3) break;
+            let h = await look(r + d + '/', NAMES);
+            if (!h.length) for (const i of (await subs(r + d)).filter(i => INNER.includes(i))) h = h.concat(await look(r + d + '/' + i + '/', NAMES));
+            // one package, one app: an object wins over a factory it was probably made with
+            if (h.length) hits.push(h.find(x => x.obj) || h[0]);
+          }
+        }
+        // src/main.py that imports "src.something" runs from the folder above; otherwise from src/ itself
+        if (hits.length && root && (await readP('src/__init__.py') != null || /^\s*(from|import)\s+src\b/m.test((await readP(hits[0].path + '.py')) || '') || /^src\/\w+$/.test(hits[0].path) && /^\s*from\s+\./m.test((await readP(hits[0].path + '.py')) || ''))) root = '';
+        const cmd = h => { const m = h.path.slice(root.length).replace(/\/__init__$/, '').replace(/\//g, '.'), dir = root ? 'src' : '';
+          return S.fw === 'fastapi' ? { mod: m + ':' + (h.obj || h.factory), pre: (h.factory ? '--factory ' : '') + (dir ? '--app-dir src ' : '') } : { mod: m + ':' + (h.obj || h.factory + '()'), pre: dir ? '--pythonpath src ' : '' }; };
+        if (hits.length > 1) flaskChoices = hits.map(h => { const x = cmd(h); return x.pre + x.mod; });
+        else if (hits.length) { const x = cmd(hits[0]); S.start = S.fw === 'fastapi' ? 'uvicorn ' + x.pre + x.mod + ' --host 0.0.0.0 --port ' + port : 'gunicorn ' + x.pre + '--bind 0.0.0.0:' + port + ' ' + x.mod; }
       }
       if (mod && S.fw === 'fastapi') S.start = 'uvicorn ' + mod + ' --host 0.0.0.0 --port ' + port;
       if (mod && S.fw === 'flask') S.start = 'gunicorn --bind 0.0.0.0:' + port + ' ' + mod;

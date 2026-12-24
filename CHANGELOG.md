@@ -19,6 +19,19 @@ required was missing. Each cause is a rule now, with a test for the case that mu
 - **A mandatory read wins over a fallback elsewhere.** `os.environ["X"]` that always runs makes `X` required even when another
   line reads it with a default, unless the code fills it in first (`os.environ.setdefault`, say). Before, the fallback hid it.
 
+Python projects:
+
+- **Start commands in more places.** Apps under `src/`, app factories (`create_app`) in packages, and apps in a file with
+  another name are found, with the options they need (`--app-dir src`, `--pythonpath src`, `--factory`). Several candidates: it asks.
+- **Packages the image can't install are named before the first build**: from Git (the image has no git), from a folder of
+  the project, or from a registry with a login. Logins in an address are never shown.
+- **uv's own sources are read** (`[tool.uv.sources]`, registries, `uv.lock`): pip doesn't use them, so the report names the
+  packages concerned and the `uv export` command that keeps their addresses. `uv.lock` can now be up to 3 MB.
+- **Pinned versions in `requirements/`** are recognised, with the one-line `requirements.txt` that uses them.
+- **Development packages are told apart from the app's own**, for the framework, the databases and the packages the start file
+  imports.
+- **A setting the start file or Django's settings can't do without** is required whatever its name.
+
 ## 0.16.2 (2026-12-24)
 
 From Benchmark 5 (20 larger projects PipelinePass hadn't seen: none deployed on the first try). The readiness check
