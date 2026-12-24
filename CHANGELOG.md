@@ -15,12 +15,10 @@ Node.js projects:
 - **Named before the first build**: an install script that needs the Git repository, scripts that call a package manager the
   image doesn't have, a `devEngines` rule that stops npm, packages from the workspace around the folder, and packages that can't
   be installed on Node.js 24 or Alpine Linux.
-- **Next.js apps with a `next.config.ts` start.** `next start` needs TypeScript to read that file, and the image had dropped it
-  with the other development packages, so the app stopped at startup. This is `create-next-app`'s usual layout.
 - **`next.config` that loads a development package** is reported: `next start` reads it again, without those packages.
 - **A top folder that only holds other apps** is recognised, and the report lists the folders to choose from.
 
-Apart from Next.js, projects that install with npm and need none of this get exactly the same files as before.
+Projects that install with npm and need none of this get exactly the same files as before.
 
 ## Unreleased (0.16.3)
 
@@ -49,6 +47,19 @@ Python projects:
 - **Development packages are told apart from the app's own**, for the framework, the databases and the packages the start file
   imports.
 - **A setting the start file or Django's settings can't do without** is required whatever its name.
+- **Only the entry point that is started can give a Django setting its value.** A `SECRET_KEY` set in an `asgi.py` that isn't
+  started, or in another project's `wsgi.py`, no longer makes the setting optional. Found in an outside review.
+- **`requirements/base.txt`, `production.txt`, `dev.txt` and the files they include are read when you choose a folder.** The rules
+  knew them, but the folder scan never passed them on, so a Git package listed there was reported as ready. Includes are followed
+  from the including file's folder, inside the project, each once and within the scan's limits; development files stay apart.
+- **Includes that stop pip are blockers**: a file that isn't there, files that include each other, and files outside
+  `requirements/`, which the image build doesn't keep for its last step.
+- The tests for these choose a real folder in the browser, as a visitor does.
+
+Next.js:
+
+- **Apps with a `next.config.ts` start.** `next start` needs TypeScript to read that file, and the image had dropped it with
+  the other development packages, so the app stopped at startup. This is `create-next-app`'s usual layout.
 
 ## 0.16.2 (2026-12-24)
 
