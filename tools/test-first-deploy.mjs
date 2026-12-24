@@ -330,7 +330,7 @@ const has = (r, label) => r.checks.find(x => x.label === label || (label instanc
 {
   const D = { lang: 'python', fw: 'django', start: 'gunicorn --bind 0.0.0.0:8000 shop.wsgi' }, F = { startFound: true };
   const sqlite = "DATABASES = {'default': {'ENGINE': 'django.db.backends.sqlite3', 'NAME': 'db.sqlite3'}}\n";
-  const dj = (settings, more, req) => rd(D, Object.assign({ 'manage.py': '', 'requirements.txt': req || 'django\n', 'shop/wsgi.py': '', 'shop/settings.py': "import os\nALLOWED_HOSTS = ['*']\n" + settings }, more), F);
+  const dj = (settings, more, req) => rd(D, Object.assign({ 'manage.py': '', 'requirements.txt': req || 'django\n', 'shop/wsgi.py': '', 'shop/settings.py': "import os\nALLOWED_HOSTS = ['*']\nINSTALLED_APPS = ['django.contrib.auth', 'shop']\n" + settings }, more), F);
   const needs = (r, l) => r.verdict === 'config' && !!r.first && r.first.label === l;
   // 1. a default in the code, and a listing in app.json
   const appjson = { 'app.json': '{"env":{"DJANGO_SECRET_KEY":{"generator":"secret"}}}' };
@@ -358,6 +358,46 @@ const has = (r, label) => r.checks.find(x => x.label === label || (label instanc
   check(r.testDbs.some(x => x.id === 'postgres'), 'a temporary PostgreSQL for CI tests is still offered');
   check(needs(dj("SECRET_KEY = 'x'\n" + dburl, models, pg), 'PostgreSQL connection'), 'Django with models: still required');
   check(needs(dj("SECRET_KEY = 'x'\nDATABASES = {'default': {'ENGINE': 'django.db.backends.postgresql', 'HOST': os.environ['DB_HOST']}}\n", {}, pg), 'PostgreSQL connection'), 'settings that stop without the address (os.environ["DB_HOST"]): still required');
+  // Explicit connections at startup. Each was run with real Django 5.1 and gunicorn, and no database: "stops" didn't
+  // start (or, for urls.py, answered every page with 500); "starts" answered 200.
+  const conn = 'from django.db import connection\n', cfgApp = body => ({ 'demo/__init__.py': '', 'demo/apps.py': 'from django.apps import AppConfig\n' + conn + 'class DemoConfig(AppConfig):\n    name = "demo"\n\n    def ready(self):\n' + body });
+  const base = "SECRET_KEY = 'x'\nINSTALLED_APPS += ['demo.apps.DemoConfig']\n" + dburl;
+  const required = (r, w) => check(needs(r, 'PostgreSQL connection') && !has(r, 'PostgreSQL for some pages'), 'Django, still required: ' + w), deferred = (r, w) => check(!r.first && !!has(r, 'PostgreSQL for some pages'), 'Django, only some pages: ' + w);
+  for (const [w, body] of [
+    ['connection.ensure_connection() in ready()', '        connection.ensure_connection()\n'],
+    ['connection.connect() in ready()', '        connection.connect()\n'],
+    ['a cursor in ready()', '        with connection.cursor() as c:\n            c.execute("select 1")\n'],
+    ['migrate in ready()', '        from django.core.management import call_command\n        call_command("migrate")\n']
+  ]) required(dj(base, cfgApp(body), pg), w);
+  const plain = (body, more) => Object.assign({ 'demo/__init__.py': '', 'demo/apps.py': 'from django.apps import AppConfig\nclass DemoConfig(AppConfig):\n    name = "demo"\n' + body }, more);
+  required(dj(base, plain('    def ready(self):\n        from .boot import prepare\n        prepare()\n', { 'demo/boot.py': 'def prepare():\n    pass\n' }), pg), 'ready() that calls something this check can\'t follow');
+  required(dj(base, plain('', { 'shop/wsgi.py': conn + 'connection.ensure_connection()\n' }), pg), 'a connection while wsgi.py is imported');
+  required(dj(base, plain('', { 'shop/urls.py': conn + 'connection.ensure_connection()\n' }), pg), 'a connection while urls.py is imported');
+  required(dj(base, plain('', { 'demo/db.py': 'from django.db import connections\nc = connections["default"]\nc.ensure_connection()\n' }), pg), 'connections["default"] in a module');
+  required(dj(base, plain('', { 'demo/db.py': 'import psycopg2\npsycopg2.connect("x")\n' }), pg), 'the driver used directly');
+  required(dj(base.replace("'demo.apps.DemoConfig'", "'demo.apps.DemoConfig', 'django_celery_beat'"), plain(''), pg), 'another package among the apps, whose startup code isn\'t visible');
+  required(rd({ ...D, start: 'python manage.py runserver 0.0.0.0:8000' }, { 'manage.py': '', 'requirements.txt': pg, 'shop/settings.py': "import os\nALLOWED_HOSTS = ['*']\nINSTALLED_APPS = ['shop']\n" + dburl, 'shop/__init__.py': '' }, F), 'runserver, which checks the migrations when it starts');
+  deferred(dj(base, plain(''), pg), 'an AppConfig without ready()');
+  deferred(dj(base, plain('    def ready(self):\n        """Connect the signals."""\n        from . import signals\n', { 'demo/signals.py': '' }), pg), 'a ready() that only imports');
+  deferred(dj(base, plain('', { 'demo/models.py': 'from django.db import models\n', 'demo/tests.py': '', 'demo/migrations/0001_initial.py': 'from django.db import migrations\n' }), pg), 'an empty models.py');
+
+  // A mandatory read wins over a fallback elsewhere, in either order
+  const K1 = 'Application secret: SECRET_KEY', must = 'SECRET_KEY = os.environ["SECRET_KEY"]\n', soft = 'preview = os.environ.get("SECRET_KEY", "fallback")\n', S1 = t => dj(t + sqlite);
+  for (const [w, t] of [['alone', must], ['after a fallback read', soft + must], ['before a fallback read', must + soft],
+    ['in a class body', soft + 'class Base:\n    KEY = os.environ["SECRET_KEY"]\n'], ['inside a dictionary', soft + 'X = {\n    "a": {\n        "k": os.environ["SECRET_KEY"],\n    }\n}\n'],
+    ['env("SECRET_KEY")', soft + 'SECRET_KEY = env("SECRET_KEY")\n'], ['config("SECRET_KEY", cast=str)', soft + 'SECRET_KEY = config("SECRET_KEY", cast=str)\n'],
+    ['with the value filled in only afterwards', must + 'os.environ.setdefault("SECRET_KEY", "x")\n'], ['with the value filled in only under another condition', 'if DEBUG:\n    os.environ["SECRET_KEY"] = "x"\n' + soft + must],
+    ['and raise when it is missing', soft + 'if not os.getenv("SECRET_KEY"):\n    raise RuntimeError("SECRET_KEY")\n']]) check(needs(S1(t), K1), 'mandatory read ' + w + ': required');
+  check(/stops the app when it isn't set \(a fallback elsewhere/.test(has(S1(soft + must), K1).detail), 'and the report says why the fallback doesn\'t help');
+  r = rd(D, { 'manage.py': '', 'requirements.txt': 'django\n', 'shop/settings.py': "ALLOWED_HOSTS = ['*']\n" + sqlite + must, 'shop/a.py': soft, 'shop/z.py': soft }, F);
+  check(needs(r, K1), 'fallback in other files: required');
+  for (const [w, t] of [['only a fallback read', soft + 'SECRET_KEY = preview\n'], ['setdefault first', 'os.environ.setdefault("SECRET_KEY", "x")\n' + must], ['assigned first', 'os.environ["SECRET_KEY"] = "x"\n' + must],
+    ['filled in when it is missing', 'if "SECRET_KEY" not in os.environ:\n    os.environ["SECRET_KEY"] = "x"\n' + must], ['read only when present', soft + 'if "SECRET_KEY" in os.environ:\n    K = os.environ["SECRET_KEY"]\n'],
+    ['a conditional expression', soft + 'K = os.environ["SECRET_KEY"] if "SECRET_KEY" in os.environ else "x"\n'], ['in a try', soft + 'try:\n    K = os.environ["SECRET_KEY"]\nexcept KeyError:\n    K = "x"\n'],
+    ['inside a function', soft + 'def f():\n    return os.environ["SECRET_KEY"]\n'], ['commented out', soft + '# ' + must], ['default after a cast with brackets', 'SECRET_KEY = config("SECRET_KEY", cast=Csv(), default="x")\n'],
+    ['Env(SECRET_KEY=(str, "x"))', 'env = environ.Env(SECRET_KEY=(str, "x"))\nSECRET_KEY = env("SECRET_KEY")\n']]) check(!S1(t).first, 'not required: ' + w);
+  check(!dj(must + sqlite, { 'shop/wsgi.py': 'import os\nos.environ.setdefault("SECRET_KEY", "x")\napplication = get_wsgi_application()\n' }).first, 'not required: filled in by wsgi.py, which runs before the settings');
+
   const J = { lang: 'java', fw: 'maven' }, dep = a => '<dependency><groupId>g</groupId><artifactId>' + a + '</artifactId></dependency>';
   const sp = (deps, props, more) => rd(J, Object.assign({ 'pom.xml': '<project><dependencies>' + ['spring-boot-starter-web', 'postgresql', ...deps].map(dep).join('') + '</dependencies></project>', 'src/main/resources/application.properties': props, 'src/main/java/A.java': 'class A {}' }, more));
   const url = 'spring.datasource.url=${JDBC_DATABASE_URL:jdbc:postgresql://example.com:5432/database}\n';
@@ -367,7 +407,10 @@ const has = (r, label) => r.checks.find(x => x.label === label || (label instanc
   check(needs(sp(['spring-boot-starter-jdbc', 'flyway-core'], url), 'PostgreSQL connection'), 'Flyway migrates when it starts: still required');
   check(needs(sp(['spring-boot-starter-jdbc'], 'spring.datasource.url=${JDBC_DATABASE_URL}\n'), 'PostgreSQL connection'), 'an address with no default: still required');
   check(needs(sp(['spring-boot-starter-jdbc'], url, { 'src/main/resources/schema.sql': 'create table a()' }), 'PostgreSQL connection'), 'schema.sql: still required');
-  check(needs(sp(['spring-boot-starter-jdbc'], url, { 'src/main/java/R.java': 'class R implements CommandLineRunner {}' }), 'PostgreSQL connection'), 'code that runs at startup: still required');
+  for (const [w, t] of [['a CommandLineRunner', 'class A implements CommandLineRunner {}'], ['a constructor that connects', 'class A {\n  A(DataSource d) throws Exception {\n    d.getConnection();\n  }\n}'], ['a constructor that calls something else', 'class A {\n  private DataSource d;\n  public A(DataSource d) {\n    this.d = d;\n    load();\n  }\n}'],
+    ['main() that connects', 'class A {\n  public static void main(String[] a) {\n    SpringApplication.run(A.class, a).getBean(DataSource.class).getConnection();\n  }\n}'], ['a @Bean', 'class A {\n  @Bean Object x(JdbcTemplate j) { return j.queryForList("x"); }\n}'], ['@EventListener', 'class A { @EventListener void on(Object e) {} }']])
+    check(needs(sp(['spring-boot-starter-jdbc'], url, { 'src/main/java/A.java': t }), 'PostgreSQL connection'), 'Spring JDBC, still required: ' + w);
+  check(!sp(['spring-boot-starter-jdbc'], url, { 'src/main/java/A.java': 'class A {\n  private final DataSource d;\n  @Autowired\n  public A(DataSource d) {\n    this.d = d;\n  }\n  @GetMapping("/db") String db() { d.getConnection(); }\n  public static void main(String[] args) {\n    SpringApplication.run(A.class, args);\n  }\n}' }).first, 'Spring JDBC, only some pages: a connection inside a request handler');
 }
 
 console.log(failed ? failed + ' failed' : 'all passed');

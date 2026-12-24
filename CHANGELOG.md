@@ -14,7 +14,10 @@ required was missing. Each cause is a rule now, with a test for the case that mu
 - **A database driver nothing uses** (psycopg2 installed, SQLite in the settings) no longer makes PostgreSQL required.
 - **"Some pages need it" is told apart from "it won't start".** A Django project with no models or queries, or a Spring app that
   only uses JDBC on request, starts without its database: the report says which pages will fail, and doesn't call
-  it the blocker. Anything less certain is still a requirement.
+  it the blocker. Anything less certain is still a requirement: a connection in `AppConfig.ready()` or while a module is
+  imported, a package whose startup code isn't visible, `runserver`, and startup code the check doesn't recognise.
+- **A mandatory read wins over a fallback elsewhere.** `os.environ["X"]` that always runs makes `X` required even when another
+  line reads it with a default, unless the code fills it in first (`os.environ.setdefault`, say). Before, the fallback hid it.
 
 ## 0.16.2 (2026-12-24)
 

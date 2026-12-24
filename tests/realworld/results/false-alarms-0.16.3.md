@@ -33,3 +33,20 @@ The readiness check run again on the same projects, against the outcomes already
 
 This is regression evidence: the rules were written from these five apps, so 0 of 20 says nothing about the rate on
 projects PipelinePass hasn't seen. Benchmark 6 measures that.
+
+## Review: a false negative in the first version
+
+The first version of the fourth rule looked for signs of database use, and took their absence as proof. A Django
+app with `connection.ensure_connection()` in `AppConfig.ready()` has no models or queries, so it was reported as "some
+pages", though it doesn't start. The rule now works the other way round: the database stays required unless everything
+that runs at startup is accounted for. Each case was run with Django 5.1, gunicorn and no database:
+
+| At startup | What happened | Report |
+| --- | --- | --- |
+| nothing connects | starts, answers 200 | some pages |
+| `ensure_connection()`, `connect()`, a cursor, or `migrate` in `ready()` | doesn't start | required |
+| a connection while `wsgi.py` is imported | doesn't start | required |
+| a connection while `urls.py` is imported | starts, every page answers 500 | required |
+| a connection in `ready()` whose error is caught | starts, answers 200 | required (cautious) |
+
+The three lists above were checked again with the stricter rule: the counts are the same.
