@@ -3,7 +3,8 @@
 //     filter: part of a case id, or a case's index in cases.json (how .github/workflows/realworld.yml runs one)
 // For each case in cases.json:
 //   1. detect: the page's own folder detection (index.html, window.ppDetect) reads the checkout, as when the
-//      folder is dropped on the page, and its result is compared with the expected answer in cases.json
+//      folder is dropped on the page, and its result is compared with the expected answer in cases.json. The
+//      page's readiness report for the folder is recorded too (its verdict and what it flagged), before anything runs
 //   2. first deploy, with what was detected and nothing changed by hand: the project is prepared as the
 //      setup helper does (package-lock.json, gunicorn/uvicorn), the generated Dockerfile and .dockerignore are
 //      written (replacing the repository's own, as "Replace" would), the generated test step runs in the
@@ -63,7 +64,11 @@ async function detect(dir, name) {
       readPath: async x => window.rwRead(rel + '/' + x)
     });
     await window.ppDetect(handle('.', name));
-    return { state: window.ppState(), found: document.getElementById('found').textContent, cmd: window.ppOneLiner() };
+    // The readiness report the page shows for that folder and those settings, before anything is run: what it
+    // predicts is compared with the first run afterwards (summary.mjs)
+    const r = await window.ppReadinessScan(handle('.', name));
+    const readiness = r ? { verdict: r.verdict, flagged: r.checks.filter(x => ['unsupported', 'missing', 'config'].includes(x.status)).map(x => ({ label: x.label, status: x.status })) } : null;
+    return { state: window.ppState(), found: document.getElementById('found').textContent, cmd: window.ppOneLiner(), readiness };
   }, name);
   await p.close();
   return Object.assign(out, { errors });
@@ -171,7 +176,7 @@ for (const c of cases) {
     if (e.start && !s.start.includes(e.start)) miss.push('start "' + s.start + '" (expected ' + e.start + ')');
     if (e.gomain && s.gomain !== e.gomain) miss.push('build path ' + (s.gomain || 'none') + ' (expected ' + e.gomain + ')');
   }
-  const res = { id: c.id, repo: c.repo, path: c.path || '', sha, expected: c.expect, endpoint: c.endpoint, layout: c.layout || 'standard', needs: c.needs || '', detected: { lang, fw: s.fw, start: s.start, gomain: s.gomain, port: s.port, found: d.found }, detectOk: miss.length === 0, miss, pageErrors: d.errors };
+  const res = { id: c.id, repo: c.repo, path: c.path || '', sha, expected: c.expect, endpoint: c.endpoint, layout: c.layout || 'standard', needs: c.needs || '', detected: { lang, fw: s.fw, start: s.start, gomain: s.gomain, port: s.port, found: d.found }, detectOk: miss.length === 0, miss, readiness: d.readiness, pageErrors: d.errors };
   if (lang && !process.env.RW_DETECT_ONLY) { try { res.deploy = await deploy(c, s, dir, log); } catch (x) { res.deploy = { stage: 'harness', why: x.message }; } }
   results.push(res);
   console.log([c.id.padEnd(58), res.detectOk ? 'detect ok ' : 'DETECT ✗  ', res.deploy ? (res.deploy.stage === 'ok' ? 'container ok (' + res.deploy.endpoint + ' HTTP ' + res.deploy.http + (res.deploy.correct ? ', as expected)' : ', not as expected)') : 'deploy ✗ ' + res.deploy.stage + ': ' + res.deploy.why) : '-', res.deploy && res.deploy.testCode != null ? ({ 0: '[tests pass]', 77: '[no tests: warning]' }[res.deploy.testCode] || '[tests failed]') : ''].join(' '), miss.join('; '));

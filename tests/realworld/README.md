@@ -95,6 +95,55 @@ failed, from the job logs:
 The 0.16.0-dev runs are on the same 20 after fixes made from them, so they are *not* an independent measure:
 they are kept in `results/benchmark-4-after-fixes.md`. The honest test of these fixes is a fifth, unseen batch.
 
+## Benchmark 5: protocol, written before any repository was chosen
+
+Written on 2026-12-24, before choosing a repository. The product is frozen at release **0.16.1** (`1480cc0`): the
+first run measures that release, unchanged, and fixes found from it come afterwards.
+
+**Choosing the 20.** Same mix as Benchmark 4: 6 Python, 6 Node.js, 4 Go, 4 Java. For each slot, a GitHub search
+fixed in advance, run once, sorted by stars:
+
+| Slots | Search |
+| --- | --- |
+| 2 Django, 2 FastAPI, 2 Flask | `language:Python topic:<django, fastapi or flask> stars:>100 pushed:>2026-01-01 archived:false` |
+| 2 Express, 2 NestJS, 1 Next.js, 1 Fastify | `language:<JavaScript or TypeScript> topic:<express, nestjs, nextjs or fastify> stars:>100 pushed:>2026-01-01 archived:false` (both languages, merged by stars) |
+| 2 Gin, 1 Echo, 1 Fiber | `language:Go topic:<gin, echo or fiber> stars:>100 pushed:>2026-01-01 archived:false` |
+| 3 Spring Boot, 1 Quarkus | `language:Java topic:<spring-boot or quarkus> stars:>100 pushed:>2026-01-01 archived:false` |
+
+Walking each list from the top, the first repositories that meet all of these are taken, and every one skipped is
+written down with the reason:
+
+- It is an application that serves HTTP: not a library, framework, SDK, plugin, CLI, desktop or mobile app, course,
+  or list of links.
+- It deploys as one app from its root, or from one folder its README names as the server (a full-stack repo with
+  `backend/`, say). Not a collection of many separate apps.
+- It isn't in an earlier list (`cases.json`, `holdout.json`, `benchmark-3.json`, `benchmark-4.json`).
+- Its default branch builds from source in the repository (not only from a published image).
+
+Nothing is skipped for being hard: needing a database, keys, an old runtime or an unusual layout is a reason to
+record it in `needs`, not to leave it out.
+
+**Recorded per case before the run** (in `benchmark-5.json`): the pinned commit, the expected detection (language,
+framework, start command or build path where it matters), the endpoint to call and the answers that count, and
+`needs`: what it requires that PipelinePass doesn't provide. Read from the repository only; PipelinePass isn't run
+on it before the benchmark.
+
+**The measures.** The six existing ones, unchanged, plus one new one: **did the readiness check predict the first
+run?** The harness records the page's readiness report for each case before anything runs. It predicts a failure
+when its verdict is `unsupported` (a stop) or `config` (something required is missing); `review` (warnings only)
+and `ready` predict success. Against the first-run result:
+
+| | First run failed | First run succeeded |
+| --- | --- | --- |
+| **Predicted a failure** | correct warning | false alarm |
+| **Predicted success** | missed failure | correct all-clear |
+
+Reported as counts, with the share of failures predicted, the share of warnings that were right, and the share of
+all-clears that were right. For each correct warning, whether the report named the actual cause of the failure is
+judged by hand from the job logs and written in the results, case by case, as its own count.
+
+The first run is kept unedited in `results/benchmark-5-initial.md`.
+
 ## Adding cases
 
 Add the repository with the answer you expect *before* running it, and prefer repositories the detection rules
