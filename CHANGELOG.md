@@ -4,7 +4,7 @@ Versions follow `MAJOR.MINOR.PATCH`. While PipelinePass is in beta the major ver
 new features bump the middle number, fixes bump the last one. Every release is a git tag and a
 GitHub Release; the live site shows its version in the footer.
 
-## Unreleased
+## 0.16.0 (2026-12-24)
 
 From the first run of Benchmark 4 (20 projects PipelinePass hadn't seen: 4 deployed on the first try). Each
 failure that was PipelinePass's own is fixed as a general rule, with a test; the rest are now named before the

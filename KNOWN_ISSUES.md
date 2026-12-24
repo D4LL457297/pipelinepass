@@ -1,6 +1,6 @@
 # Known issues
 
-What doesn't work yet in the live version (**0.15.1**), and what to do about it.
+What doesn't work yet in the live version (**0.16.0**), and what to do about it.
 
 Found something that isn't here? [Open an issue](https://github.com/D4LL457297/pipelinepass/issues). For a
 security problem, see [SECURITY.md](SECURITY.md) instead.
@@ -44,8 +44,8 @@ None open.
 
 | Severity | Issue | Status | What to do |
 | --- | --- | --- | --- |
-| 🟡 Compatibility | **Projects that need Python 3.13 or 3.14** failed to install on the image's Python 3.12. Next version: the page picks the version from `requires-python` or `.python-version`, and Customize lets you choose it. | Fixed next | Nothing, once it's released. |
-| 🟡 Compatibility | **Quarkus apps** built, but the container couldn't find a jar to start (a Quarkus build makes `target/quarkus-app/`). Next version: the image runs that folder, on PipelinePass's port. | Fixed next | Nothing, once it's released. |
+| 🟡 Compatibility | **Projects that need Python 3.13 or 3.14** failed to install on the image's Python 3.12. Since 0.16.0 the page picks the version from `requires-python` or `.python-version`, and Customize lets you choose it. | Resolved in 0.16.0 | Nothing: the generated files handle it. |
+| 🟡 Compatibility | **Quarkus apps** built, but the container couldn't find a jar to start (a Quarkus build makes `target/quarkus-app/`). Since 0.16.0 the image runs that folder, on PipelinePass's port. | Resolved in 0.16.0 | Nothing: the generated files handle it. |
 | 🟡 Compatibility | **Python projects with only a `pyproject.toml`.** Up to 0.13.0 they needed a `requirements.txt`. Since 0.14.0 a standard `pyproject.toml` (a `[project]` table: setuptools, Hatch, Flit, PDM, uv, Poetry 2) is enough: CI and the image install what it lists. | Resolved in 0.14.0 | Nothing, for new setups. A project set up before 0.14.0 gets it by running the install command again. |
 | 🔴 Critical | **Secrets in the image.** Up to 0.12.3, the generated `.dockerignore` excluded only `.env`, so `.env.production`, `.env.local` and other environment files could be copied into the Docker image by `COPY . .`. Since 0.12.4 it excludes them all, in any folder, and the one-line install adds the same rules to a `.dockerignore` of your own (asking first). Every release has to pass a test that builds real images with dummy credentials and searches every layer for them. | Resolved in 0.12.4 | Nothing for new projects. Projects set up before 0.12.4, or where you kept your own `.dockerignore`: [add the lines below](#upgrade-projects-set-up-before-0124) before your next build. |
 
