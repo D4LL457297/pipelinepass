@@ -160,7 +160,7 @@
     if (pm === 'npm') { if (tools.length) L.setup = () => tools.concat('npm ci'); return L; }
     L.test = nt => [nodeTest(pm, nt)];
     if (pm === 'pnpm') {
-      const inst = 'pnpm install --frozen-lockfile';
+      const inst = 'CI=true pnpm install --frozen-lockfile';  // it never asks: a reused workspace (Jenkins) can hold an older node_modules
       // Jenkins mounts the workspace: the store is named, or pnpm would put it in the workspace
       L.setup = () => tools.concat('npm install -g ' + c.pm, inst + (c.ci === 'jenkins' ? ' --store-dir /root/.local/share/pnpm/store' : ''));
       L.lint = ['pnpm run --if-present lint'];

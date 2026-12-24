@@ -472,6 +472,7 @@ const has = (r, label) => r.checks.find(x => x.label === label || (label instanc
       const g = K.generate({ lang: 'node', fw, pm, ci: 'github' }), D = g.files.Dockerfile, all = Object.entries(g.files).filter(([k]) => !/\.sh$/.test(k)).map(x => x[1]).join('\n');
       check(cmds.every(x => D.includes(x) && g.files['.github/workflows/ci.yml'].includes(x)) && !/npm ci\b|package-lock\.json/.test(all) && !/npm ci\b/.test(K.install(g)), pm + ', ' + fw + ': its own lockfile everywhere, npm ci nowhere');
     }
+  for (const ci of Object.keys(K.CIS)) check(/CI=true pnpm install --frozen-lockfile/.test(Object.entries(K.generate({ lang: 'node', pm: 'pnpm@10', ci }).files).find(([k]) => /ci\.yml|gitlab-ci|bitbucket|Jenkinsfile/.test(k))[1]), 'pnpm on ' + ci + ': never stops to ask in a reused workspace');
   check(K.normalize({ lang: 'node', pm: 'pnpm@10; rm -rf /' }).pm === 'npm' && K.normalize({ lang: 'python', pm: 'pnpm@10' }).pm === 'npm', 'an unknown package manager, or another language: npm');
   check(!/apk add/.test(K.generate({ lang: 'node' }).files.Dockerfile) && !/apk add/.test(K.generate({ lang: 'node', buildtools: true }).files.Dockerfile.split('\nFROM ').pop()), 'Git and the compiler: only when asked for, never in the final image');
   let r = nd({}, { 'pnpm-lock.yaml': '' }, { pm: 'pnpm@10' }); check(!r.first && !r.checks.some(x => /^npm, not|No package-lock/.test(x.label)), 'pnpm with its lockfile: nothing to warn about');
