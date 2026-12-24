@@ -463,5 +463,9 @@ const has = (r, label) => r.checks.find(x => x.label === label || (label instanc
   r = req('', { 'other.py': 'import os\nREGION = os.environ["PAYMENTS_REGION"]\n' }); check(!r.first && r.verdict === 'review', 'the same in a file that may never be imported: to review');
 }
 
+// ---- Next.js: next.config.ts needs TypeScript again when the app starts
+{ const D = K.generate({ lang: 'node', fw: 'next' }).files.Dockerfile, a = D.indexOf('cp -rL node_modules/typescript'), b = D.indexOf('npm prune'), z = D.indexOf('cp -r /tmp/typescript');
+  check(a > 0 && a < b && b < z && z < D.lastIndexOf('\nFROM ') && !/\/tmp\/typescript/.test(K.generate({ lang: 'node', fw: 'nest' }).files.Dockerfile), 'Next.js: TypeScript survives the pruning, for next.config.ts'); }
+
 console.log(failed ? failed + ' failed' : 'all passed');
 process.exit(failed ? 1 : 0);

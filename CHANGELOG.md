@@ -32,6 +32,11 @@ Python projects:
   imports.
 - **A setting the start file or Django's settings can't do without** is required whatever its name.
 
+Next.js:
+
+- **Apps with a `next.config.ts` start.** `next start` needs TypeScript to read that file, and the image had dropped it with
+  the other development packages, so the app stopped at startup. This is `create-next-app`'s usual layout.
+
 ## 0.16.2 (2026-12-24)
 
 From Benchmark 5 (20 larger projects PipelinePass hadn't seen: none deployed on the first try). The readiness check
