@@ -6,7 +6,7 @@ written with this list in view. Causes, read from each project's own files:
 
 | Project | What the report called required | Why the app worked without it | Kind |
 | --- | --- | --- | --- |
-| heroku/python-getting-started | `DJANGO_SECRET_KEY` | `os.environ.get(` has its default on the next lines; the default isn't seen | Rule is wrong |
+| heroku/python-getting-started | `DJANGO_SECRET_KEY` | the code has a default, but the same name in `app.json` overwrote it (corrected: this first said the default wasn't seen) | Rule is wrong |
 | Azure-Samples/msdocs-python-django-webapp-quickstart | `SECRET_KEY` | only listed in `.env.sample`; the code sets it itself and never reads it | Rule is wrong |
 | fly-apps/hello_django | PostgreSQL | `psycopg2` is installed, but no setting points at PostgreSQL | Rule is wrong |
 | render-examples/django | PostgreSQL, `DATABASE_URL` | the page the benchmark calls doesn't query the database; pages that do would fail | Warning is true, but it doesn't stop the app |
@@ -15,7 +15,21 @@ written with this list in view. Causes, read from each project's own files:
 **To do in 0.16.3**, each with a test, and checked against the apps that do fail without their database or secret,
 so that a real warning isn't lost:
 
-1. Read a default wherever it is written in the call (next line, `default=`).
+1. A default in the code wins over a listing in `app.json` or an example file.
 2. A name that is only in an example file, when the code never reads it, is something to review, not a missing setting.
 3. A database driver that no setting or code uses is not a required database.
 4. Tell "the app won't start" from "pages that use it will fail": the second is still shown, not as the first blocker.
+
+## After the fix
+
+The readiness check run again on the same projects, against the outcomes already recorded (nothing was deployed again):
+
+| List | Correct warnings | False alarms | Missed failures | Correct all-clears |
+| --- | --- | --- | --- | --- |
+| 46 projects, before | 15 | 5 | 8 | 15 |
+| 46 projects, after | 15 | 0 | 8 | 20 |
+| Benchmark 4, before and after | 11 | 0 | 4 | 5 |
+| Benchmark 5, before and after | 19 | 0 | 1 | 0 |
+
+This is regression evidence: the rules were written from these five apps, so 0 of 20 says nothing about the rate on
+projects PipelinePass hasn't seen. Benchmark 6 measures that.

@@ -4,6 +4,18 @@ Versions follow `MAJOR.MINOR.PATCH`. While PipelinePass is in beta the major ver
 new features bump the middle number, fixes bump the last one. Every release is a git tag and a
 GitHub Release; the live site shows its version in the footer.
 
+## Unreleased
+
+Fewer false alarms: in our 46-project list, 5 of the 20 apps that worked on their first run had been told that something
+required was missing. Each cause is a rule now, with a test for the case that must still be a requirement.
+
+- **A default in the code counts**, also when `app.json` or an example file lists the same setting.
+- **A setting only an example file mentions** is listed for review, not as missing, when no code reads it.
+- **A database driver nothing uses** (psycopg2 installed, SQLite in the settings) no longer makes PostgreSQL required.
+- **"Some pages need it" is told apart from "it won't start".** A Django project with no models or queries, or a Spring app that
+  only uses JDBC on request, starts without its database: the report says which pages will fail, and doesn't call
+  it the blocker. Anything less certain is still a requirement.
+
 ## 0.16.2 (2026-12-24)
 
 From Benchmark 5 (20 larger projects PipelinePass hadn't seen: none deployed on the first try). The readiness check

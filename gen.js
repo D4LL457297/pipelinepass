@@ -3087,7 +3087,7 @@ fi
       const e = env.get(name) || { name, files: [], def: true, how: new Set(), cond: true };
       if (!e.files.includes(file) && e.files.length < 3) e.files.push(file);
       // a default in the code wins over a listing in .env.example or app.json
-      e.def = how === 'code' && def ? (e.codeDef = true) : !e.codeDef && e.def && def; e.how.add(how); if (!def) e.cond = e.cond && !!cond; env.set(name, e);
+      e.def = how === 'code' && def ? (e.codeDef = true) : how === 'example' && e.codeDef ? e.def : !e.codeDef && e.def && def; e.how.add(how); if (!def) e.cond = e.cond && !!cond; env.set(name, e);
     };
     const src = paths.filter(p => files[p] != null && !/(^|\/)(tests?|__tests__|spec|e2e|cypress|testdata|fixtures|docs?|examples?|_example|migrations|scripts)\//.test(p) && !/(_test\.go|\.test\.[jt]sx?|\.spec\.[jt]sx?|test_[\w]+\.py|_tests?\.py|conftest\.py)$/.test(p));
     for (const p of src) {
@@ -3108,9 +3108,9 @@ fi
           }
           return false;
         };
-        for (const m of t.matchAll(/\bos\.environ\s*\[\s*['"]([A-Z][A-Z0-9_]*)['"]\s*\]/g)) note(m[1], p, false, 'code', cnd(m.index));
+        for (const m of t.matchAll(/\bos\.environ\s*\[\s*['"]([A-Z][A-Z0-9_]*)['"]\s*\]/g)) { note(m[1], p, false, 'code', cnd(m.index)); if (env.has(m[1])) env.get(m[1]).hard = true; }
         for (const m of t.matchAll(/\bos\.(?:environ\.get|getenv)\(\s*['"]([A-Z][A-Z0-9_]*)['"]\s*(,\s*(?!None\s*\))[^)\s])?/g)) note(m[1], p, !!m[2], 'code', cnd(m.index));
-        for (const m of t.matchAll(/\b(?:env|config)(?:\.(?:str|bool|int|float|list|json|url|db|db_url|cache|cache_url))?\(\s*['"]([A-Z][A-Z0-9_]*)['"]\s*(,\s*(?:default\s*=|cast\s*=[^,)]*,\s*default\s*=))?/g)) note(m[1], p, !!m[2], 'code', cnd(m.index));
+        for (const m of t.matchAll(/\b(?:env|config)(?:\.(?:str|bool|int|float|list|json|url|db|db_url|cache|cache_url))?\(\s*['"]([A-Z][A-Z0-9_]*)['"]\s*(,\s*(?:default\s*=|cast\s*=[^,)]*,\s*default\s*=))?/g)) { note(m[1], p, !!m[2], 'code', cnd(m.index)); if (!m[2] && env.has(m[1])) env.get(m[1]).hard = true; }
         // A default pointing at a database on localhost doesn't exist in a container: the address is still needed
         for (const m of t.matchAll(/dj_database_url\.(config|parse)\(([^)]*)\)/g)) if (m[1] === 'config' && !( /default\s*=/.test(m[2]) && !/default\s*=\s*f?['"](postgres(ql)?|mysql|mariadb):\/\/[^'"]*@(localhost|127\.0\.0\.1|db|postgres|mysql)\b/.test(m[2]))) note((m[2].match(/env\s*=\s*['"](\w+)/) || [, 'DATABASE_URL'])[1], p, false, 'code', cnd(m.index));
         // The app stops when it's missing (if not os.getenv("X"): raise ...): needed, whatever block it's in
@@ -3140,6 +3140,21 @@ fi
       for (const m of txt(p).matchAll(/^\s*(?:export\s+)?([A-Z][A-Z0-9_]*)\s*=/gm)) note(m[1], p, false, 'example');
     for (const [k, v] of Object.entries(appjson.env || {})) note(k, 'app.json', !(v && (v.required || v.generator)) && !(typeof v === 'string'), 'example');
 
+    // Why an app is known to start without its database, or ''. Only where the framework connects on first use and
+    // nothing in the project does so earlier; anything less certain stays a requirement.
+    const opensLater = s => {
+      if (s.settings.some(k => env.get(k).hard)) return '';  // reading the setting itself stops the app
+      const code = paths.filter(p => files[p] != null && /\.(py|java|kt)$/.test(p) && !/(^|\/)(tests?|src\/test)\//.test(p));
+      if (c.lang === 'python' && c.fw === 'django')
+        return code.some(p => /(^|\/)settings[\w]*(\/\w+)?\.py$/.test(p) && /^\s*DATABASES\s*=/m.test(files[p])) && !code.some(p => !/(^|\/)migrations\//.test(p) && /\bmodels\.Model\b|\bAbstract(Base)?User\b|\bget_user_model\b|\.objects\b|\bconnections?\.cursor\(|django\.contrib\.auth\.models/.test(files[p])) ? 'Django connects on first use, and your code has no models or queries' : '';
+      if (c.lang === 'java') {
+        const url = (spring.match(/(?:spring\.datasource\.url\s*[=:]|^\s+url\s*:)\s*(\S+)/m) || [])[1] || '';
+        const early = [...depNames].some(d => /data-jpa|data-jdbc|data-rest|hibernate|flyway|liquibase|session-jdbc|quartz|batch|quarkus|mybatis|jooq/.test(d)) || /spring\.sql\.init|initialization-fail-timeout|^\s+init\s*:/m.test(spring) || paths.some(p => /src\/main\/resources\/(schema|data)[\w-]*\.sql$/.test(p));
+        const runs = code.some(p => /@PostConstruct|CommandLineRunner|ApplicationRunner|ApplicationReadyEvent|InitializingBean|@Scheduled/.test(files[p]));
+        return [...depNames].some(d => /spring-boot-starter-jdbc$/.test(d)) && url && !/\$\{[^:}]*\}/.test(url) && !early && !runs ? 'Spring\'s JDBC support connects on first use' : '';
+      }
+      return '';
+    };
     // A service is configured through its settings: show what the code reads for it, or the usual name.
     for (const s of services.slice()) {
       const re = { postgres: /^(DATABASE_URL|POSTGRES_\w+|PG(HOST|USER|PASSWORD|DATABASE)|DB_\w+|SPRING_DATASOURCE_URL)$/, mysql: /^(DATABASE_URL|MYSQL_\w+|DB_\w+|SPRING_DATASOURCE_URL|JAWSDB_URL)$/, mongo: /^MONGO\w*$/, redis: /^REDIS\w*$/, rabbitmq: /^(AMQP\w*|RABBIT\w*|CLOUDAMQP_URL|BROKER_URL|CELERY_BROKER_URL)$/, kafka: /^KAFKA\w*$/ }[s.id];
@@ -3149,11 +3164,25 @@ fi
         add('Services', s.label + ' when configured', 'info', 'Your app can use ' + s.label + ' (' + s.why[0] + '), but reads its address (' + s.settings.slice(0, 3).join(', ') + ') with a fallback or only in some settings, so a first deploy can run without it.');
         services.splice(services.indexOf(s), 1); continue;
       }
+      const sql = s.id === 'postgres' || s.id === 'mysql', onlyDriver = s.why.length === 1 && / in (requirements\.txt|pyproject\.toml|Pipfile)$/.test(s.why[0]);
+      // A driver in the requirements, a SQLite database in the settings, and nothing in the code that names the other
+      if (sql && onlyDriver && pySqlite && !s.settings.length && !scan.truncated && !paths.some(p => files[p] != null && /\.py$/.test(p) && (s.id === 'postgres' ? /postgres|psycopg|asyncpg|pg8000|dj_database_url/i : /mysql|mariadb|dj_database_url/i).test(files[p]))) {
+        add('Services', s.label + ' driver, not used', 'info', s.why[0] + ', but the settings use SQLite and nothing in the code connects to ' + s.label + ': a first deploy needs nothing connected.');
+        services.splice(services.indexOf(s), 1); continue;
+      }
+      // It starts without the database, and only the pages that use it fail
+      const later = sql && !scan.truncated && opensLater(s);
+      if (later) {
+        s.later = true;
+        add('Services', s.label + ' for some pages', 'config', 'Your app uses ' + s.label + ' (' + s.why.slice(0, 2).join('; ') + '). It can start without it (' + later + '), but every page that uses the database fails until you connect an existing ' + s.label + ' and give the app its address' + (s.settings.length ? ' (' + s.settings.slice(0, 4).join(', ') + ')' : ' (usually ' + s.env + ')') + '.');
+        act('service', 'Connect your existing ' + s.label + ' before you use the pages that need it: its address is a setting, set where the app runs.');
+        continue;
+      }
       add('Services', s.label + ' connection', 'config', 'Your app connects to ' + s.label + ' (' + s.why.slice(0, 2).join('; ') + '). Connect an existing ' + s.label + ' and give the app its address' + (s.settings.length ? ' (' + s.settings.slice(0, 4).join(', ') + ')' : ' (usually ' + s.env + ')') + '.', 'config', { blocks: true });
       act('service', 'Connect your existing ' + s.label + ': the app needs its address as a setting, set where it runs.');
       if (s.id === 'postgres' || s.id === 'redis') act('local-' + s.id, 'Add ' + s.label + ' for local development: docker-compose.yml starts one next to your app.');
     }
-    const svcSettings = new Set(services.flatMap(s => s.settings));
+    const svcSettings = new Set(services.filter(s => !s.later).flatMap(s => s.settings)), laterSettings = new Set(services.filter(s => s.later).flatMap(s => s.settings));
     // Django answers HTTP 400 to a request for a host that isn't in ALLOWED_HOSTS (with DEBUG off, or a domain
     // other than localhost): read from the environment, it must be set where the app runs; written in the code,
     // it must name the domain.
@@ -3174,7 +3203,15 @@ fi
     }
     const list = [...env.values()].map(e => Object.assign(e, { how: [...e.how], secret: RD_SECRET.test(e.name) && !RD_NOTSECRET.test(e.name), appSecret: RD_APPSECRET.test(e.name) }));
     const required = list.filter(e => !e.def && !RD_PUBLIC.test(e.name)), optional = list.filter(e => e.def || RD_PUBLIC.test(e.name));
-    const essential = required.filter(e => !e.cond && (e.mustSet || e.appSecret || RD_ESSENTIAL.test(e.name) || svcSettings.has(e.name))), review = required.filter(e => !essential.includes(e));
+    // Only listed in an example file, while no code names it (or the code writes the value itself): something to
+    // review. In any spelling a settings library maps it from (SECRET_KEY, secretKey, secret.key), and only when
+    // the whole project was read.
+    const unusedName = e => {
+      if (scan.truncated || e.mustSet || svcSettings.has(e.name) || !e.how.every(h => h === 'example')) return false;
+      const any = new RegExp('(^|[^A-Za-z0-9])\\w*' + e.name.split('_').join('[_.-]?'), 'i'), own = new RegExp('^\\s*' + e.name + '\\s*=\\s*([\'"])[^\'"\\n]*\\1\\s*(#.*)?$', 'gm');
+      return !src.some(p => (/\.(py|[cm]?[jt]sx?|go|java|kt)$/.test(p) || /application\.(properties|ya?ml)$/.test(p)) && any.test(files[p].replace(own, '')));
+    };
+    const essential = required.filter(e => !e.cond && !laterSettings.has(e.name) && !unusedName(e) && (e.mustSet || e.appSecret || RD_ESSENTIAL.test(e.name) || svcSettings.has(e.name))), review = required.filter(e => !essential.includes(e));
     const whereFrom = e => e.mustSet ? 'Read from the environment in ' + e.files[0] + '. ' + e.mustSet : e.localDefault ? 'Its default in ' + e.files[0] + ' is a database on the same machine (' + e.localDefault + '), which isn\'t there where the app runs' : e.how.includes('code') ? 'Read from the environment with no default (' + e.files[0] + ')' : 'Listed in ' + e.files[0];
     for (const e of essential.filter(e => e.appSecret)) add('Settings', 'Application secret: ' + e.name, 'missing', whereFrom(e) + '. Generate a long random value and set it where the app runs, never in git.');
     for (const e of essential.filter(e => !e.appSecret)) add('Settings', e.name, 'missing', whereFrom(e) + (e.secret ? '. It holds a password: treat it as a secret.' : '.'), e.mustSet ? 'endpoint' : 'config');
@@ -3306,7 +3343,7 @@ fi
         : worst(starts) === 'block' ? S('block', 'Would stop at startup', starts.filter(x => x.status === 'unsupported').map(x => x.label).join(', '))
         : starts.some(x => x.label === 'src layout' && x.blocks) ? S('warn', 'Can\'t be imported from where it starts', c.start)
         : startFixed ? S('ok', 'Detected · automatically corrected', c.start + '. ' + det.startCorrected.why) : checks.some(x => /^Start script runs /.test(x.label)) ? S('warn', checks.find(x => /^Start script runs /.test(x.label)).label.replace('runs', 'uses a development tool,'), 'Only production dependencies are in the image: start the built app instead (node dist/server.js, say)') : entries.length > 1 ? S('warn', entries.length + ' programs: choose one', entries.join(', ')) : (det.startChoices || []).length > 1 ? S('warn', det.startChoices.length + ' possible entry points: choose one', det.startChoices.join(', ') + '. Set it under Customize (start command), e.g. gunicorn --bind 0.0.0.0:' + c.port + ' ' + det.startChoices[0]) : det.startFound === false ? S('warn', 'Assumed, not found', c.start) : S('ok', 'Detected', c.lang === 'go' ? (c.gomain || '.') : c.lang === 'java' ? 'the Spring Boot / Maven jar' : c.start)],
-      ['Database', !dbs.length && optDb.length && goConnects ? S('warn', optDb.map(x => x.label.replace(/ when configured$/, '')).join(' and ') + ' likely required', 'The code opens a database connection (' + goConnects + '), and its address comes from settings PipelinePass can\'t see') : dbs.length ? S('warn', dbs.map(x => x.label).join(' and ') + ' required', dbs.map(x => x.why[0]).join('; ')) : sqlite ? S('warn', 'SQLite file', 'Lost on every deploy unless it lives on a volume') : optDb.length ? S('ok', 'Optional', optDb.map(x => x.label).join(', ')) : S('ok', 'None needed')],
+      ['Database', !dbs.length && optDb.length && goConnects ? S('warn', optDb.map(x => x.label.replace(/ when configured$/, '')).join(' and ') + ' likely required', 'The code opens a database connection (' + goConnects + '), and its address comes from settings PipelinePass can\'t see') : dbs.length && dbs.every(x => x.later) ? S('warn', dbs.map(x => x.label).join(' and ') + ' needed by some pages', 'The app starts without it; pages that use it fail') : dbs.length ? S('warn', dbs.map(x => x.label).join(' and ') + ' required', dbs.map(x => x.why[0]).join('; ')) : sqlite ? S('warn', 'SQLite file', 'Lost on every deploy unless it lives on a volume') : optDb.length ? S('ok', 'Optional', optDb.map(x => x.label).join(', ')) : S('ok', 'None needed')],
       ['Other services', others.length ? S('warn', others.map(x => x.label).join(', ') + ' required', others.map(x => x.why[0]).join('; ')) : S('ok', 'None found')],
       ['Environment variables', missing ? S('warn', missing + ' missing', essential.map(e => e.name).join(', ')) : review.length ? S('note', review.length + ' to review', review.slice(0, 6).map(e => e.name).join(', ')) : S('ok', 'None required')],
       ['Application tests', testEnv.size ? S('warn', 'External service required', [...testEnv.keys()].slice(0, 4).join(', ')) : !lang ? S('block', '-') : hasTests ? S('ok', 'Found') : unlisted ? S('note', 'None in the files listed', 'Not every folder was listed') : S('note', 'No tests found', 'The pipeline warns; green then only means it builds')],

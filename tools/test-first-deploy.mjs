@@ -325,5 +325,50 @@ const has = (r, label) => r.checks.find(x => x.label === label || (label instanc
   check(r.checks.every(x => known.includes(x.stage)), 'every check has a stage');
 }
 
+// ---- Apps that worked although the report called something required (tests/realworld/results/false-alarms-0.16.3.md).
+// Each rule with its counterpart: the case that must still be a requirement.
+{
+  const D = { lang: 'python', fw: 'django', start: 'gunicorn --bind 0.0.0.0:8000 shop.wsgi' }, F = { startFound: true };
+  const sqlite = "DATABASES = {'default': {'ENGINE': 'django.db.backends.sqlite3', 'NAME': 'db.sqlite3'}}\n";
+  const dj = (settings, more, req) => rd(D, Object.assign({ 'manage.py': '', 'requirements.txt': req || 'django\n', 'shop/wsgi.py': '', 'shop/settings.py': "import os\nALLOWED_HOSTS = ['*']\n" + settings }, more), F);
+  const needs = (r, l) => r.verdict === 'config' && !!r.first && r.first.label === l;
+  // 1. a default in the code, and a listing in app.json
+  const appjson = { 'app.json': '{"env":{"DJANGO_SECRET_KEY":{"generator":"secret"}}}' };
+  let r = dj('SECRET_KEY = os.environ.get(\n    "DJANGO_SECRET_KEY",\n    default=secrets.token_urlsafe(64),\n)\n' + sqlite, appjson);
+  check(!r.first && r.verdict !== 'config', 'a secret with a default in the code, also listed in app.json: not required');
+  check(needs(dj('SECRET_KEY = os.environ.get("DJANGO_SECRET_KEY")\n' + sqlite, appjson), 'Application secret: DJANGO_SECRET_KEY'), 'the same without a default: still required');
+  // 2. only in an example file
+  const ex = { '.env.sample': 'SECRET_KEY=<your key>\n' };
+  r = dj("SECRET_KEY = '1234567890'\n" + sqlite, ex);
+  check(!r.first && r.checks.some(x => /setting.* to review/.test(x.label) && /SECRET_KEY/.test(x.detail)), 'a secret listed only in .env.sample, while the code writes its own: to review, not required');
+  check(needs(dj('SECRET_KEY = config("SECRET_KEY")\n' + sqlite, ex), 'Application secret: SECRET_KEY'), 'listed and read by the code: still required');
+  r = rd({ lang: 'python', fw: 'fastapi' }, { 'requirements.txt': 'fastapi\n', '.env.example': 'SECRET_KEY=\n', 'main.py': 'class Settings(BaseSettings):\n    secret_key: str\n' }, F);
+  check(needs(r, 'Application secret: SECRET_KEY'), 'listed, and mapped by a settings library (secret_key: str): still required');
+  // 3. a driver nothing uses
+  const pg = 'django\npsycopg2\n';
+  r = dj("SECRET_KEY = 'x'\n" + sqlite, {}, pg);
+  check(!r.first && has(r, 'PostgreSQL driver, not used') && !r.services.length, 'psycopg2 installed, SQLite in the settings: PostgreSQL is not required');
+  check(needs(dj("SECRET_KEY = 'x'\n" + sqlite, { 'shop/models.py': 'from django.db import models\nclass A(models.Model): pass\n', 'shop/local.py': "ENGINE = 'django.db.backends.postgresql'\n" }, pg), 'PostgreSQL connection'), 'a settings file that names PostgreSQL: still required');
+  r = rd({ lang: 'python', fw: 'flask' }, { 'requirements.txt': 'flask\npsycopg2\n', 'app.py': 'import psycopg2\n' }, F);
+  check(needs(r, 'PostgreSQL connection'), 'code that imports the driver: still required');
+  // 4. starts without its database, and only some pages need it
+  const dburl = "DATABASES = {'default': dj_database_url.config(default='postgresql://postgres:postgres@localhost:5432/x')}\n", models = { 'shop/models.py': 'from django.db import models\nclass A(models.Model): pass\n' };
+  r = dj("SECRET_KEY = 'x'\n" + dburl, {}, pg);
+  check(!r.first && r.verdict === 'review' && /every page that uses the database fails/.test(has(r, 'PostgreSQL for some pages').detail) && row(r, 'Database').status === 'warn' && /some pages/.test(row(r, 'Database').result), 'Django with no models or queries: said on the Database row, not a blocker');
+  check(r.testDbs.some(x => x.id === 'postgres'), 'a temporary PostgreSQL for CI tests is still offered');
+  check(needs(dj("SECRET_KEY = 'x'\n" + dburl, models, pg), 'PostgreSQL connection'), 'Django with models: still required');
+  check(needs(dj("SECRET_KEY = 'x'\nDATABASES = {'default': {'ENGINE': 'django.db.backends.postgresql', 'HOST': os.environ['DB_HOST']}}\n", {}, pg), 'PostgreSQL connection'), 'settings that stop without the address (os.environ["DB_HOST"]): still required');
+  const J = { lang: 'java', fw: 'maven' }, dep = a => '<dependency><groupId>g</groupId><artifactId>' + a + '</artifactId></dependency>';
+  const sp = (deps, props, more) => rd(J, Object.assign({ 'pom.xml': '<project><dependencies>' + ['spring-boot-starter-web', 'postgresql', ...deps].map(dep).join('') + '</dependencies></project>', 'src/main/resources/application.properties': props, 'src/main/java/A.java': 'class A {}' }, more));
+  const url = 'spring.datasource.url=${JDBC_DATABASE_URL:jdbc:postgresql://example.com:5432/database}\n';
+  r = sp(['spring-boot-starter-jdbc'], url);
+  check(!r.first && has(r, 'PostgreSQL for some pages'), 'Spring JDBC with a default address: starts, so not a blocker');
+  check(needs(sp(['spring-boot-starter-data-jpa'], url), 'PostgreSQL connection'), 'Spring Data JPA connects when it starts: still required');
+  check(needs(sp(['spring-boot-starter-jdbc', 'flyway-core'], url), 'PostgreSQL connection'), 'Flyway migrates when it starts: still required');
+  check(needs(sp(['spring-boot-starter-jdbc'], 'spring.datasource.url=${JDBC_DATABASE_URL}\n'), 'PostgreSQL connection'), 'an address with no default: still required');
+  check(needs(sp(['spring-boot-starter-jdbc'], url, { 'src/main/resources/schema.sql': 'create table a()' }), 'PostgreSQL connection'), 'schema.sql: still required');
+  check(needs(sp(['spring-boot-starter-jdbc'], url, { 'src/main/java/R.java': 'class R implements CommandLineRunner {}' }), 'PostgreSQL connection'), 'code that runs at startup: still required');
+}
+
 console.log(failed ? failed + ' failed' : 'all passed');
 process.exit(failed ? 1 : 0);
