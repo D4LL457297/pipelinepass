@@ -52,6 +52,7 @@ Python projects:
 - **`requirements/base.txt`, `production.txt`, `dev.txt` and the files they include are read when you choose a folder.** The rules
   knew them, but the folder scan never passed them on, so a Git package listed there was reported as ready. Includes are followed
   from the including file's folder, inside the project, each once and within the scan's limits; development files stay apart.
+- **Compiled requirements files are understood**: a package that another one brings (`# via flask`) isn't reported as missing.
 - **Includes that stop pip are blockers**: a file that isn't there, files that include each other, and files outside
   `requirements/`, which the image build doesn't keep for its last step.
 - The tests for these choose a real folder in the browser, as a visitor does.

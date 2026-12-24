@@ -3212,9 +3212,20 @@ fi
       const runs = new Set(pyRun.map(pyName)), ent = pyEntry || at('src/');
       if (ent && files[ent] != null) {
         const miss = [];
+        // compiled files (pip-compile, uv export) say which package brings each one: "# via flask"
+        const brought = new Set(runs);
+        for (const o of pyOther) {
+          const by = new Map(); let cur = '';
+          for (const l of (files[o.from] || '').split(/\r?\n/)) {
+            const h = l.match(/^([A-Za-z0-9][\w.-]*)/), v = l.match(/#\s*(?:via\s+)?([A-Za-z0-9][\w.-]*)\s*$/);
+            if (h) cur = pyName(h[1]);
+            if (cur && v && (/#\s*via\s/.test(l) || /^\s+#\s/.test(l)) && pyName(v[1]) !== 'via') by.set(cur, (by.get(cur) || []).concat(pyName(v[1])));
+          }
+          for (let n = -1; n !== brought.size;) { n = brought.size; for (const [k, ps] of by) if (ps.some(x => brought.has(x))) brought.add(k); }
+        }
         for (const m of files[ent].matchAll(/^(?:from\s+([A-Za-z]\w*)[\w.]*\s+import\b|import\s+([A-Za-z]\w*))/gm)) {
           const top = m[1] || m[2], d = DIST[top.toLowerCase()] || pyName(top);
-          if (runs.has(d) || miss.some(x => x.d === d) || paths.some(p => new RegExp('^(src/)?' + top + '(\\.py$|/)').test(p))) continue;
+          if (brought.has(d) || miss.some(x => x.d === d) || paths.some(p => new RegExp('^(src/)?' + top + '(\\.py$|/)').test(p))) continue;
           const o = pyOther.find(x => x.lines.some(l => pyName(l) === d)); if (o) miss.push({ d, from: o.from });
         }
         // the framework itself, with nothing installed that is known to bring it: the app can't start
