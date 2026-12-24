@@ -1,0 +1,40 @@
+105578	fastapi/fastapi	FastAPI framework, high performance, easy to learn, fast to code, ready for production
+82534	headroomlabs-ai/headroom	Compress tool outputs, logs, files, and RAG chunks before they reach the LLM. 20% fewer to
+22136	Evil0ctal/Douyin_TikTok_Download_API	🚀 自托管的抖音、TikTok 数据采集与无水印视频下载 API，支持 AI agent 通过 MCP 调用与离线语音转文字，Docker 一键部署。| Self-hosted T
+21942	Zeyi-Lin/HivisionIDPhotos	⚡️HivisionIDPhotos: a lightweight and efficient AI ID photos tools. 一个轻量级的AI证件照制作算法。
+18882	fastapi/sqlmodel	SQL databases in Python, designed for simplicity, compatibility, and robustness.
+12021	coleifer/peewee	a small, expressive orm -- supports postgresql, mysql, sqlite, now with asyncio
+11488	QuentinFuxa/WhisperLiveKit	Real-time, local speech-to-text with streaming ASR, speaker diarization, translation, and 
+10580	polarsource/polar	Polar — A billing platform for the intelligence era
+9886	pycaret/pycaret	Open-source, low-code AutoML platform for Python. PyCaret 4.0: sklearn-native engine + Rea
+9338	shy3130/tick-stock-panel	TSP自托管、零运维的 A 股「自建策略 + 监控 + 回测」量化工作台引擎 | LLM能力驱使策略定制+个股分析+复盘 | 自由接入第三方数据源与个性化扩展数据 | 能力插件化可
+8892	vastsa/FileCodeBox	文件快递柜-匿名口令分享文本，文件，像拿快递一样取文件（FileCodeBox - File Express Cabinet - Anonymous Passcode Sharin
+7883	xerrors/Yuxi	可私有部署的多租户企业智能体基座：统一 RAG、知识图谱、多智能体、MCP/Skills、沙盒与权限管理。Yuxi = Cloud Agents + Knowledge RAG, 
+7793	nonebot/nonebot2	跨平台 Python 异步聊天机器人框架 / Asynchronous multi-platform chatbot framework written in Python
+6270	fastapi-users/fastapi-users	Ready-to-use and customizable users management for FastAPI
+5916	ForeactLabs/OpenExecutive	AI-powered virtual executive team — a single coherent executive persona backed by 8 specia
+5832	remsky/Kokoro-FastAPI	Dockerized OpenAI-compatible wrapper for Kokoro-82M text-to-speech w/multiplatform CPU, AM
+5191	dramaclaw/dramaclaw	A general-purpose AIGC video engine: script to finished film in one pipeline — dramas, ads
+5121	AhmadHassan-BTed/AutoSwarm-Shadow-Adapter	Zero-modification Human-in-the-Loop adapter for OpenOPC's agentic DAG runtime.
+5067	IBM/mcp-context-forge	An AI Gateway, registry, and proxy that sits in front of any MCP, A2A, or REST/gRPC APIs, 
+4846	beautifulrem/forge-neo-remi	A faster, Gradio-free AI image workbench built on Forge Neo with broader model support.
+4732	strawberry-graphql/strawberry	A GraphQL library for Python that leverages type annotations 🍓
+4617	pydantic/logfire	AI observability platform for production LLM and agent systems.
+4383	arvin341az-glitch/RVG	Multi-protocol proxy management panel built with Python & FastAPI, deployable on Railway.
+4341	dynaconf/dynaconf	Configuration Management for Python ⚙
+4085	datamodel-code-generator/datamodel-code-generator	Generate Pydantic v2 models, dataclasses, TypedDict, and msgspec.Struct from OpenAPI, JSON
+4040	Lightning-AI/LitServe	A minimal Python framework for building custom AI inference servers with full control over
+3968	TracecatHQ/tracecat	Open-source agentic security automation platform.
+3826	fastapi-admin/fastapi-admin	A fast admin dashboard based on FastAPI and TortoiseORM with tabler ui, inspired by Django
+3718	ithtelab/workbuddy-manager	腾讯 CodeBuddy 账号池管理控制台，内置 OpenAI 兼容反代网关：扫码批量纳管账号、定时签到与保活、密钥分组分发、IP 与模型白名单、调用日志与用量统计；支持带签名校验
+3667	GanymedeNil/document.ai	可溯源、带时效判断的企业知识库问答：每条结论标明出自哪份文档的哪个版本、哪一处，以及在目标时间是否有效（Traceable, version- and time-aware ent
+3552	Soju06/codex-lb	Codex/ChatGPT multiple account load balancer & proxy with usage tracking, dashboard, and O
+3502	lxf746/any-auto-register	Auto-register & manage accounts for ChatGPT, Cursor, Kiro, Grok, Windsurf, Trae & 13+ AI p
+3133	ml-tooling/opyrator	🪄 Turns your machine learning code into microservices with web API, interactive GUI, and m
+2927	the-momentum/open-wearables	Self-hosted platform to unify wearable health data through one AI-ready API.
+2913	tiangolo/uvicorn-gunicorn-fastapi-docker	Docker image with Uvicorn managed by Gunicorn for high-performance FastAPI web application
+2876	smithyhq/sqladmin	SQLAlchemy Admin for FastAPI and Starlette
+2840	s3rius/FastAPI-template	Feature rich robust FastAPI template.
+2781	wassim249/fastapi-langgraph-agent-production-ready-template	A production-ready FastAPI template for building AI agent applications with LangGraph inte
+2723	TNT-Likely/PanWatch	PanWatch — AI stock monitoring for A-shares, HK & US markets, powered by TradingAgents. Po
+2651	fastapi-practices/fastapi-best-architecture	Enterprise-level backend architecture solution with fastapi、sqlalchemy,、celery、pydantic、gr

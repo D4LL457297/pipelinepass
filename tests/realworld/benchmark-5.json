@@ -1,0 +1,329 @@
+[
+ {
+  "repo": "paperless-ngx/paperless-ngx",
+  "expect": {
+   "lang": "python",
+   "fw": "django",
+   "start": "paperless."
+  },
+  "endpoint": {
+   "path": "/api/",
+   "status": [
+    401
+   ]
+  },
+  "layout": "a production Django app in src/ (manage.py there), pyproject.toml and uv.lock at the root, Python 3.11+, an Angular front end in src-ui, OCR tools in its own image",
+  "needs": "PAPERLESS_SECRET_KEY (it refuses to start without one), its database tables (migrate), Redis for its task queue, and OCR system packages (tesseract, ghostscript) for its tests",
+  "sha": "a33bc003d95627658f93caadfa79ba2477307bf1"
+ },
+ {
+  "repo": "getsentry/sentry",
+  "expect": {
+   "lang": "python",
+   "fw": "django",
+   "start": "sentry."
+  },
+  "endpoint": {
+   "path": "/_health/",
+   "status": [
+    200
+   ]
+  },
+  "layout": "a very large Django app run through its own CLI (sentry run web), Python 3.13 from .python-version, uv.lock, a pnpm front end at the root",
+  "needs": "a configuration made by `sentry init`, PostgreSQL, Redis, Kafka, ClickHouse and Snuba, and its migrations",
+  "sha": "ddccb6d063456cee76bd6909ff618e9c31a99bd2"
+ },
+ {
+  "repo": "Evil0ctal/Douyin_TikTok_Download_API",
+  "expect": {
+   "lang": "python",
+   "fw": "fastapi",
+   "start": "dtk.api.app"
+  },
+  "endpoint": {
+   "path": "/healthz",
+   "status": [
+    200
+   ]
+  },
+  "layout": "FastAPI in src/dtk with an app factory (create_app), pyproject.toml (hatchling) and uv.lock, Python 3.12 or 3.13",
+  "needs": "a secret key (refused when empty), PostgreSQL and Redis (its startup reads a settings table), and its Alembic migrations",
+  "sha": "f8333fe68d088d99df334adf1153df94c632d892"
+ },
+ {
+  "repo": "Zeyi-Lin/HivisionIDPhotos",
+  "expect": {
+   "lang": "python",
+   "fw": "fastapi",
+   "start": "deploy_api:app"
+  },
+  "endpoint": {
+   "path": "/docs",
+   "status": [
+    200
+   ]
+  },
+  "layout": "a FastAPI API (deploy_api.py) beside a Gradio UI (app.py, which its own image runs), OpenCV and ONNX Runtime",
+  "needs": "fastapi and uvicorn, which are in requirements-app.txt rather than requirements.txt, and model weights fetched by a script (for requests, not for /docs)",
+  "sha": "cf5c8028d21d762cd88fda3efe812bcc46ba44d1"
+ },
+ {
+  "repo": "apache/superset",
+  "expect": {
+   "lang": "python",
+   "fw": "flask",
+   "start": "superset.app"
+  },
+  "endpoint": {
+   "path": "/health",
+   "status": [
+    200
+   ]
+  },
+  "layout": "a very large Flask app (FLASK_APP=superset.app:create_app() in .flaskenv), pyproject.toml with requirements/*.txt, a separate front end in superset-frontend",
+  "needs": "SUPERSET_SECRET_KEY (it refuses the default outside debug), its metadata database (superset db upgrade and init), and the front-end build",
+  "sha": "16741a61bae39b8b1785240f19d2bdcc84bd272d"
+ },
+ {
+  "repo": "simple-login/app",
+  "expect": {
+   "lang": "python",
+   "fw": "flask",
+   "start": "wsgi:app"
+  },
+  "endpoint": {
+   "path": "/auth/login",
+   "status": [
+    200
+   ]
+  },
+  "layout": "a Flask app (wsgi.py, gunicorn in its image), pyproject.toml and uv.lock, Python 3.12 from .python-version",
+  "needs": "the variables in example.env (URL, EMAIL_DOMAIN, DB_URI, FLASK_SECRET, a DKIM key and more: read with os.environ[...] at import), PostgreSQL and its migrations",
+  "sha": "3e41a9683227ba38d3cce45f83a27fa9b7ecab6e"
+ },
+ {
+  "repo": "HabitRPG/habitica",
+  "expect": {
+   "lang": "node",
+   "fw": "express"
+  },
+  "endpoint": {
+   "path": "/api/v3/status",
+   "status": [
+    200
+   ]
+  },
+  "layout": "a large Express app (website/server) with a Vue client, npm lockfile, Node 26, a postinstall that runs gulp and installs the client, `npm start` is node --watch",
+  "needs": "config.json created from config.json.example, and MongoDB",
+  "sha": "cf2457b35e3102af31e25ec55dffef6862238d5b"
+ },
+ {
+  "repo": "linnovate/mean",
+  "expect": {
+   "lang": "node",
+   "fw": "express"
+  },
+  "endpoint": {
+   "path": "/api/health-check",
+   "status": [
+    200
+   ]
+  },
+  "layout": "Express API (server/) serving an Angular 15 build, `npm start` runs nodemon and ng build --watch together; it listens on SERVER_PORT (4040), not PORT",
+  "needs": "JWT_SECRET and MONGO_HOST (validated at start), and MongoDB",
+  "sha": "5c12e1303c911345f17229ce0b5efbfd3e0a32df"
+ },
+ {
+  "repo": "ghostfolio/ghostfolio",
+  "expect": {
+   "lang": "node",
+   "fw": "nest"
+  },
+  "endpoint": {
+   "path": "/api/v1/health",
+   "status": [
+    200
+   ]
+  },
+  "layout": "an Nx workspace with one npm lockfile: NestJS API (apps/api) and Angular client built together by build:production, Prisma, Node 22",
+  "needs": "PostgreSQL and Redis, DATABASE_URL, JWT_SECRET_KEY and ACCESS_TOKEN_SALT, and its Prisma migrations",
+  "sha": "59390dc21be3d4b5efc901dff630c64cfe9faf67"
+ },
+ {
+  "repo": "bookorbit/bookorbit",
+  "expect": {
+   "lang": "node",
+   "fw": "nest"
+  },
+  "endpoint": {
+   "path": "/api/v1/health",
+   "status": [
+    200
+   ]
+  },
+  "layout": "a pnpm workspace (client, server, packages, workers): NestJS server in server/ with Drizzle, Node 24, pnpm 12",
+  "needs": "PostgreSQL, JWT_SECRET and SETUP_BOOTSTRAP_TOKEN, and its migrations",
+  "sha": "bea51b40999dab98b04483c8dfa727c129410f44"
+ },
+ {
+  "repo": "ChatGPTNextWeb/NextChat",
+  "expect": {
+   "lang": "node",
+   "fw": "next"
+  },
+  "endpoint": {
+   "path": "/",
+   "status": [
+    200
+   ]
+  },
+  "layout": "Next.js 14 with Yarn 1, standalone output, its test script runs Jest in watch mode",
+  "sha": "1d3dc331512929a4b1d3e82354e72acce33b5c7a"
+ },
+ {
+  "repo": "kyantech/Palmr",
+  "expect": {
+   "lang": "node",
+   "fw": "generic"
+  },
+  "endpoint": {
+   "path": "/health",
+   "status": [
+    200
+   ]
+  },
+  "layout": "a root image that runs a Fastify API (apps/server), a Next.js web app (apps/web) and MinIO under supervisor; the root package.json only sets up Husky; each app has its own pnpm lockfile",
+  "needs": "its SQLite database created by Prisma, and storage settings (ENABLE_S3, DISABLE_FILESYSTEM_ENCRYPTION)",
+  "sha": "6d785dc2b2d13ea41e74ffab6688571f34580b3c"
+ },
+ {
+  "repo": "AlistGo/alist",
+  "expect": {
+   "lang": "go",
+   "fw": "std"
+  },
+  "endpoint": {
+   "path": "/ping",
+   "status": [
+    200
+   ]
+  },
+  "layout": "a Go CLI app (cobra) at the root that embeds a web front end from public/dist, Go 1.26",
+  "needs": "the `server` argument (without it, it prints help and exits); it listens on 5244 from the config it writes on first run, not PORT",
+  "sha": "719a4931ff6e271383a7d3cbf220f2001f1932dd"
+ },
+ {
+  "repo": "flipped-aurora/gin-vue-admin",
+  "path": "server",
+  "expect": {
+   "lang": "go",
+   "fw": "std"
+  },
+  "endpoint": {
+   "path": "/health",
+   "status": [
+    200
+   ]
+  },
+  "layout": "Gin API in server/ (its README names it) beside a Vue front end in web/, config.yaml committed, Go 1.26",
+  "needs": "it listens on 8888 from config.yaml, not PORT; MySQL for anything past its setup page",
+  "sha": "882042d0de697161a87a277a31346b9ee304ba21"
+ },
+ {
+  "repo": "OldSmokeGun/go-scaffold",
+  "expect": {
+   "lang": "go",
+   "fw": "custom",
+   "gomain": "./cmd"
+  },
+  "endpoint": {
+   "path": "/ping",
+   "status": [
+    200
+   ]
+  },
+  "layout": "Echo app with main in cmd/, Wire, a Taskfile build",
+  "needs": "the `server` argument, etc/config.yaml created from config.yaml.example; it listens on 9527 from that file, not PORT",
+  "sha": "16a9dfd69f02c5c37c65a4b9085fe1f459b615ea"
+ },
+ {
+  "repo": "create-go-app/fiber-go-template",
+  "expect": {
+   "lang": "go",
+   "fw": "std"
+  },
+  "endpoint": {
+   "path": "/api/v1/books",
+   "status": [
+    200
+   ]
+  },
+  "layout": "Fiber app at the root, godotenv/autoload (a missing .env is not fatal)",
+  "needs": "SERVER_HOST and SERVER_PORT (it listens where they say), PostgreSQL with its tables (platform/migrations), and the JWT keys in .env.example",
+  "sha": "286d0d84d3373668634fcc30a3cec60740a8f4dc"
+ },
+ {
+  "repo": "elunez/eladmin",
+  "path": "eladmin",
+  "expect": {
+   "lang": "java",
+   "fw": "spring"
+  },
+  "endpoint": {
+   "path": "/auth/info",
+   "status": [
+    401
+   ]
+  },
+  "layout": "multi-module Maven backend (its README names eladmin/), Spring Boot 2.7 on Java 8, the app module is eladmin-server",
+  "needs": "MySQL with its schema (sql/), Redis; it listens on 8000 from application.yml, not PORT",
+  "sha": "c267ece232aab149365ce124f08ba640da18e9c1"
+ },
+ {
+  "repo": "linlinjava/litemall",
+  "expect": {
+   "lang": "java",
+   "fw": "spring"
+  },
+  "endpoint": {
+   "path": "/wx/index/index",
+   "status": [
+    200
+   ]
+  },
+  "layout": "multi-module Maven build, Spring Boot 2.1 on Java 8, the runnable jar is litemall-all/target/litemall-all-0.1.0-exec.jar",
+  "needs": "MySQL with its schema",
+  "sha": "a1ef964a718b7277925b19ea26afe78ea3a1d325"
+ },
+ {
+  "repo": "zfile-dev/zfile",
+  "expect": {
+   "lang": "java",
+   "fw": "spring"
+  },
+  "endpoint": {
+   "path": "/api/site/config/global",
+   "status": [
+    200
+   ]
+  },
+  "layout": "Spring Boot on Java 25, one Maven module, SQLite by default; its web front end is a separate repository copied into static/",
+  "sha": "a7043a0e20ab1421ecd7e12445fdb3ea2293ae1b"
+ },
+ {
+  "repo": "tess1o/geopulse",
+  "expect": {
+   "lang": "java",
+   "fw": "maven"
+  },
+  "endpoint": {
+   "path": "/api/health",
+   "status": [
+    200
+   ]
+  },
+  "layout": "a root Maven aggregator of backend (Quarkus 3 on Java 25) and frontend (Vue)",
+  "needs": "PostgreSQL with PostGIS (GEOPULSE_POSTGRES_URL and its credentials), and JWT key files made by generate-keys.sh",
+  "sha": "00c4941df9f7e444f2f34b0e19e30aa6bc79a6e3"
+ }
+]

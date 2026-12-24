@@ -1,0 +1,79 @@
+37558	fastify/fastify	Fast and low overhead web framework, for Node.js
+11130	chimurai/http-proxy-middleware	:zap: The one-liner node.js http-proxy-middleware (httpxy) for connect, express, next.js a
+4415	goldbergyoni/nodejs-testing-best-practices	Beyond the basics of Node.js testing. Including a super-comprehensive best practices list 
+2492	mercurius-js/mercurius	Implement GraphQL servers and gateways with Fastify
+2392	kyantech/Palmr	🌴 Palmr. is an open-source file-sharing platform focused on privacy and security. It enabl
+2204	platformatic/platformatic	Platformatic Open Source monorepo!
+2094	riccardoperra/codeimage	A tool to beautify your code screenshots. Built with SolidJS 2 and Fastify.
+1873	enisdenjo/graphql-ws	Coherent, zero-dependency, lazy, simple, GraphQL over WebSocket Protocol compliant server 
+1794	clerk/javascript	Official JavaScript repository for Clerk authentication
+1672	practicajs/practica	Node.js solution starter boilerplate that is production-ready, packed with ✅  best practic
+1501	ducktors/turborepo-remote-cache	Open source implementation of the Turborepo custom remote cache server.
+1436	alan345/AI-Fullstack-SaaS-Boilerplate	Fullstack SaaS Boilerplate built with tRPC, Fastify and React
+1130	fastify/fastify-vite	Fastify plugin for Vite integration
+1104	fastify/fastify-swagger	Swagger documentation generator for Fastify
+1091	stripe/sync-engine	Sync your Stripe account to you Postgres database.
+774	jamcalli/Pulsarr	Pulsarr: Real-time Plex watchlist monitoring and content acquisition tool. Seamlessly sync
+741	fastify/fastify-cli	Run a Fastify application with one command!
+722	arugaz/whatsapp-bot	Whatsapp Bot Multi Device - Node Js - Internationalization
+634	fastify/benchmarks	Fast and low overhead web framework fastify benchmarks
+607	fastify/fastify-rate-limit	A low overhead rate limiter for your routes
+597	Tony133/fastify-api-boilerplate-jwt	An API Boilerplate to create a ready-to-use REST API in seconds with Fastify + Kysely and 
+588	fastify/fastify-jwt	JWT utils for Fastify
+558	fastify/aws-lambda-fastify	Insipired by aws-serverless-express to work with Fastify with inject functionality
+557	fastify/fastify-nextjs	React server side rendering support for Fastify with Next
+545	fastify/fastify-sensible	Defaults for Fastify that everyone can agree on
+539	fastify/fastify-multipart	Multipart support for Fastify
+499	fastify/fastify-static	Plugin for serving static files as fast as possible
+497	fastify/fastify-cors	Fastify CORS
+482	Kobii-git/rackpad	Self-hosted infrastructure inventory and operations for homelabs and labs: racks, devices,
+479	marcoturi/fastify-boilerplate	Fastify 5 application boilerplate based on clean architecture, domain-driven design, CQRS,
+470	fastify/fastify-websocket	basic websocket support for fastify
+468	fastify/avvio	Asynchronous bootstrapping of Node applications
+467	fastify/fastify-helmet	Important security headers for Fastify
+462	enisdenjo/graphql-sse	Zero-dependency, HTTP/1 safe, simple, GraphQL over Server-Sent Events Protocol server and 
+416	fastify/under-pressure	Process load measuring plugin for Fastify, with automatic handling of "Service Unavailable
+400	ata-core/ata-validator	JSON Schema validator that compiles to plain JavaScript, still runs where code generation 
+395	fastify/fastify-http-proxy	Proxy your http requests to another server, with hooks
+385	fastify/point-of-view	Template rendering plugin for Fastify
+380	fastify/fastify-auth	Run multiple auth functions in Fastify
+370	fastify/fastify-autoload	Require all plugins in a directory
+367	graphql/graphql-http	Simple, pluggable, zero-dependency, GraphQL over HTTP spec compliant server, client and au
+349	gquittet/graceful-server	Tiny (~5k), KISS, dependency-free Node.JS library to make your API more graceful
+341	kansoku-trade/kansoku	AI Stock Partner on Your Mac – Local Market Information, Multi-timeframe K-line, AI Intrad
+321	fastify/fastify-oauth2	Enable to perform login using oauth2 protocol
+311	puzpuzpuz/cls-rtracer	Request Tracer - CLS-based request id generation for Express, Fastify, Koa and Hapi, batte
+308	L2jLiga/fastify-decorators	Set of Typescript decorators to build Fastify server with controllers, services and hooks
+308	eevan7a9/real-estate-management	Real estate and physical property management to connect property managers and potential bu
+303	fastify/fastify-cookie	A Fastify plugin to add cookies support
+302	fastify/fastify-passport	Use passport strategies for authentication within a fastify application 
+301	msanvarov/nest-rest-mongo-boilerplate	🍱 backend with nest (typescript), mongoose, and authentication
+293	gjovanov/roomler	Roomler - Multi-party Video Conferencing & Team Collaboration Tool using WebRTC (Janus Gat
+288	linbei0/EcomGen	Local-first AI e-commerce image suite generator for individual sellers. Pi Agent storyboar
+278	fastify/middie	Middleware engine for Fastify
+271	fastify/fastify-express	Express compatibility layer for Fastify
+268	fastify/fastify-mongodb	Fastify MongoDB connection plugin
+259	matschik/fastify-typescript-starter	🚀 Fastify & TypeScript starter repository
+254	seriousme/fastify-openapi-glue	A plugin for the Fastify  webserver to autogenerate a Fastify configuration based on a Ope
+244	barretlee/agent-pulse	Evidence-backed AI industry intelligence — trends, source updates, daily data refreshes, a
+244	fastify/fastify-env	Fastify plugin to check environment variables
+241	fastify/fastify-plugin	Plugin helper for Fastify
+240	felipebarcelospro/igniter-js	Igniter is a modern, type-safe HTTP framework designed to streamline the development of sc
+238	dottorblaster/stocazzo	Stocazzo As A Service
+231	fastify/fastify-compress	Fastify compression utils
+230	fastify/fastify-redis	Plugin to share a common Redis connection across Fastify
+229	fastify/fastify-caching	A Fastify plugin to facilitate working with cache headers
+229	fastify/fastify-secure-session	Create a secure stateless cookie session for Fastify
+222	mcansh/remix-fastify	Fastify server request handler for Remix & React Router
+219	laxamentumtech/audnexus	An audiobook data aggregation API that harmonizes data from multiple sources into a unifie
+216	fastify/fastify-postgres	Fastify PostgreSQL connection plugin
+206	fastify/fastify-request-context	Request-scoped storage support, based on Asynchronous Local Storage (with fallback to cls-
+186	JamieLivingstone/node-clean-architecture	A production-ready Node.js template following Clean Architecture principles, designed for 
+185	trahloff/Aldine	Aldine: self-hosted, open-source collaborative LaTeX editor (an Overleaf alternative). Rea
+173	Priyanshu-1622/skiff	A Self-hosted SSH manager with a memory. An open-source alternative to Termius.
+170	taneba/fullstack-graphql-app	An opinionated fullstack GraphQL monorepo boilerplate using pnpm, Turborepo, Prisma, Graph
+169	TheZwiss/backspace	Self-hosted, open-source Discord alternative: voice, HD video, screen share up to 4K/120fp
+166	connectrpc/examples-es	Examples for using Connect with various TypeScript web frameworks and tooling.
+165	EthanChan050430/Saki-Panel	Next-gen AI-native server ops panel with an in-workspace SRE agent. Crash self-healing, sa
+165	H4ad/serverless-adapter	Run REST APIs and other web applications using your existing Node.js application framework
+161	lifefloating/LotteryMaster	Be your lucky charm!

@@ -1,0 +1,40 @@
+85120	macrozheng/mall	mall项目是一套电商系统，包括前台商城系统及后台管理系统，基于Spring Boot+MyBatis实现，采用Docker容器化部署。 前台商城系统包含首页门户、商品推荐、商品搜
+82056	spring-projects/spring-boot	Spring Boot helps you to create Spring-powered, production-grade applications and services
+32609	conductor-oss/conductor	Durable workflow and agent orchestration. Open-source durable execution for workflows, mic
+29837	apolloconfig/apollo	Apollo is a reliable configuration management system suitable for microservice configurati
+21875	elunez/eladmin	eladmin jpa 版本：项目基于 Spring Boot 2.7.18、 Jpa、 Spring Security、Redis、Vue的前后端分离的后台管理系统，项目采用分模
+20425	linlinjava/litemall	又一个小商城。litemall = Spring Boot后端 + Vue管理员前端 + 微信小程序用户前端 + Vue用户移动端
+13556	langchain4j/langchain4j	LangChain4j is an idiomatic, open-source Java library for building LLM-powered application
+13226	macrozheng/mall-swarm	mall-swarm是一套微服务商城系统，采用了 Spring Cloud Alibaba、Spring Boot 3.5、Sa-Token、MyBatis、Elasticsear
+12858	codecentric/spring-boot-admin	Admin UI for administration of spring boot applications
+11426	apereo/cas	Apereo CAS - Identity & Single Sign On for all earthlings and beyond.
+10895	zfile-dev/zfile	在线云盘、网盘、OneDrive、云存储、私有云、对象存储、h5ai、上传、下载
+8392	hs-web/hsweb-framework	hsweb (haʊs wɛb) 是一个基于spring-boot 2.x开发 ,首个使用全响应式编程的企业级后台管理系统基础项目。
+6732	jetlinks/jetlinks-community	JetLinks  基于Java,Spring Boot ,WebFlux,Netty,Vert.x,Reactor等开发, 是一个全响应式的企业级物联网平台。支持统一物模型管理,
+6706	pig-mesh/pig	↥ ↥ ↥ Follow for updates An RBAC permission management system based on Spring Cloud 2026, 
+6455	apache/camel	Apache Camel is an open source integration framework with 350+ connectors. Write routes in
+6358	DerekYRC/mini-spring	mini-spring is a simplified version of the Spring framework that helps you quickly familia
+5579	rubenlagus/TelegramBots	Java library to create bots using Telegram Bots API
+5190	baomidou/dynamic-datasource	dynamic datasource for springboot 多数据源 动态数据源 主从分离 读写分离 分布式事务 
+5085	grimmory-tools/grimmory	A self-hosted library for your ebooks, comics, and audiobooks
+4978	spring-cloud/spring-cloud-netflix	Integration with Netflix OSS components
+4931	spring-cloud/spring-cloud-gateway	An API Gateway built on Spring Framework and Spring Boot providing routing and more.
+4557	s4kibs4mi/java-developer-roadmap	Roadmap to becoming a Java developer in 2027
+4397	lilishop/lilishop	Java 开源商城系统，基于 Spring Boot / Spring Cloud / Vue / Uniapp 的 B2B2C 多商户商城源码，支持小程序商城、微服务、分销、直播
+4243	mybatis/spring-boot-starter	MyBatis integration with Spring Boot
+3952	1024-lab/smart-admin	SmartAdmin国内首个以「高质量代码」为核心，「简洁、高效、安全」快速开发平台；基于SpringBoot2/3 + Sa-Token + Mybatis-Plus 和 Vue
+3845	Atmosphere/atmosphere	Portable AI agent runtime for the JVM. One @Agent class runs on Spring AI, LangChain4j, An
+3758	springdoc/springdoc-openapi	Library for OpenAPI 3 with spring-boot
+3701	grpc-ecosystem/grpc-spring	Spring Boot starter module for gRPC framework.
+3534	spring-cloud/spring-cloud-kubernetes	Kubernetes integration with Spring Cloud Discovery Client, Configuration, etc...
+3090	ulisesbocchio/jasypt-spring-boot	Jasypt integration for Spring boot
+2989	thymeleaf/thymeleaf	Modern server-side Java template engine for web and standalone environments. Natural templ
+2834	liyupi/yu-ai-agent	基于 Spring Boot 3、Java 21 与 Spring AI 打造的开源 AI 智能体实战项目，由程序员鱼皮编程导航出品，包含 AI 恋爱大师应用与基于 ReAct 模
+2796	vector4wang/spring-boot-quick	:herb: 基于springboot的快速学习示例,整合自己遇到的开源框架,如：rabbitmq(延迟队列)、Kafka、jpa、redies、oauth2、swagger、js
+2699	yzcheng90/x-springboot	X-SpringBoot是一个轻量级的Java快速开发平台，基于springboot3和jdk21，使用虚拟线程，可配置的SaaS功能具备RBAC功能、自动代码生成、多种存储系统，
+2676	vladmihalcea/hypersistence-utils	The Hypersistence Utils library (previously known as Hibernate Types) gives you Spring and
+2541	pac4j/pac4j	Security engine for Java (authentication, authorization, multi frameworks): OpenID Connect
+2499	geekidea/spring-boot-plus	:fire: Spring-Boot-Plus is an easy-to-use, high-speed, high-efficient,feature-rich, open s
+2484	metasfresh/metasfresh	We do Open Source ERP - Fast, Flexible & Free Software to scale your Business.
+2464	techa03/goodsKill	🐎基于SpringCloud 2025.x + Dubbo 3.x + AI构建的模拟秒杀微服务项目，集成了Elasticsearch🔍、Gateway、Mybatis-Plus、
+2344	beecue/FastBee	FastBee 是简单易用的开源物联网平台，可用于平台搭建、二次开发和学习，适用于智能家居、智慧办公、智慧社区、农业监测、水利监测与工业控制。 | FastBee is an ea

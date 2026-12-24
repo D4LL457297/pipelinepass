@@ -14,6 +14,9 @@ const files = process.argv.slice(2).flatMap(a => fs.statSync(a).isDirectory() ? 
 const seen = new Map();
 for (const f of files) for (const r of JSON.parse(fs.readFileSync(f, 'utf8'))) seen.set(r.id + (r.path || ''), r);
 const R = [...seen.values()].sort((a, b) => a.id.localeCompare(b.id));
+// A case whose job was stopped (time limit, runner lost) saved nothing: named here, so it isn't silently left out
+const listFile = process.env.RW_CASES && path.join(path.dirname(new URL(import.meta.url).pathname), process.env.RW_CASES);
+const noResult = listFile && fs.existsSync(listFile) ? JSON.parse(fs.readFileSync(listFile, 'utf8')).map(c => c.repo + (c.path ? '/' + c.path : '')).filter(k => !R.some(r => r.repo + (r.path ? '/' + r.path : '') === k)) : [];
 // Results from before endpoints were defined: GET / and any answer below 500 was recorded; 2xx is required now.
 const correct = d => d.correct != null ? d.correct : d.http >= 200 && d.http < 300;
 const built = r => r.deploy && ['run', 'ok'].includes(r.deploy.stage);
@@ -33,6 +36,7 @@ const pct = (a, b) => b ? Math.round(100 * a / b) + '%' : '-';
 const row = (label, list, f) => console.log(`| ${label} | ${list.length} | ${list.filter(f).length} (${pct(list.filter(f).length, list.length)}) |`);
 const ep = R.some(r => r.endpoint && r.endpoint.defaulted) ? ' (GET / answering 2xx: a default, not defined before the run)' : ' (defined per case before the run)';
 console.log('## PipelinePass on real repositories\n');
+if (noResult.length) console.log(`**${noResult.length} case${noResult.length === 1 ? ' has' : 's have'} no result** (the job stopped before saving one, so it is in none of the counts below; count it as a failed first run): ${noResult.join(', ')}\n`);
 console.log('| Measure | Cases | Result |\n|---|---|---|');
 row('Detection matches the expected answer', R, r => r.detectOk);
 row('Image builds', apps, built);

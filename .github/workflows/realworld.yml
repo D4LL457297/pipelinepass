@@ -2,7 +2,7 @@
 # its own runner. Detection runs the page's own code on the checkout; then the first deploy runs as a user's
 # first push would: the generated test step in the generated CI image, the generated Dockerfile, and the
 # container must answer its expected endpoint. The summary counts each stage separately.
-# Run by hand with cases: holdout.json, benchmark-3.json or benchmark-4.json for the fresh batches (repositories the detection rules weren't tuned on).
+# Run by hand with cases: holdout.json, benchmark-3.json, benchmark-4.json or benchmark-5.json for the fresh batches (repositories the detection rules weren't tuned on).
 name: realworld
 
 on:
@@ -11,7 +11,7 @@ on:
       cases:
         description: Which list in tests/realworld/
         type: choice
-        options: [cases.json, holdout.json, benchmark-3.json, benchmark-4.json]
+        options: [cases.json, holdout.json, benchmark-3.json, benchmark-4.json, benchmark-5.json]
         default: cases.json
   push:
     branches: [dev]
@@ -38,7 +38,7 @@ jobs:
     name: Case ${{ matrix.i }}
     needs: cases
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60  # tests (20 min at most) and the image build (30) of a large app
     strategy:
       fail-fast: false
       max-parallel: 20

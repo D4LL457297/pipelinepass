@@ -144,6 +144,15 @@ judged by hand from the job logs and written in the results, case by case, as it
 
 The first run is kept unedited in `results/benchmark-5-initial.md`.
 
+**Chosen** on 2026-12-24 (`benchmark-5.json`; the searches and every repository passed over, with the reason, in
+`benchmark-5-search/`). Two rules were made precise while choosing, and applied to every slot: a repository "deploys
+as one app" when its root builds one application (a root image, or one root package that is the app) or its README
+names one folder as the server; "an application" excludes desktop tools and device software. These are larger,
+more production-like apps than earlier batches: **18 of 20 need something PipelinePass doesn't provide** (a
+database, a secret, a settings file, a start argument or a port of their own), named in `needs`. Only NextChat and
+zfile need nothing. So the first-run count will be low by construction; the prediction measure is what this batch
+tests most: whether the readiness check says so, and why, before the run.
+
 ## Adding cases
 
 Add the repository with the answer you expect *before* running it, and prefer repositories the detection rules

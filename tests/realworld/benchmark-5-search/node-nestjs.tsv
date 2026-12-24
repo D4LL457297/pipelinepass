@@ -1,0 +1,44 @@
+123794	immich-app/immich	High performance self-hosted photo and video management solution.
+62660	twentyhq/twenty	The open alternative to Salesforce, designed for AI.
+36170	refinedev/refine	A React Framework for building  internal tools, admin panels, dashboards & B2B apps with u
+16005	amplication/amplication	Amplication brings order to the chaos of large-scale software development by creating Gold
+15694	apitable/apitable	🚀🎉📚 APITable, an API-oriented low-code platform for building collaborative apps and better
+9896	ghostfolio/ghostfolio	Open Source Wealth Management Software. Angular + NestJS + Prisma + Nx + TypeScript 🤍
+8899	bookorbit/bookorbit	BookOrbit: Your Reading Space
+8665	vendurehq/vendure	Open-source headless commerce platform built with TypeScript, NestJS, React, and GraphQL
+6167	kanbn/kan	The open source Trello alternative.
+5497	remnawave/panel	A powerful proxy management tool, built on top of Xray-core, with a focus on simplicity an
+4439	brocoders/nestjs-boilerplate	NestJS boilerplate. Auth, TypeORM, Mongoose, Postgres, MongoDB, Mailing, I18N, Docker.
+4415	goldbergyoni/nodejs-testing-best-practices	Beyond the basics of Node.js testing. Including a super-comprehensive best practices list 
+4315	nestjsx/crud	NestJs CRUD for RESTful APIs
+3612	animir/node-rate-limiter-flexible	Atomic and non-atomic counters and rate limiting tools. Limit resource access at any scale
+3289	pezzolabs/pezzo	🕹️ Open-source, developer-first LLMOps platform designed to streamline prompt design, vers
+2912	juicycleff/ultimate-backend	Multi tenant SaaS starter kit with cqrs graphql microservice architecture, apollo federati
+2754	golevelup/nestjs	A collection of badass modules and utilities to help you level up your NestJS applications
+2682	zhangyuang/ssr	A most advanced ssr framework support React17/React18/Vue2/Vue3 on Earth that implemented 
+2639	laudspeaker/laudspeaker	📢 Laudspeaker is an Open Source Customer Engagement and Product Onboarding Platform. Open 
+2596	stephenh/ts-proto	An idiomatic protobuf generator for TypeScript
+2302	buqiyuan/nest-admin	NestJS CRUD for RESTful API 使用 NestJS + Mysql + Typeorm + Redis + JWT + Swagger 企业中后台管理系统项
+2213	nestjs/nest-cli	CLI tool for Nest applications 🍹 
+2185	samchon/nestia	NestJS Helper + AI Chatbot Development
+2174	nestjs/typeorm	TypeORM module for Nest framework (node.js)  🍇
+1935	tsrpc/tsrpc	A TypeScript RPC framework, with runtime type checking and serialization, support both HTT
+1912	nestjs/swagger	OpenAPI (Swagger) module for Nest framework (node.js) :earth_americas:
+1628	NiGhTTraX/ts-monorepo	Template for setting up a TypeScript monorepo
+1555	nestjs/graphql	GraphQL (TypeScript) module for Nest framework (node.js) 🍷
+1552	iamolegga/nestjs-pino	Platform agnostic logger for NestJS based on Pino with REQUEST CONTEXT IN EVERY LOG
+1514	surmon-china/nodepress	🟢 A production-grade headless CMS API service for surmon.me, built with @nestjs.
+1454	bitloops/ddd-hexagonal-cqrs-es-eda	Complete working example of using Domain Driven Design (DDD), Hexagonal Architecture, CQRS
+1375	nestjs/docs.nestjs.com	The official documentation https://docs.nestjs.com 📕
+1363	CatsMiaow/nestjs-project-structure	Node.js framework NestJS project structure
+1241	Swetrix/swetrix	📈 Open source, privacy-first web analytics — a cookie-less Google Analytics alternative wi
+1162	nestjsx/nest-access-control	Role and Attribute based Access Control for Nestjs 🔐
+1131	BenLorantfy/nestjs-zod	All NestJS + Zod utilities you need
+1053	zuohuadong/docs.nestjs.cn	nestjs 中文文档
+993	Denrox/nestjs-microservices-example	A working example of microservice architecture implementation using nestjs framework.
+953	taozhi1010/nest-admin	nest全栈快速开发平台
+878	nestjsx/nestjs-typeorm-paginate	:page_with_curl: Pagination response object function + types for typeorm + nestjs
+877	kyhsa93/nestjs-rest-cqrs-example	Example for Nest.js, MySQL, REST api, CQRS, DDD, Outbox with SQS (LocalStack)
+215	typv/nest-turbo-starter	A NestJS monorepo starter kit for building scalable microservices with Turborepo and pnpm.
+195	nestjs/agent-skills	Agent skills for Nest framework (node.js) 🕵️‍♂️
+132	nestjs/javascript-starter	Nest framework JavaScript (ES6, ES7, ES8) + Babel starter 🍰

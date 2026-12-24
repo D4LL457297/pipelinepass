@@ -1,0 +1,79 @@
+69815	expressjs/express	Fast, unopinionated, minimalist web framework for node.
+46376	payloadcms/payload	Payload is the open-source, fullstack Next.js framework, giving you instant backend superp
+14388	HabitRPG/habitica	A habit tracker app which treats your goals like a Role Playing Game.
+13956	apollographql/apollo-server	🌍  Spec-compliant and production ready JavaScript GraphQL server that lets you develop in 
+12937	graphile/crystal	🔮 Graphile's Crystal Monorepo; home to Grafast, PostGraphile, pg-introspection, pg-sql2 an
+12032	linnovate/mean	The MEAN stack uses Mongo, Express, Angular(6) and Node for simple and scalable fullstack 
+11130	chimurai/http-proxy-middleware	:zap: The one-liner node.js http-proxy-middleware (httpxy) for connect, express, next.js a
+9829	goofychris/art-template	High performance JavaScript templating engine
+8202	expressjs/morgan	HTTP request logger middleware for node.js
+6227	express-validator/express-validator	An express.js middleware for validator.js.
+6040	dolanmiu/docx	Easily generate and modify .docx files with JS/TS with a nice declarative API. Works for N
+5252	CodeGenieApp/serverless-express	Run Express and other Node.js frameworks on AWS Serverless technologies such as Lambda, AP
+4415	goldbergyoni/nodejs-testing-best-practices	Beyond the basics of Node.js testing. Including a super-comprehensive best practices list 
+3858	john-smilga/node-express-course	Learn Node.js and Express by building APIs: login, file uploads, email, payments and a ful
+3612	animir/node-rate-limiter-flexible	Atomic and non-atomic counters and rate limiting tools. Limit resource access at any scale
+3606	RafalWilinski/express-status-monitor	🚀 Realtime Monitoring solution for Node.js/Express.js apps, inspired by status.github.com,
+3323	express-rate-limit/express-rate-limit	Basic rate-limiting middleware for the Express web server
+3098	tsedio/tsed	 :triangular_ruler:  Ts.ED is a Node.js and TypeScript framework on top of Express to writ
+3074	afteracademy/nodejs-backend-architecture-typescript	Node.js Backend Architecture Typescript - Learn to build a backend server for production r
+2964	jsynowiec/node-typescript-boilerplate	Production-ready Node.js TypeScript boilerplate: ESM, Vitest, Oxlint, Oxfmt, GitHub Action
+2872	ljlm0402/typescript-express-starter	📘 Quick and Easy TypeScript Express Starter
+2754	golevelup/nestjs	A collection of badass modules and utilities to help you level up your NestJS applications
+2112	liyupi/yuindex	程序员鱼皮编程导航原创全栈项目，一款极客范儿的命令行浏览器主页与开源 Web 终端组件（Geek Browser Startpage & Web Terminal）。项目基于 Vu
+2036	kartikk221/hyper-express	High performance Node.js webserver with a simple-to-use API powered by uWebsockets.js unde
+1939	FoalTS/foal	Full-featured Node.js framework 🚀
+1935	tsrpc/tsrpc	A TypeScript RPC framework, with runtime type checking and serialization, support both HTT
+1873	enisdenjo/graphql-ws	Coherent, zero-dependency, lazy, simple, GraphQL over WebSocket Protocol compliant server 
+1850	connectrpc/connect-es	The TypeScript implementation of Connect: Protobuf RPC that works.
+1846	expressjs/generator	Express' application generator
+1806	Heavrnl/nexus-terminal	 一款现代化的 Web SSH / RDP / VNC 客户端，提供独立桌面端，支持人机验证、2FA、界面定制、操作审计等强大功能。
+1800	janoside/btc-rpc-explorer	Database-free, self-hosted Bitcoin explorer, via RPC to Bitcoin Core.
+1794	clerk/javascript	Official JavaScript repository for Clerk authentication
+1672	practicajs/practica	Node.js solution starter boilerplate that is production-ready, packed with ✅  best practic
+1563	DavideViolante/Angular-Full-Stack	Angular Full Stack project built using Angular, Express, Mongoose and Node. Whole stack in
+1438	jaydenseric/graphql-upload	Middleware and a scalar Upload to add support for GraphQL multipart requests (file uploads
+1400	fhsinchy/docker-handbook-projects	Project codes used in "The Docker Handbook"
+1347	arb/celebrate	A joi validation middleware for Express.
+1306	dabit3/react-native-ai	Full stack framework for building cross-platform mobile AI apps
+1275	mdn/express-locallibrary-tutorial	Local Library website written in NodeJS/Express; example for the MDN server-side developme
+1271	hoangsonww/Claude-Code-Agent-Monitor	🚀 A real-time monitoring dashboard for Claude Code & Codex, built with SQLite3, Node.js, E
+1257	GeekyAnts/express-typescript	Express + TypeScript + Boilerplate for Web / API App
+1248	edwinhern/express-typescript	Express + TypeScript starter template 
+1163	timothystewart6/littlelink-server	A lightweight, open source, stateless, and self-hosted alternative to linktree in a Docker
+1063	tngoman/Store-POS	Modern Electron Point of Sale — React till, Express + SQLite API, LAN multi-terminal, cata
+1021	OpenUserJS/OpenUserJS.org	The home of FOSS user scripts.
+1004	cdimascio/express-openapi-validator	🦋 Auto-validates api requests, responses, and securities using ExpressJS and an OpenAPI 3.
+943	seanpmaxwell/express-generator-typescript	CLI that generates a production-ready Express + TypeScript project — prettier, ESLint, and
+917	kogosoftwarellc/open-api	A Monorepo of various packages to power OpenAPI in node
+897	imranhsayed/woo-next	:rocket: React WooCommerce theme, built with Next JS, Webpack, Babel, Node, Express, using
+864	ecitlm/Node-SpliderApi	基于node+express爬虫 API接口项目,包括全国高校信息、成语诗歌、星座运势、历史的今天、音乐数据接口、图片壁纸、搞笑视频、热点新闻资讯 详情接口数据
+838	RobinTail/express-zod-api	A Typescript framework to help you get an API server up and running with I/O schema valida
+833	madlabsinc/mevn-cli	Light speed setup for MEVN(Mongo Express Vue Node)  Apps
+829	krishnakanthb13/antigravity_phone_chat	📱 Real-time mobile monitor & remote control for Antigravity AI sessions. Mirrors your desk
+784	hitarth-gg/zenshin	🔖 Web & Electron based Anime Streaming App for 🐈s
+777	manuelbieh/react-ssr-setup	React Starter Project with Webpack 4, Babel 7, TypeScript, CSS Modules, Server Side Render
+772	FormBee/FormBee	The open-source form backend for data privacy conscious developers.
+761	cefjoeii/mern-crud	A simple records system using MongoDB, Express.js, React.js, and Node.js with real-time CR
+739	liyupi/yupi-hot-monitor	2026 年编程导航 AI 编程实战新项目，基于 Node.js + Express + React + OpenRouter 的 AI 热点监控工具，支持多信息源聚合抓取（Twi
+689	openapistack/openapi-backend	Build, Validate, Route, Authenticate and Mock using OpenAPI
+682	pompelmi/pompelmi	ClamAV antivirus scanning for Node.js — scan file uploads with a single  function call. Ze
+680	dimartarmizi/OmniCloud	OmniCloud is a full-stack cloud drive aggregation platform that presents multiple storage 
+676	mxstbr/passport-magic-login	Passwordless authentication with magic links for Passport.js.
+650	biggora/express-useragent	User-agent parser for Node.js and browsers: browser, OS, device and bot detection, with Ex
+649	watscho/express-mongodb-rest-api-boilerplate	A boilerplate for Node.js apps / Rest API / Authentication from scratch - express, mongodb
+648	foldergram/foldergram	Self-hosted folder-based Instagram-style photo and video gallery app.
+632	maoxiaoquan/kite	:palm_tree: Kite 前台页面是vue ssr服务端渲染、后台页面是react spa、服务层nodejs express、mysql编写的一套多权限文章、动态管理系统
+604	inversify/inversify-express-utils	Some utilities for the development of Express application with InversifyJS
+597	cdimascio/generator-express-no-stress	🚂 A Yeoman generator for Express.js based 12-factor apps and apis
+556	Wscats/node-tutorial	:relaxed:Some of the node tutorial -《Node学习笔记》
+472	redf0x1/camofox-browser	Anti-detection browser server for AI agents — REST API wrapping Camoufox engine with OpenC
+414	yuvraj24/WhatsApp-Clone	WhatsApp Clone provides an in-depth view of implementation on how to create a full-stack, 
+406	mongodb-developer/mern-stack-example	Full-stack CRUD app with MongoDB Atlas, Express, React, and Node.js (MERN). Covers REST AP
+385	k-yle/rtsp-relay	📽 View an RTSP stream in your web browser using an express.js server
+382	express-promise-router/express-promise-router	A lightweight wrapper for Express 4's Router that allows middleware to return promises
+362	lmammino/judo-heroes	A React application to showcase rendering with Universal JavaScript
+362	syxanash/maxheadbox	Tiny truly local voice-activated LLM Agent that runs on a Raspberry Pi
+346	watscho/express-graphql-mongodb-boilerplate	A boilerplate for Node.js apps / GraphQL-API / Authentication from scratch - express, grap
+333	orifmilod/iCinema	A Full Stack MERN app with CRUD operations for theatres where users can search for movies 
+327	twreporter/twreporter-react	twreporter site with nodejs

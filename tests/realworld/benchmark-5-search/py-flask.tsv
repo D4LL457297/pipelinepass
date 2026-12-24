@@ -1,0 +1,38 @@
+81248	Asabeneh/30-Days-Of-Python	The 30 Days of Python programming challenge is a step-by-step guide to learn the Python pr
+76106	apache/superset	Apache Superset is a Data Visualization and Data Exploration Platform
+24555	plotly/dash	Data Apps & Dashboards for Python. No JavaScript Required.
+12021	coleifer/peewee	a small, expressive orm -- supports postgresql, mysql, sqlite, now with asyncio
+7218	simple-login/app	The SimpleLogin back-end and web app
+6955	CTFd/CTFd	CTFs as you need them
+6743	pyeve/eve	REST API framework designed for human beings
+6266	Python3WebSpider/ProxyPool	An Efficient ProxyPool with Getter, Tester and Server
+5837	HisMax/RedInk	Red Ink - A one-stop Xiaohongshu image-and-text generator based on the 🍌Nano Banana Pro🍌, 
+5775	OpenBMB/UltraRAG	A Low-Code MCP Framework for Building Complex and Innovative RAG Pipelines
+5737	tangyoha/telegram_media_downloader	telegram media download,Download media files from a telegram conversation/chat/channel up 
+5499	miguelgrinberg/Flask-SocketIO	Mirror of https://code.miguelgrinberg.com/miguelgrinberg/flask-socketio
+5489	authlib/authlib	The ultimate Python library in building OAuth, OpenID Connect clients and servers. JWS, JW
+4963	dpgaspar/Flask-AppBuilder	Simple and rapid application development framework, built on top of Flask. includes detail
+4929	ets-labs/python-dependency-injector	Dependency injection framework for Python
+4903	Fractal-Compute-Orchestrations/FractalCore	The central nervous system and backend orchestrator for Fractal. It handles multi-tenant t
+4341	dynaconf/dynaconf	Configuration Management for Python ⚙
+4301	pallets-eco/flask-sqlalchemy	Adds SQLAlchemy support to Flask
+4200	coleifer/sqlite-web	Web-based SQLite database browser written in Python
+3702	zappa/Zappa	Serverless Python 
+3689	pallets/quart	An async Python micro framework for building web applications. 
+3618	kennethreitz/responder	A familiar HTTP Service Framework for Python.
+3558	elliotgao2/toapi	Every web site provides APIs.
+3277	christabor/flask_jsondash	:snake: :bar_chart: :chart_with_upwards_trend: Build complex dashboards without any front-
+3205	marketcalls/openalgo	The Open Source Trading Ecosystem for Everyone.
+3004	tiangolo/uwsgi-nginx-flask-docker	Docker image with uWSGI and Nginx for Flask applications in Python running in a single con
+2662	flaskbb/flaskbb	A classic Forum Software in Python using Flask.
+2648	supabase/supabase-py	Python Client for Supabase. Query Postgres from Flask, Django, FastAPI. Python user authen
+2525	ChrispyBacon-dev/DockFlare	DockFlare: Automate Cloudflare Tunnels with Docker Labels
+2400	miguelgrinberg/Flask-Migrate	Mirror of https://code.miguelgrinberg.com/miguelgrinberg/flask-migrate
+2226	python-restx/flask-restx	Fork of Flask-RESTPlus: Fully featured framework for fast, easy and documented API develop
+2182	widgetti/solara	A Pure Python, React-style Framework for Scaling Your Jupyter and Web Apps
+2142	indico/indico	Indico - A feature-rich event management system, made @ CERN, the place where the Web was 
+2073	greyli/helloflask	Hello, Flask!
+1936	fabston/TradingView-Webhook-Bot	📊 Send TradingView alerts to Telegram, Discord, Slack, Twitter and Email. 
+1768	chr0nzz/traefik-manager	A clean, self-hosted web UI for managing your Traefik reverse proxy.
+1577	vimalloc/flask-jwt-extended	 An open source Flask extension that provides JWT support (with batteries included)!
+1551	HaoZhang95/Python24	仓库主要为了学习Python和机器学习基础，每一章的具体知识点可以在下面的目录中详细查看课程大纲，具体的讲义文档，提供在线阅读和下载，大部分的章节讲义使用了Gitbook进行整章的

@@ -1,0 +1,39 @@
+90216	django/django	The Web framework for perfectionists with deadlines.
+49630	paperless-ngx/paperless-ngx	A community-supported supercharged document management system: scan, index and archive all
+46035	getsentry/sentry	Developer-first error tracking and performance monitoring
+32186	jumpserver/jumpserver	JumpServer is an Open-source Privileged Access Management (PAM) platform with AI-powered c
+30299	encode/django-rest-framework	Web APIs for Django. 🎸
+22191	netbox-community/netbox	The premier source of truth powering network automation. Open source under Apache 2. Try N
+20897	wagtail/wagtail	A Django content management system focused on flexibility and user experience
+15695	ansible/awx	AWX provides a web-based user interface, REST API, and task engine built on top of Ansible
+13649	cookiecutter/cookiecutter-django	Cookiecutter Django is a framework for jumpstarting production-ready Django projects quick
+11319	wsvincent/awesome-django	A curated list of awesome things related to Django
+10679	django-cms/django-cms	The easy-to-use and developer-friendly enterprise CMS powered by Django 
+10391	pennersr/django-allauth	Integrated set of Django applications addressing authentication, registration, account man
+9269	vitalik/django-ninja	💨  Fast, Async-ready, Openapi, type hints based framework for building APIs
+8248	inventree/InvenTree	Open Source Inventory Management System
+8048	joerick/pyinstrument	🚴 Call stack profiler for Python. Shows you why your code is slow!
+7455	wger-project/wger	Self hosted FLOSS fitness/workout, nutrition and weight tracker
+7422	liangliangyy/DjangoBlog	🍺基于Django的博客系统
+6637	django-oscar/django-oscar	Domain-driven e-commerce for Django
+6222	WeblateOrg/weblate	Web based localization tool with tight version control integration.
+6086	coleifer/huey	a little task queue for python
+5580	adamchainz/django-cors-headers	Django app for handling the server headers required for Cross-Origin Resource Sharing (COR
+5489	authlib/authlib	The ultimate Python library in building OAuth, OpenID Connect clients and servers. JWS, JW
+5437	DefectDojo/django-DefectDojo	Open-Source Unified Vulnerability Management, DevSecOps & ASPM
+5218	mediacms-io/mediacms	MediaCMS is a modern, fully featured open source video and media CMS
+5005	django-commons/django-silk	Silky smooth profiling for Django
+4732	strawberry-graphql/strawberry	A GraphQL library for Python that leverages type annotations 🍓
+4609	amidaware/tacticalrmm	A remote monitoring & management tool, built with Django, Vue and Go.
+4395	graphql-python/graphene-django	Build powerful, efficient, and flexible GraphQL APIs with seamless Django integration.
+4341	dynaconf/dynaconf	Configuration Management for Python ⚙
+3983	seanmorley15/AdventureLog	Self-hostable travel tracker and trip planner.
+3976	FuzzyGrim/Yamtrack	A self hosted media tracker.
+3833	newpanjing/simpleui	A modern theme based on vue+element-ui for django admin.一款基于vue+element-ui的django admin现代化
+3800	unfoldadmin/django-unfold	Modern Django Admin
+3702	zappa/Zappa	Serverless Python 
+3549	modoboa/modoboa	Mail hosting made simple
+3545	axnsan12/drf-yasg	Automated generation of real Swagger/OpenAPI 2.0 schemas from Django REST Framework code.
+3519	Gerapy/Gerapy	Distributed Crawler Management Framework Based on Scrapy, Scrapyd, Django and Vue.js
+3447	pinry/pinry	Pinry, a tiling image board system for people who want to save, tag, and share images, vid
+3353	django-oauth/django-oauth-toolkit	OAuth2 goodies for the Djangonauts!

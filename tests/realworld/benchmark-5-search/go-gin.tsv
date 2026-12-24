@@ -1,0 +1,38 @@
+89834	gin-gonic/gin	Gin is a high-performance HTTP web framework written in Go. It provides a Martini-like API
+50570	AlistGo/alist	🗂️A file list/WebDAV program that supports multiple storages, powered by Gin and Solidjs. 
+25191	flipped-aurora/gin-vue-admin	🚀Vite+Vue3+Gin拥有AI辅助的基础开发平台，企业级业务AI+开发解决方案，内置mcp辅助服务，内置skills管理，支持TS和JS混用。它集成了JWT鉴权、权限管理、动
+24213	air-verse/air	☁️ Live reload for Go apps
+12860	go-admin-team/go-admin	go-admin is a Gin + Vue starter kit for admin applications, supporting Element UI, Arco De
+7274	tbphp/gpt-load	Self-hosted AI gateway for multi-channel, multi-credential setups — API keys and subscript
+4612	gin-gonic/examples	A repository to host examples and tutorials for Gin.
+4508	rocboss/paopao-ce	A scalable social community platform powered by Gin backend and modern TypeScript/Vue fron
+4242	swaggo/gin-swagger	gin middleware to automatically generate RESTful API documentation with Swagger 2.0.
+3104	link1st/gowebsocket	golang基于websocket单台机器支持百万连接分布式聊天(IM)系统
+2969	appleboy/gin-jwt	JWT Middleware for Gin framework
+2732	realworld-apps/golang-gin-realworld-example-app	Exemplary real world application built with Golang + Gin
+2609	go-nunu/nunu	A CLI tool for building Go applications.
+2529	ProudMuBai/GoFilm	多播放源自动采集在线影视网站 golang vue
+2419	go-eagle/eagle	🦅 A Go framework for the API or Microservice
+2386	dromara/mayfly-go	Browser-based management platform of machine, database (mysql pgsql oracle sqlserver Gauss
+2035	opsre/go-ldap-admin	🌉 基于Go+Vue实现的openLDAP后台管理项目
+1189	wa8n/wblog	基于gin+gorm开发的个人博客项目
+992	gotomicro/ego	A simple and component-based microservice kit for go. 一个简单的基于组件的 Go 微服务套件。
+905	metatube-community/metatube-sdk-go	MetaTube SDK & API Server in Golang
+830	gin-contrib/authz	gin-authz is an authorization middleware for Gin
+784	gocronx-team/gocron	distributed scheduled task management system 
+778	szluyu99/gin-vue-blog	Golang 全栈博客：Go + Gin + GORM + Redis 后端，Vue3 + Vite + UnoCSS 前台与后台管理。JWT 鉴权 + RBAC 动态菜单，Doc
+695	rasadov/EcommerceAPI	Modular e-commerce backend with a GraphQL gateway and gRPC microservices for accounts, pro
+682	snowlyg/iris-admin	Web admin  for go framework [gin/iris]
+656	tom-draper/api-analytics	Easy monitoring and analytics for API frameworks.
+645	ihexxa/quickshare	Quick and simple file sharing between different devices, built with Go, React and Typescri
+620	liaotxcn/Weave	A highly efficient, secure, and stable application development platform with excellent per
+618	zalando/gin-oauth2	Middleware for Gin Framework users who also want to use OAuth2
+602	qingwave/weave	Golang+Vue3 application starter,  Simple but functional.
+562	mnt-ltd/moredoc	moredoc，魔豆文库，基于golang开发的类似百度文库的开源文库系统，dochub文库的重构版本。
+537	gin-contrib/zap	Alternative logging through zap
+458	hezhizheng/go-gin-chat	Golang(Gin)+websocket 的多人聊天室  | go 聊天室  | golang 聊天室 
+456	LightningRAG/LightningRAG	LightningRAG is a full-stack Vue + Gin starter with a decoupled frontend and backend, plus
+456	tx7do/kratos-transport	Unified transport and broker extension set for the Kratos microservice framework: 30+ mess
+420	hequan2017/go-admin	go web api，包含gin+gorm+jwt+rbac等。
+414	quangdangfit/goshop	E-Commerce system via Golang and ReactJS
+372	ch3nnn/webstack-go	基于 Go 开源的网址导航网站，具备完整的前后台。您可以拿来制作自己平日收藏的网址导航。
