@@ -342,8 +342,9 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 .rdy-db .db{margin-top:12px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;font-size:13.5px}
 .rdy-db .db b{display:block;font-size:14.5px;margin-bottom:4px}
 .rdy-db .db p{margin:4px 0}
-.rdy-db label{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 4px;font-weight:600;cursor:pointer}
-.rdy-db .rec{font:600 11px Inter,sans-serif;padding:2px 7px;border-radius:999px;background:var(--ink);color:var(--bg)}
+.rdy-db label{display:block;position:relative;padding-left:28px;margin:8px 0 4px;font-weight:600;cursor:pointer}
+.rdy-db label input{position:absolute;left:4px;top:3px;margin:0}
+.rdy-db .rec{display:inline-block;margin-left:8px;white-space:nowrap;font:600 11px Inter,sans-serif;padding:2px 7px;border-radius:999px;background:var(--ink);color:var(--bg)}
 .rdy-db small{display:block;color:var(--mute)}
 .rdy-db .warn{color:var(--warn,#f5a524)}
 .testdb{display:flex;flex-wrap:wrap;gap:8px 18px}

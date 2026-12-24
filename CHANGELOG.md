@@ -13,9 +13,11 @@ predicted 17 of the 20 failures, but named what really stopped the run in 4. Thi
   order: in one project, 800 source files came before the root `pom.xml`, so a stop that applied never showed. Project
   files, lockfiles and build files are now read first, then entry points and settings, then other code, then tests
   and docs. The limits on files, file size and memory are the same. Folders are followed 16 deep instead of 8.
-- **An incomplete read is said, and is never "ready".** When a limit leaves out app code, or a folder can't be opened, the
-  report has a *Project scan* row with how much was left out, and the verdict is at most "ready, once you've checked the
-  notes". When only tests or docs were left out it is noted, and the verdict stands. Files too large to read are named.
+- **An incomplete read is said, and is never "ready".** When app code, a project file or a settings file isn't read, the
+  report has a *Project scan* row and the verdict is at most "review required". That covers every limit: files over
+  256 KB (3 MB for `package-lock.json`), more than 700 files or 8 MB, more than 5,000 paths, very deep folders and
+  folders that can't be opened. Each limit reached is listed with the files it left out. Tests and docs that weren't read
+  are only noted. Rows that found nothing say "None found in the files read" instead of "None required".
 - **The first likely blocker comes first.** The report now follows the order a first deploy does: project structure,
   dependencies, build, tests, startup, configuration, endpoint. It names the first thing known to stop the deploy and
   how to fix it, shows anything that might stop it sooner before that, and lists the rest underneath. A

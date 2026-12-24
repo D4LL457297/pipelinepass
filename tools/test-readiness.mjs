@@ -139,6 +139,20 @@ try {
     check(/^First likely blocker: PostgreSQL connection \(configuration\)/.test(box) && /After that: /.test(box) && !(await row(page, 'Project scan')), 'Django with only settings missing: PostgreSQL first, the rest after it, no scan row');
     await page.close(); }
 
+  // The CI database checkbox stays beside its label on a phone
+  { const { page } = await newPage(P.django); await page.click('.mswitch button[data-mode="easy"]'); await drop(page, P.django);
+    for (const w of [320, 390]) { await page.setViewportSize({ width: w, height: 800 });
+      const g = await page.evaluate(() => { const l = document.querySelector('#rdy-db label'), i = l.querySelector('input').getBoundingClientRect(), t = document.createRange(); t.selectNodeContents(l); const r = [...t.getClientRects()].filter(x => x.width > 30)[0]; return { side: i.right <= r.left, line: Math.abs((i.top + i.bottom) / 2 - (r.top + Math.min(r.height, 22) / 2)), wide: document.documentElement.scrollWidth > innerWidth }; });
+      check(g.side && g.line < 8 && !g.wide, 'CI database checkbox beside its label at ' + w + 'px ' + JSON.stringify(g)); }
+    await page.close(); }
+
+  // An oversized main.go (a .env it can't start without goes unseen): the page says so, and isn't "ready"
+  { const d = make('biggo', { 'go.mod': 'module shop\n\ngo 1.24\n\nrequire github.com/joho/godotenv v1.5.1\n', 'main.go': 'package main\nfunc main() { if err := godotenv.Load(); err != nil { log.Fatal("no .env") } }\n' + ('// ' + 'x'.repeat(60) + '\n').repeat(4300) });
+    const { page, errors } = await newPage(d); await page.click('.mswitch button[data-mode="easy"]'); const r = await drop(page, d);
+    const sc = await row(page, 'Project scan');
+    check(r.verdict === 'review' && sc && sc.status === 'warn' && /main\.go/.test(sc.text) && /needs attention/.test(await page.locator('#rdy-n').textContent()), 'main.go too large to read: the page shows an incomplete scan that names it, not "ready"');
+    check(errors.length === 0, 'main.go too large to read: no page errors'); await page.close(); }
+
   // What might stop the install comes before a database that is known to be missing
   { const d = make('yarnapp', { 'package.json': JSON.stringify({ scripts: { start: 'node server.js' }, dependencies: { express: '4', pg: '8' } }), 'yarn.lock': '', 'server.js': 'require("express")().listen(process.env.PORT)' });
     const { page } = await newPage(d); await page.click('.mswitch button[data-mode="easy"]'); await drop(page, d);

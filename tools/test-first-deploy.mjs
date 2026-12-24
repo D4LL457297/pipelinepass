@@ -227,13 +227,54 @@ const has = (r, label) => r.checks.find(x => x.label === label || (label instanc
   check(!has(r, 'No tests found'), 'tests found by path, even when not read');
   // path limit, depth, unreadable folders, large files
   m = mem(Object.assign(fill(6000, i => ['a/f' + i + '.txt', '']), { 'go.mod': 'module x\n', 'z/main.go': 'package main' })); s = await m.scan();
+  r = K.readiness({ lang: 'go' }, { lang: 'go' }, s);
+  check(!has(r, 'No tests found') && row(r, 'Application tests').result === 'None in the files listed', 'folders not listed: it doesn\'t claim that there are no tests');
   check(s.files['go.mod'] && s.incomplete.paths && s.truncated && s.paths.length === K.RD_LIMITS.paths, 'more files than can be listed: the top is always listed, and it says it stopped');
   m = mem({ 'go.mod': 'module x\n', ['d/'.repeat(20) + 'x.go']: '' }); s = await m.scan();
   check(s.truncated && s.incomplete.deep.length === 1, 'folders nested too deep are reported, not dropped in silence');
   m = mem({ 'go.mod': 'module x\n', 'priv/x.go': '' }, new Set(['priv'])); s = await m.scan(); r = K.readiness({ lang: 'go' }, { lang: 'go' }, s);
-  check(r.incomplete && r.verdict !== 'ready' && /couldn't open: priv/.test(row(r, 'Project scan').detail), 'a folder that can\'t be opened: said, and not "ready"');
-  m = mem({ 'go.mod': 'module x\n', 'main.go': 'package main\nfunc main() {}\n', 'gen.go': 'x'.repeat(300000) }); s = await m.scan(); r = K.readiness({ lang: 'go' }, { lang: 'go' }, s);
-  check(!s.files['gen.go'] && has(r, '1 file too large to read') && /gen\.go/.test(has(r, '1 file too large to read').detail), 'a file over the size limit is still not read, and is named');
+  check(r.incomplete && r.verdict !== 'ready' && /couldn't open: priv/i.test(row(r, 'Project scan').detail), 'a folder that can\'t be opened: said, and not "ready"');
+  // ---- Files over the size limit: never read, and never "ready" when they are the app's own
+  const READ = 'Only part of this project was read', NOTE = "Some tests and docs weren't read", scanRow = r => row(r, 'Project scan');
+  const pad = (t, n) => t + ('// ' + 'x'.repeat(60) + '\n').repeat(Math.ceil((n || 270000) / 64));
+  const go = { 'go.mod': 'module shop\n\ngo 1.24\n\nrequire github.com/joho/godotenv v1.5.1\n' };
+  const goMain = 'package main\nimport ("log"; "net/http"; "os"; "github.com/joho/godotenv")\nfunc main() {\n\tif err := godotenv.Load(); err != nil {\n\t\tlog.Fatal("no .env")\n\t}\n\thttp.ListenAndServe(":"+os.Getenv("PORT"), nil)\n}\n';
+  const read = async (cfg, tree) => { const x = await mem(tree).scan(); return { s: x, r: K.readiness(cfg, { lang: cfg.lang, startFound: true }, x) }; };
+  // 1. application code
+  let small = await read({ lang: 'go' }, { ...go, 'main.go': goMain }), big = await read({ lang: 'go' }, { ...go, 'main.go': pad(goMain) });
+  check(small.r.verdict === 'unsupported' && small.r.first.label === 'Needs a .env file to start' && !small.r.incomplete, 'Go app that stops without .env: found when main.go is small');
+  check(big.r.verdict === 'review' && big.r.incomplete && has(big.r, READ).status === 'config' && /1 file too large to read \(over 256 KB\): main\.go/i.test(scanRow(big.r).detail) && /\.env file/.test(scanRow(big.r).detail), 'the same app with main.go over 256 KB: incomplete, "review" and not "ready", and main.go is named');
+  check(big.s.files['main.go'] === undefined && big.s.truncated, 'over the limit: still not read');
+  check(/^Review required/.test(has(big.r, 'Deployment').detail) && row(big.r, 'Environment variables').result === 'None found in the files read' && row(big.r, 'Environment variables').status === 'note', 'incomplete: "Review required", and no row claims that nothing is required');
+  // 2. settings
+  const nd = { 'package.json': '{"scripts":{"start":"node index.js"},"dependencies":{"express":"4"}}', 'package-lock.json': '{}', 'index.js': 'require("./config/settings"); app.listen(process.env.PORT)' }, N = { lang: 'node', fw: 'express', start: 'npm start' };
+  const set = 'if (!process.env.API_SECRET_KEY) throw new Error("API_SECRET_KEY is required");\n';
+  small = await read(N, { ...nd, 'config/settings.js': set }); big = await read(N, { ...nd, 'config/settings.js': pad(set) });
+  check(small.r.env.some(e => e.name === 'API_SECRET_KEY') && small.r.verdict !== 'ready' && big.r.verdict === 'review' && /config\/settings\.js/.test(scanRow(big.r).detail), 'Node.js settings file over the limit: "review", and named');
+  big = await read({ lang: 'python', fw: 'django' }, { 'requirements.txt': 'django\n', 'manage.py': '', 'website/settings.py': pad('import os\n') });
+  check(big.r.incomplete && big.r.verdict !== 'ready', 'a Django app called website: its settings aren\'t taken for docs');
+  // 3. manifests and lockfiles
+  big = await read(N, { ...nd, 'package.json': nd['package.json'] + ' '.repeat(270000) });
+  check(big.r.incomplete && big.r.verdict !== 'ready' && /package\.json/.test(scanRow(big.r).detail), 'package.json over the limit: incomplete');
+  big = await read(N, { ...nd, 'package-lock.json': ' '.repeat(3200000) });
+  check(big.r.incomplete && big.r.verdict === 'review' && /3 MB for package-lock\.json/.test(scanRow(big.r).detail), 'package-lock.json over its own, larger limit: incomplete, with that limit');
+  check(!(await read(N, { ...nd, 'package-lock.json': ' '.repeat(2000000) })).r.incomplete, 'package-lock.json under it: complete');
+  big = await read({ lang: 'python', fw: 'flask' }, { 'pyproject.toml': '[project]\nname = "x"\ndependencies = ["flask"]\n', 'app.py': '', 'uv.lock': ' '.repeat(270000) });
+  check(big.r.incomplete && /uv\.lock/.test(scanRow(big.r).detail) && !/\.env file/.test(scanRow(big.r).detail), 'uv.lock over the limit: incomplete, without advice to look for settings in a lockfile');
+  // 4. a known blocker still decides, and tests and docs stay a note
+  big = await read({ lang: 'go' }, { ...go, 'main.go': goMain, 'store.go': pad('package main\n') });
+  check(big.r.verdict === 'unsupported' && big.r.first.label === 'Needs a .env file to start' && scanRow(big.r), 'a known blocker decides the verdict, and the unread file is still shown');
+  big = await read(N, { ...nd, 'tests/big.test.js': pad(''), 'docs/api.js': pad(''), 'src/a.spec.js': pad('') });
+  check(big.r.verdict === 'ready' && !big.r.incomplete && !scanRow(big.r) && has(big.r, NOTE).status === 'info' && /3 files \(3 too large\)/.test(has(big.r, NOTE).detail), 'only tests and docs over the limit: a note, and the verdict stands');
+  big = await read({ ...N, start: 'node tests/server.js' }, { ...nd, 'tests/server.js': pad('') });
+  check(big.r.incomplete, 'a file the start command runs is never taken for a test');
+  // 5. every reason, when several limits are reached
+  const many = Object.assign(fill(720, i => ['src/f' + i + '.js', '']), nd, { 'main.js': pad(''), ['d/'.repeat(20) + 'x.js']: '', 'priv/x.js': '', 'tests/t.js': pad('') });
+  s = await mem(many, new Set(['priv'])).scan(); r = K.readiness(N, { lang: 'node', startFound: true }, s);
+  const why = scanRow(r).detail;
+  check(r.verdict === 'review' && /1 file too large to read \(over 256 KB\): main\.js/i.test(why) && /\d+ of \d+ files it looks for not read, because it reads up to 700/.test(why) && /nested too deep/.test(why) && /couldn't open: priv/i.test(why) && has(r, NOTE), 'several limits at once: every reason is shown, and the unread tests are noted apart');
+  s = await mem(Object.assign(fill(40, i => ['src/f' + i + '.js', 'x'.repeat(250000)]), nd, { 'main.js': pad('') })).scan(); r = K.readiness(N, { lang: 'node', startFound: true }, s);
+  check(/too large to read/i.test(scanRow(r).detail) && /not read, because it reads up to 8 MB in all/.test(scanRow(r).detail) && s.incomplete.over.length > 0, 'the 8 MB total is its own reason, next to an oversized file');
   // a small project comes out in the same order as before: folder by folder
   m = mem({ 'b.py': '', 'a/z.py': '', 'a/b/c.py': '', 'c/tests/t.py': '' }); s = await m.scan();
   check(s.paths.join() === 'a/b/c.py,a/z.py,b.py,c/tests/t.py' && !s.truncated, 'a small project: every file, folder by folder');
