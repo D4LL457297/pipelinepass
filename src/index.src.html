@@ -310,6 +310,11 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 .check .rdy{margin-top:16px}
 .rdy{margin-top:12px;text-align:left;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px}
 .rdy h4{margin:0 0 8px;font:700 15px Inter,sans-serif}
+.rdy-first{margin:0 0 10px;padding:10px 12px;border:1px solid var(--ink);border-radius:8px;font-size:13px}
+.rdy-first p{margin:4px 0 0;overflow-wrap:anywhere}
+.rdy-first .h{margin:10px 0 0;font-weight:700;font-size:14.5px}
+.rdy-first .h:first-child{margin:0}
+.rdy-first .m{color:var(--mute)}
 .rdy table{width:100%;border-collapse:collapse;font-size:13.5px}
 .rdy td{padding:5px 6px;border-top:1px solid var(--line);vertical-align:top}
 .rdy td:first-child{white-space:nowrap;color:var(--mute);width:1%}
@@ -321,7 +326,7 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 .rdy-db .db{margin-top:12px;padding:12px 14px;border:1px solid var(--line);border-radius:10px;font-size:13.5px}
 .rdy-db .db b{display:block;font-size:14.5px;margin-bottom:4px}
 .rdy-db .db p{margin:4px 0}
-.rdy-db label{display:flex;gap:8px;align-items:center;margin:8px 0 4px;font-weight:600;cursor:pointer}
+.rdy-db label{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:8px 0 4px;font-weight:600;cursor:pointer}
 .rdy-db .rec{font:600 11px Inter,sans-serif;padding:2px 7px;border-radius:999px;background:var(--ink);color:var(--bg)}
 .rdy-db small{display:block;color:var(--mute)}
 .rdy-db .warn{color:var(--warn,#f5a524)}
@@ -484,6 +489,7 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
     <p class="rdy-ex" id="rdy-ex" hidden></p>
     <button type="button" class="rdy-back" id="rdy-back" hidden>Return to my project</button>
     <h4>Your application readiness</h4>
+    <div class="rdy-first" id="rdy-first" hidden></div>
     <table><tbody id="rdy-t"></tbody></table>
     <div class="rdy-db" id="rdy-db"></div>
     <div class="rdy-pick" id="rdy-pick"></div>
@@ -2075,28 +2081,16 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
   // own: your project's scan and summary, kept while an example is shown, so you can go back to it
   const rd = { det: null, scan: null, last: null, example: null, own: null };
   async function rdScan(root) {
-    const files = {}, paths = []; let bytes = 0, truncated = false;
-    const walk = async (dir, rel, depth) => {
-      const kids = [];
-      for await (const [n, h] of dir.entries()) kids.push([n, h]);
-      kids.sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0);
-      for (const [n, h] of kids) {
-        const p = rel ? rel + '/' + n : n, isDir = h.kind === 'directory' || h.isDirectory;
-        if (isDir) { if (!K.RD_PRUNE.test(n) && depth < K.RD_LIMITS.depth) { try { await walk(h.entries ? h : await dir.getDirectoryHandle(n), p, depth + 1); } catch (x) {} } continue; }
-        if (paths.length >= K.RD_LIMITS.paths) { truncated = true; return; }
-        paths.push(p);
-        if (!K.readinessWants(p, 0)) continue;  // never opens .env and the like
-        if (Object.keys(files).length >= K.RD_LIMITS.files) { truncated = true; continue; }
-        try {
-          const f = await (await dir.getFileHandle(n)).getFile();
-          if (f.size != null && (!K.readinessWants(p, f.size) || bytes + f.size > K.RD_LIMITS.bytes)) { if (K.readinessWants(p, 0) && f.size <= 262144) truncated = true; continue; }
-          const t = await f.text(); if (!K.readinessWants(p, t.length)) continue;
-          files[p] = t; bytes += t.length;
-        } catch (x) {}
+    const dirs = new Map([['', root]]), par = p => p.includes('/') ? p.slice(0, p.lastIndexOf('/')) : '';
+    return K.scanProject(async rel => {
+      const d = dirs.get(rel), kids = [];
+      for await (const [n, h] of d.entries()) {
+        const isDir = h.kind === 'directory' || h.isDirectory;
+        if (isDir && !K.RD_PRUNE.test(n)) dirs.set(rel ? rel + '/' + n : n, h.entries ? h : await d.getDirectoryHandle(n));
+        kids.push([n, isDir]);
       }
-    };
-    await walk(root, '', 0);
-    return { files, paths, truncated };
+      return kids;
+    }, async p => (await dirs.get(par(p)).getFileHandle(p.split('/').pop())).getFile());
   }
   function rdShow() {
     const box = $('rdy');
@@ -2115,6 +2109,22 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
       a.textContent = x.check; tr.dataset.status = x.status;
       b.textContent = I[x.status] + ' ' + x.result;
       if (x.detail) { const sm = document.createElement('small'); sm.textContent = x.detail; b.appendChild(sm); }
+    }
+    // What to deal with first, in the order a first deploy meets it; the rest follows underneath
+    const fb = $('rdy-first'); fb.textContent = ''; fb.hidden = !r.first && !r.sooner.length;
+    const line = (cls, text) => { const p = document.createElement('p'); if (cls) p.className = cls; p.textContent = text; fb.appendChild(p); };
+    const names = l => l.slice(0, 4).map(x => x.label + ' (' + x.step.toLowerCase() + ')').join(', ') + (l.length > 4 ? ' and ' + (l.length - 4) + ' more' : '');
+    // In time order: something that might stop the install or the build is met before a missing database is
+    if (r.sooner.length) {
+      const s0 = r.sooner[0]; fb.dataset.stage = s0.stage;
+      line('h', (r.first ? 'Check first: ' : 'Nothing known to stop it. Check first: ') + s0.label + ' (' + s0.step.toLowerCase() + ')'); line('', s0.detail);
+      if (r.sooner.length > 1) line('m', 'Then: ' + names(r.sooner.slice(1)) + '.');
+    }
+    if (r.first) {
+      if (!r.sooner.length) fb.dataset.stage = r.first.stage;
+      line('h', (r.sooner.length ? 'Then, known to stop it: ' : 'First likely blocker: ') + r.first.label + ' (' + r.first.step.toLowerCase() + ')');
+      line('', r.first.detail); if (r.first.fix) line('', 'To fix it: ' + r.first.fix);
+      if (r.then.length) line('m', 'After that: ' + names(r.then) + '.');
     }
     const db = $('rdy-db'); db.textContent = '';
     for (const x of r.testDbs || []) {
@@ -2145,7 +2155,8 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
       }
     }
     const ul = document.createElement('ul');
-    for (const c of r.checks.filter(c => c.status !== 'ready' && c.status !== 'info' || c.group === 'Tests')) { const li = document.createElement('li'); li.textContent = c.label + (c.detail ? ': ' + c.detail : ''); ul.appendChild(li); }
+    const so = c => K.RD_STAGES.findIndex(z => z[0] === c.stage);
+    for (const c of r.checks.filter(c => c.status !== 'ready' && c.status !== 'info' || c.group === 'Tests' || c.group === 'Scan').sort((a, b) => (a.group === 'Deploy') - (b.group === 'Deploy') || so(a) - so(b))) { const li = document.createElement('li'); li.textContent = c.label + (c.detail ? ': ' + c.detail : ''); ul.appendChild(li); }
     if (ul.children.length) { const h = document.createElement('b'); h.textContent = 'Requirements'; d.append(h, ul); }
     if (r.actions.length) { const h = document.createElement('b'), ol = document.createElement('ul'); h.textContent = 'What to do'; for (const a of r.actions) { const li = document.createElement('li'); li.textContent = a.text; ol.appendChild(li); } d.append(h, ol); }
     box.hidden = false;

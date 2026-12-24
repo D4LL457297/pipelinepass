@@ -4,6 +4,27 @@ Versions follow `MAJOR.MINOR.PATCH`. While PipelinePass is in beta the major ver
 new features bump the middle number, fixes bump the last one. Every release is a git tag and a
 GitHub Release; the live site shows its version in the footer.
 
+## Unreleased
+
+From Benchmark 5 (20 larger projects PipelinePass hadn't seen: none deployed on the first try). The readiness check
+predicted 17 of the 20 failures, but named what really stopped the run in 4. This release works on that advice.
+
+- **Large projects are read from the top.** The check reads up to 700 files, and used to take them in alphabetical
+  order: in one project, 800 source files came before the root `pom.xml`, so a stop that applied never showed. Project
+  files, lockfiles and build files are now read first, then entry points and settings, then other code, then tests
+  and docs. The limits on files, file size and memory are the same. Folders are followed 16 deep instead of 8.
+- **An incomplete read is said, and is never "ready".** When a limit leaves out app code, or a folder can't be opened, the
+  report has a *Project scan* row with how much was left out, and the verdict is at most "ready, once you've checked the
+  notes". When only tests or docs were left out it is noted, and the verdict stands. Files too large to read are named.
+- **The first likely blocker comes first.** The report now follows the order a first deploy does: project structure,
+  dependencies, build, tests, startup, configuration, endpoint. It names the first thing known to stop the deploy and
+  how to fix it, shows anything that might stop it sooner before that, and lists the rest underneath. A
+  missing database no longer hides a build that can't work.
+- **Three startup problems count as blockers**, not notes: a start command PipelinePass assumed because it found none,
+  a start script that runs a tool the image doesn't have, and a Python start command naming a module that is only in `src/`.
+- **Dependency and startup problems have their own rows** instead of sitting under *Docker compatibility*.
+- **A `pnpm-workspace.yaml` with only settings** is no longer taken for a workspace.
+
 ## 0.16.1 (2026-12-24)
 
 - **KNOWN_ISSUES corrected.** It still said MongoDB for CI tests isn't available (it is, for Node.js and Python,

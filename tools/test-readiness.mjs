@@ -126,6 +126,26 @@ try {
     check(errors.length === 0, 'Django: no page errors' + (errors.length ? ' (' + errors[0] + ')' : ''));
     await page.close(); }
 
+  // A large project (Benchmark 5's geopulse): the root pom.xml is read although 900 sources sort before it
+  { const big = make('bigapp', Object.assign(Object.fromEntries(Array.from({ length: 900 }, (_, i) => ['backend/src/main/java/org/x/C' + i + '.java', 'class C' + i + ' {}'])),
+      { 'pom.xml': '<project><packaging>pom</packaging><modules><module>backend</module></modules></project>', 'backend/pom.xml': '<project/>' }));
+    const { page, errors } = await newPage(big); await page.click('.mswitch button[data-mode="easy"]');
+    const r = await drop(page, big), box = await page.locator('#rdy-first').textContent();
+    check(r.verdict === 'unsupported' && /^First likely blocker: Multi-module Maven/.test(box) && /To fix it: /.test(box), 'large project: the page names multi-module Maven as the first likely blocker, with the fix');
+    const sc = await row(page, 'Project scan'); check(sc && sc.status === 'warn' && /Incomplete/.test(sc.text) && /202 of 902/.test(sc.text), 'large project: the page says the scan is incomplete, and by how much');
+    check(errors.length === 0, 'large project: no page errors'); await page.close(); }
+  { const { page } = await newPage(P.django); await page.click('.mswitch button[data-mode="easy"]'); await drop(page, P.django);
+    const box = await page.locator('#rdy-first').textContent();
+    check(/^First likely blocker: PostgreSQL connection \(configuration\)/.test(box) && /After that: /.test(box) && !(await row(page, 'Project scan')), 'Django with only settings missing: PostgreSQL first, the rest after it, no scan row');
+    await page.close(); }
+
+  // What might stop the install comes before a database that is known to be missing
+  { const d = make('yarnapp', { 'package.json': JSON.stringify({ scripts: { start: 'node server.js' }, dependencies: { express: '4', pg: '8' } }), 'yarn.lock': '', 'server.js': 'require("express")().listen(process.env.PORT)' });
+    const { page } = await newPage(d); await page.click('.mswitch button[data-mode="easy"]'); await drop(page, d);
+    const box = await page.locator('#rdy-first').textContent();
+    check(/^Check first: npm, not Yarn \(dependencies\)/.test(box) && /Then, known to stop it: PostgreSQL connection \(configuration\)/.test(box), 'an install that may fail is shown before the missing database');
+    await page.close(); }
+
   // A temporary PostgreSQL for CI tests: recommended when detected, added only when the developer ticks it
   { const { page, errors } = await newPage(P.django);
     await page.click('.mswitch button[data-mode="easy"]');

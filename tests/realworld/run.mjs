@@ -67,7 +67,8 @@ async function detect(dir, name) {
     // The readiness report the page shows for that folder and those settings, before anything is run: what it
     // predicts is compared with the first run afterwards (summary.mjs)
     const r = await window.ppReadinessScan(handle('.', name));
-    const readiness = r ? { verdict: r.verdict, flagged: r.checks.filter(x => ['unsupported', 'missing', 'config'].includes(x.status)).map(x => ({ label: x.label, status: x.status })) } : null;
+    const readiness = r ? { verdict: r.verdict, flagged: r.checks.filter(x => ['unsupported', 'missing', 'config'].includes(x.status)).map(x => ({ label: x.label, status: x.status })),
+      first: r.first && { stage: r.first.stage, label: r.first.label }, sooner: (r.sooner || []).map(x => ({ stage: x.stage, label: x.label })), incomplete: !!r.incomplete } : null;
     return { state: window.ppState(), found: document.getElementById('found').textContent, cmd: window.ppOneLiner(), readiness };
   }, name);
   await p.close();

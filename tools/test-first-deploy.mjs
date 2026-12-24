@@ -73,7 +73,7 @@ const has = (r, label) => r.checks.find(x => x.label === label || (label instanc
   const lock = hosts => JSON.stringify({ lockfileVersion: 3, packages: Object.fromEntries(hosts.map((h, i) => ['node_modules/p' + i, { version: '1.0.0', resolved: 'https://' + h + '/p' + i + '/-/p' + i + '-1.0.0.tgz' }])) }, null, 2);
   const app = l => ({ 'package.json': '{"name":"x","dependencies":{"express":"4"},"scripts":{"start":"node index.js"}}', 'package-lock.json': l, 'index.js': '' });
   let r = rd({ lang: 'node', fw: 'express' }, app(lock(['registry.npmjs.org', 'npm.corp.example', 'npm.corp.example', 'registry.yarnpkg.com'])));
-  check(has(r, 'Packages from npm.corp.example') && /2 packages from npm\.corp\.example/.test(has(r, 'Packages from npm.corp.example').detail) && row(r, 'Docker compatibility').status === 'warn', 'package-lock.json with a private registry: named, with how many packages');
+  check(has(r, 'Packages from npm.corp.example') && /2 packages from npm\.corp\.example/.test(has(r, 'Packages from npm.corp.example').detail) && row(r, 'Dependencies').status === 'warn', 'package-lock.json with a private registry: named, with how many packages');
   r = rd({ lang: 'node', fw: 'express' }, app(lock(['registry.npmjs.org', 'registry.npmjs.org'])));
   check(!has(r, /^Packages from/), 'package-lock.json from npm only: nothing to say');
   check(K.readinessWants('package-lock.json', 2 << 20) && !K.readinessWants('package-lock.json', 4 << 20) && !K.readinessWants('sub/package-lock.json', 300000), 'package-lock.json is read up to 3 MB, at the top of the project only');
@@ -83,7 +83,7 @@ const has = (r, label) => r.checks.find(x => x.label === label || (label instanc
 {
   const dj = v => ({ 'manage.py': 'import django\n', 'requirements.txt': 'Django==' + v + '\nsix==1.10.0\n', 'shop/__init__.py': '', 'shop/wsgi.py': '', 'shop/settings.py': 'ALLOWED_HOSTS = ["*"]\n' });
   let r = rd({ lang: 'python', fw: 'django' }, dj('1.10.5'));
-  check(has(r, 'Django 1.10 on Python 3.12') && has(r, 'Django 1.10 on Python 3.12').status === 'unsupported' && row(r, 'Docker compatibility').status === 'block', 'Django 1.10 pinned: stopped on Python 3.12 (it imports distutils), with the reason');
+  check(has(r, 'Django 1.10 on Python 3.12') && has(r, 'Django 1.10 on Python 3.12').status === 'unsupported' && row(r, 'Application entry point').status === 'block', 'Django 1.10 pinned: stopped on Python 3.12 (it imports distutils), with the reason');
   check(!has(rd({ lang: 'python', fw: 'django' }, dj('4.2.16')), /on Python/), 'Django 4.2 pinned: fine on Python 3.12');
   check(has(rd({ lang: 'python', fw: 'django', pyver: '3.13' }, dj('4.0.10')), 'Django 4.0 on Python 3.13').status === 'unsupported' && /cgi, removed in Python 3\.13/.test(JSON.stringify(rd({ lang: 'python', fw: 'django', pyver: '3.13' }, dj('4.0.10')).checks)), 'Django 4.0 on Python 3.13: stopped (it imports cgi)');
   check(has(rd({ lang: 'python', fw: 'django' }, dj('4.0.10')), 'Django 4.0 on Python 3.12').status === 'config', 'Django 4.0 on Python 3.12: a note (unsupported there, but it may run)');
@@ -191,6 +191,82 @@ const has = (r, label) => r.checks.find(x => x.label === label || (label instanc
   check(!cf(rd({ lang: 'node', fw: 'express' }, base({ 'config/custom-environment-variables.json': null, '.gitignore': '/config/default.json\n' }))), 'custom-environment-variables.json committed: nothing to say');
   const noCfgPkg = { 'package.json': JSON.stringify({ name: 'x', scripts: { start: 'node server.js' }, dependencies: { express: '4' } }), 'package-lock.json': '{}', 'server.js': 'const config = require("./config");\n' };
   check(!cf(rd({ lang: 'node', fw: 'express' }, noCfgPkg)), 'a local ./config module, not the config package: nothing to say');
+}
+
+// ---- Reading a large project (Benchmark 5, geopulse: the root pom.xml was file 813 of a scan that read 700)
+{
+  const mem = (tree, over) => { // tree: { path: text }; opened: every file asked for
+    const opened = [], dirs = new Set(['']);
+    for (const p of Object.keys(tree)) for (let d = p; d.includes('/');) { d = d.slice(0, d.lastIndexOf('/')); dirs.add(d); }
+    return { opened, scan: () => K.scanProject(async rel => {
+      if (over && over.has(rel)) throw new Error('denied');
+      const pre = rel ? rel + '/' : '', kids = new Map();
+      for (const p of Object.keys(tree)) if (p.startsWith(pre)) { const x = p.slice(pre.length).split('/'); kids.set(x[0], x.length > 1); }
+      return [...kids];
+    }, async p => { opened.push(p); const t = tree[p]; return { size: t.length, text: async () => t }; }) };
+  };
+  const fill = (n, f) => Object.fromEntries(Array.from({ length: n }, (_, i) => f(i)));
+  const java = i => ['backend/src/main/java/org/x/C' + i + '.java', 'class C' + i + ' {}'];
+  const pom = '<project><packaging>pom</packaging><modules><module>backend</module><module>frontend</module></modules></project>';
+  const J = { lang: 'java', fw: 'maven' };
+  let m = mem(Object.assign(fill(900, java), { 'pom.xml': pom, 'backend/pom.xml': '<project/>', '.env': 'X=secret' })), s = await m.scan();
+  let r = K.readiness(J, { lang: 'java' }, s);
+  check(s.files['pom.xml'] === pom && has(r, 'Multi-module Maven') && r.verdict === 'unsupported' && r.first.label === 'Multi-module Maven' && r.first.stage === 'structure', 'large project: the root pom.xml is read after 900 sources that sort before it, and is the first blocker');
+  check(m.opened[0] === 'pom.xml' && m.opened[1] === 'backend/pom.xml', 'large project: manifests are opened first, nearest the top');
+  check(!m.opened.includes('.env'), 'large project: .env is still never opened');
+  check(Object.keys(s.files).length === K.RD_LIMITS.files && s.truncated && s.incomplete.unread.length === 202, 'large project: still 700 files at most, and the 202 left out are counted');
+  // a scan cut short is never "ready"
+  m = mem(Object.assign(fill(900, java), { 'pom.xml': '<project/>' })); s = await m.scan(); r = K.readiness(J, { lang: 'java' }, s);
+  check(r.incomplete && r.verdict === 'review' && row(r, 'Project scan').status === 'warn' && /201 of 901 files/.test(row(r, 'Project scan').detail) && r.attention >= 1, 'incomplete scan with nothing else to say: "review", not "ready", and says how much was left out');
+  check(K.readiness(J, { lang: 'java' }, { files: s.files, paths: s.paths }).verdict === 'ready', 'the same project read whole: "ready" (only the incomplete scan held it back)');
+  check(!r.first && !r.sooner.some(x => /part of this project/.test(x.label)), 'incomplete scan: said, but not presented as something that stops the deploy');
+  // tests and docs come last, and leaving only them out doesn't change the verdict
+  m = mem(Object.assign(fill(400, i => ['a' + i + '.py', '']), fill(400, i => ['aaa/tests/test_' + i + '.py', '']), { 'requirements.txt': 'flask\n', 'zz.py': '' }));
+  s = await m.scan(); r = K.readiness({ lang: 'python', fw: 'flask' }, { lang: 'python' }, s);
+  check(s.files['zz.py'] === '' && s.incomplete.unread.every(p => p.includes('tests/')) && r.verdict === 'ready' && !r.incomplete && has(r, "Some tests and docs weren't read"), 'only tests left out: app code read first, the verdict stands, and it is noted');
+  check(!has(r, 'No tests found'), 'tests found by path, even when not read');
+  // path limit, depth, unreadable folders, large files
+  m = mem(Object.assign(fill(6000, i => ['a/f' + i + '.txt', '']), { 'go.mod': 'module x\n', 'z/main.go': 'package main' })); s = await m.scan();
+  check(s.files['go.mod'] && s.incomplete.paths && s.truncated && s.paths.length === K.RD_LIMITS.paths, 'more files than can be listed: the top is always listed, and it says it stopped');
+  m = mem({ 'go.mod': 'module x\n', ['d/'.repeat(20) + 'x.go']: '' }); s = await m.scan();
+  check(s.truncated && s.incomplete.deep.length === 1, 'folders nested too deep are reported, not dropped in silence');
+  m = mem({ 'go.mod': 'module x\n', 'priv/x.go': '' }, new Set(['priv'])); s = await m.scan(); r = K.readiness({ lang: 'go' }, { lang: 'go' }, s);
+  check(r.incomplete && r.verdict !== 'ready' && /couldn't open: priv/.test(row(r, 'Project scan').detail), 'a folder that can\'t be opened: said, and not "ready"');
+  m = mem({ 'go.mod': 'module x\n', 'main.go': 'package main\nfunc main() {}\n', 'gen.go': 'x'.repeat(300000) }); s = await m.scan(); r = K.readiness({ lang: 'go' }, { lang: 'go' }, s);
+  check(!s.files['gen.go'] && has(r, '1 file too large to read') && /gen\.go/.test(has(r, '1 file too large to read').detail), 'a file over the size limit is still not read, and is named');
+  // a small project comes out in the same order as before: folder by folder
+  m = mem({ 'b.py': '', 'a/z.py': '', 'a/b/c.py': '', 'c/tests/t.py': '' }); s = await m.scan();
+  check(s.paths.join() === 'a/b/c.py,a/z.py,b.py,c/tests/t.py' && !s.truncated, 'a small project: every file, folder by folder');
+}
+
+// ---- The first likely blocker, in the order a developer meets them
+{
+  const pjs = (o, x) => Object.assign({ 'package.json': JSON.stringify(o), 'package-lock.json': '{}', 'index.js': 'process.env.PORT' }, x);
+  const pg = { dependencies: { express: '4', pg: '8' }, scripts: { start: 'node index.js' } };
+  let r = rd({ lang: 'node', fw: 'express', start: 'npm start' }, pjs(pg), { startFound: true });
+  check(r.first.stage === 'config' && r.first.label === 'PostgreSQL connection' && !r.sooner.length, 'only a database missing: it is the first blocker');
+  r = rd({ lang: 'node', fw: 'express', start: 'npm start' }, pjs(Object.assign({}, pg, { engines: { node: '26' } })), { startFound: true });
+  check(r.first.label === 'Node.js 26' && r.first.stage === 'dependencies' && r.first.fix && r.then.some(x => x.label === 'PostgreSQL connection'), 'a toolchain it can\'t build with comes before the database, with its fix; the database follows');
+  r = rd({ lang: 'node', fw: 'express', start: 'npm start' }, pjs({ dependencies: { express: '4', pg: '8' }, devDependencies: { nodemon: '3' }, scripts: { start: 'nodemon index.js' } }), { startFound: true });
+  check(r.first.stage === 'startup' && /nodemon/.test(r.first.label) && r.verdict === 'config', 'a start script that needs a dev dependency comes before the database');
+  r = rd({ lang: 'node', fw: 'express', start: 'npm start' }, pjs({ dependencies: { express: '4', nodemon: '3' }, scripts: { start: 'nodemon index.js' } }), { startFound: true });
+  check(!r.first && r.sooner.some(x => /nodemon/.test(x.label)) && !/isn't installed/.test(has(r, /nodemon/).detail), 'nodemon in dependencies is in the image: a risk, not a blocker');
+  const y = pjs(pg, { 'yarn.lock': '' }); delete y['package-lock.json'];
+  r = rd({ lang: 'node', fw: 'express', start: 'npm start' }, y, { startFound: true });
+  check(r.first.label === 'PostgreSQL connection' && r.sooner.some(x => x.label === 'npm, not Yarn'), 'something that only might fail is listed as earlier, not called the blocker');
+  const src = { 'pyproject.toml': '[project]\nname = "shop"\ndependencies = ["django"]\n', 'src/shop/__init__.py': '', 'src/shop/wsgi.py': '' };
+  const dj = start => rd({ lang: 'python', fw: 'django', start }, src, { startFound: true });
+  r = dj('gunicorn --bind 0.0.0.0:8000 shop.wsgi');
+  check(r.first && r.first.label === 'src layout' && /No module named shop/.test(r.first.detail) && /--pythonpath src/.test(r.first.detail) && row(r, 'Application entry point').status === 'warn', 'a start command naming a module only src/ has: the first blocker, with the fix');
+  check(!dj('gunicorn --pythonpath src --bind 0.0.0.0:8000 shop.wsgi').first, 'src layout with --pythonpath src: not a blocker');
+  r = rd({ lang: 'python', fw: 'flask' }, { 'requirements.txt': 'flask\npsycopg2\n', 'x.py': '' }, { startFound: false });
+  check(r.first.label === 'Startup command' && r.first.stage === 'startup' && r.verdict === 'config', 'a start command that was assumed, not found: before the database');
+  r = rd({ lang: 'node', fw: 'next' }, pjs({ dependencies: { next: '15' } }, { 'pnpm-lock.yaml': '', 'pnpm-workspace.yaml': 'allowBuilds:\n  sharp: false\n' }), { startFound: true });
+  check(!has(r, 'pnpm workspace') && !r.first, 'pnpm-workspace.yaml with settings only is not a workspace');
+  r = rd({ lang: 'node', fw: 'next' }, pjs({ dependencies: { next: '15' } }, { 'pnpm-workspace.yaml': 'packages:\n  - "apps/*"\n' }), { startFound: true });
+  check(r.first && r.first.label === 'pnpm workspace', 'pnpm-workspace.yaml that lists packages is');
+  const known = K.RD_STAGES.map(x => x[0]);
+  check(r.checks.every(x => known.includes(x.stage)), 'every check has a stage');
 }
 
 console.log(failed ? failed + ' failed' : 'all passed');

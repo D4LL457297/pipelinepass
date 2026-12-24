@@ -62,7 +62,7 @@ if (rated.length) {
   console.log('\n| Verdict | Cases | First run succeeded |\n|---|---|---|');
   for (const v of ['unsupported', 'config', 'review', 'ready']) { const l = rated.filter(r => r.readiness.verdict === v); if (l.length) console.log(`| ${v} | ${l.length} | ${l.filter(ok).length} |`); }
 }
-const rdy = r => r.readiness ? r.readiness.verdict + (r.readiness.flagged.length ? ': ' + r.readiness.flagged.filter(x => x.label !== 'Deployment' && (x.status !== 'config' || r.readiness.verdict !== 'unsupported')).slice(0, 3).map(x => x.label).join('; ') + (r.readiness.flagged.length > 3 ? '; ...' : '') : '') : '';
+const rdy = r => r.readiness ? r.readiness.verdict + (r.readiness.first ? ', first blocker: ' + r.readiness.first.label + ' (' + r.readiness.first.stage + ')' : '') + (r.readiness.incomplete ? ', scan incomplete' : '') + (r.readiness.flagged.length ? ': ' + r.readiness.flagged.filter(x => x.label !== 'Deployment' && (x.status !== 'config' || r.readiness.verdict !== 'unsupported')).slice(0, 3).map(x => x.label).join('; ') + (r.readiness.flagged.length > 3 ? '; ...' : '') : '') : '';
 const withRdy = R.some(r => r.readiness);
 console.log('\n| Case | Layout | Needs | Detection | ' + (withRdy ? 'Readiness, before the run | ' : '') + 'First-run pipeline and container |\n|---|---|---|---|' + (withRdy ? '---|' : '') + '---|');
 for (const r of R) console.log(`| ${r.repo}${r.path ? '/' + r.path : ''} | ${r.layout} | ${r.needs || ''} | ${r.detectOk ? '✓' : '✗ ' + r.miss.join('; ')} | ${withRdy ? rdy(r) + ' | ' : ''}${r.deploy ? (ok(r) ? '✓ ' : '✗ ') : ''}${why(r)} |`);

@@ -159,6 +159,30 @@ possible since nothing succeeded. It named the cause that actually stopped the r
 more, and missed it in 8. Its three missed failures were all "review" verdicts. Causes, case by case, and what this
 says about the engine: `results/benchmark-5-analysis.md`.
 
+**From now on Benchmark 5 is a regression suite.** Its results after a fix are kept apart from independent ones: they
+show that a known failure stays fixed, not how PipelinePass does on projects it hasn't seen.
+
+## Benchmark 6: the plan
+
+Agreed on 2026-12-24, after Benchmark 5; the full protocol is written, and all 30 repositories and answers frozen,
+before any run. Three groups of 10, reported separately: **self-contained apps** (automatic deployment), **apps that
+need configuration** (diagnosis and guided setup) and **complex production apps** (compatibility and limits).
+
+Two outcomes per app: **unassisted** (nothing changed by hand) and **guided** (only the instructions PipelinePass gave
+before the run are followed). The harness records the first blocker the report names, so "exact blocking cause" is
+compared with the job log.
+
+| Measure | Target |
+| --- | --- |
+| Detection | at least 95% |
+| Self-contained first-run success | at least 90% |
+| Failures predicted | at least 90% |
+| Exact blocking cause identified | at least 80% |
+| Guided deployment success | at least 80% |
+| False alarms, among successful first runs | under 5% |
+
+Counts are always shown beside percentages: with groups of 10, one app is 10 points.
+
 ## Adding cases
 
 Add the repository with the answer you expect *before* running it, and prefer repositories the detection rules
