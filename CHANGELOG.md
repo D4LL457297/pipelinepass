@@ -4,7 +4,7 @@ Versions follow `MAJOR.MINOR.PATCH`. While PipelinePass is in beta the major ver
 new features bump the middle number, fixes bump the last one. Every release is a git tag and a
 GitHub Release; the live site shows its version in the footer.
 
-## Unreleased
+## 0.16.2 (2026-12-24)
 
 From Benchmark 5 (20 larger projects PipelinePass hadn't seen: none deployed on the first try). The readiness check
 predicted 17 of the 20 failures, but named what really stopped the run in 4. This release works on that advice.
@@ -18,6 +18,8 @@ predicted 17 of the 20 failures, but named what really stopped the run in 4. Thi
   256 KB (3 MB for `package-lock.json`), more than 700 files or 8 MB, more than 5,000 paths, very deep folders and
   folders that can't be opened. Each limit reached is listed with the files it left out. Tests and docs that weren't read
   are only noted. Rows that found nothing say "None found in the files read" instead of "None required".
+- **The size limits count bytes.** The 8 MB total used to count characters, so source files with Chinese text, say,
+  could go up to three times over it.
 - **The first likely blocker comes first.** The report now follows the order a first deploy does: project structure,
   dependencies, build, tests, startup, configuration, endpoint. It names the first thing known to stop the deploy and
   how to fix it, shows anything that might stop it sooner before that, and lists the rest underneath. A

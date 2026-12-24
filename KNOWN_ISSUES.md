@@ -1,6 +1,6 @@
 # Known issues
 
-What doesn't work yet in the live version (**0.16.1**), and what to do about it.
+What doesn't work yet in the live version (**0.16.2**), and what to do about it.
 
 Found something that isn't here? [Open an issue](https://github.com/D4LL457297/pipelinepass/issues). For a
 security problem, see [SECURITY.md](SECURITY.md) instead.

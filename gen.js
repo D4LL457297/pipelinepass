@@ -3409,8 +3409,11 @@ fi
       if (f.size != null && !readinessWants(p, f.size)) { large.push(p); continue; }
       if (f.size != null && bytes + f.size > RD_LIMITS.bytes) { over.push(p); continue; }
       let t; try { t = await f.text(); } catch (x) { unreadable.push(p); continue; }
-      if (!readinessWants(p, t.length)) { large.push(p); continue; }
-      files[p] = t; bytes += t.length; n++;
+      // in bytes, as the limits are: a string's length counts most non-Latin characters as one
+      const size = f.size != null ? f.size : new TextEncoder().encode(t).byteLength;
+      if (!readinessWants(p, size)) { large.push(p); continue; }
+      if (bytes + size > RD_LIMITS.bytes) { over.push(p); continue; }
+      files[p] = t; bytes += size; n++;
     }
     // folder by folder, whatever order they were walked in: the first match is the same for any size of project
     const seg = paths.map(p => p.split('/'));

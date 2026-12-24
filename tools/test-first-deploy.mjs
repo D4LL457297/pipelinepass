@@ -275,6 +275,21 @@ const has = (r, label) => r.checks.find(x => x.label === label || (label instanc
   check(r.verdict === 'review' && /1 file too large to read \(over 256 KB\): main\.js/i.test(why) && /\d+ of \d+ files it looks for not read, because it reads up to 700/.test(why) && /nested too deep/.test(why) && /couldn't open: priv/i.test(why) && has(r, NOTE), 'several limits at once: every reason is shown, and the unread tests are noted apart');
   s = await mem(Object.assign(fill(40, i => ['src/f' + i + '.js', 'x'.repeat(250000)]), nd, { 'main.js': pad('') })).scan(); r = K.readiness(N, { lang: 'node', startFound: true }, s);
   check(/too large to read/i.test(scanRow(r).detail) && /not read, because it reads up to 8 MB in all/.test(scanRow(r).detail) && s.incomplete.over.length > 0, 'the 8 MB total is its own reason, next to an oversized file');
+  // Limits count bytes, not characters: 3-byte characters used to let three times as much through
+  { const N = { lang: 'node', fw: 'express', start: 'npm start' }, KB = 240 * 1024;
+    const base = { 'package.json': '{"scripts":{"start":"node index.js"},"dependencies":{"express":"4"}}', 'package-lock.json': '{}', 'index.js': 'app.listen(process.env.PORT)' };
+    const go = async (text, sized) => { const tree = Object.assign(fill(40, i => ['src/f' + String(i).padStart(2, '0') + '.js', text]), base), B = t => Buffer.byteLength(t);
+      const s = await K.scanProject(async rel => rel === 'src' ? Object.keys(tree).filter(p => p.startsWith('src/')).map(p => [p.slice(4), false]) : [...Object.keys(base).map(p => [p, false]), ['src', true]],
+        async p => ({ size: sized ? B(tree[p]) : undefined, text: async () => tree[p] }));
+      return { s, r: K.readiness(N, { lang: 'node', startFound: true }, s), read: Object.values(s.files).reduce((n, t) => n + B(t), 0) }; };
+    const latin = '//' + 'x'.repeat(KB - 2), chinese = '//' + '\u4e2d'.repeat((KB - 2) / 3 | 0);
+    for (const [sized, how] of [[true, 'file size known'], [false, 'file size not given']]) {
+      const a = await go(latin, sized), z = await go(chinese, sized);
+      check(a.r.verdict === 'review' && z.r.verdict === 'review' && z.r.incomplete && a.s.incomplete.over.length === z.s.incomplete.over.length && a.read <= K.RD_LIMITS.bytes && z.read <= K.RD_LIMITS.bytes, 'the 8 MB limit counts bytes: 40 files of Chinese comments stop where the same bytes of ASCII do (' + how + ', ' + z.s.incomplete.over.length + ' left out)');
+    }
+    const one = '//' + '\u4e2d'.repeat(90000);
+    const s = await K.scanProject(async () => [['index.js', false], ['package.json', false]], async p => ({ text: async () => p === 'index.js' ? one : base[p] }));
+    check(one.length < K.RD_LIMITS.file && s.incomplete.large.join() === 'index.js', 'the 256 KB limit for one file counts bytes too, when its size isn\'t given'); }
   // a small project comes out in the same order as before: folder by folder
   m = mem({ 'b.py': '', 'a/z.py': '', 'a/b/c.py': '', 'c/tests/t.py': '' }); s = await m.scan();
   check(s.paths.join() === 'a/b/c.py,a/z.py,b.py,c/tests/t.py' && !s.truncated, 'a small project: every file, folder by folder');
