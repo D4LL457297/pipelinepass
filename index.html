@@ -812,7 +812,7 @@ body.m-easy .pro-only,body.m-pro .easy-only{display:none}
 <style>
 footer{background:var(--panel);border-top:1px solid var(--line);padding:22px 0;font-size:14px;color:var(--mute)}
 </style>
-<footer><div class="wrap"><a href="https://github.com/D4LL457297/pipelinepass/releases">v0.16.0</a> · <a href="/tour">Interactive tour</a> · <a href="/docs">Docs</a> · <a href="/errors/">Error library</a> · <a href="#handled">What's handled</a> · <a href="#tested">How it's tested</a> · <a href="/docs#roadmap">Roadmap</a> · <a href="/security">Security</a> · PipelinePass is in beta. The page runs in your browser and your code never leaves your computer; the one-line command sends only your tool choices to fetch your files. Generated files are yours to use and change. Hit a failure we missed? <a href="https://github.com/D4LL457297/pipelinepass/issues">Open an issue on GitHub</a>.<br>PipelinePass is not affiliated with or endorsed by GitLab, GitHub, Atlassian (Bitbucket), the Jenkins project, Docker, the Kubernetes project, Amazon Web Services, Google Cloud, Fly.io, Render, the OpenJS Foundation (Node.js), the Python Software Foundation or the Go project. Their names and logos are trademarks of their respective owners and are shown, unmodified, only to say which tools a pipeline works with.</div></footer>
+<footer><div class="wrap"><a href="https://github.com/D4LL457297/pipelinepass/releases">v0.16.1</a> · <a href="/tour">Interactive tour</a> · <a href="/docs">Docs</a> · <a href="/errors/">Error library</a> · <a href="#handled">What's handled</a> · <a href="#tested">How it's tested</a> · <a href="/docs#roadmap">Roadmap</a> · <a href="/security">Security</a> · PipelinePass is in beta. The page runs in your browser and your code never leaves your computer; the one-line command sends only your tool choices to fetch your files. Generated files are yours to use and change. Hit a failure we missed? <a href="https://github.com/D4LL457297/pipelinepass/issues">Open an issue on GitHub</a>.<br>PipelinePass is not affiliated with or endorsed by GitLab, GitHub, Atlassian (Bitbucket), the Jenkins project, Docker, the Kubernetes project, Amazon Web Services, Google Cloud, Fly.io, Render, the OpenJS Foundation (Node.js), the Python Software Foundation or the Go project. Their names and logos are trademarks of their respective owners and are shown, unmodified, only to say which tools a pipeline works with.</div></footer>
 
 <script src="/assets/vendor/jszip-3.10.1.min.js"></script>
 <script>window.PP_LOGOS = { gitlab: 'assets/logos/gitlab.png', github: 'assets/logos/github.png', bitbucket: 'assets/logos/bitbucket.png', docker: 'assets/logos/docker.png', kubernetes: 'assets/logos/kubernetes.png', node: 'assets/logos/node.png', python: 'assets/logos/python.png', go: 'assets/logos/go.png', brand: 'favicon.svg' };</script>
@@ -1880,10 +1880,10 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
   const showRun = v => {
     const r = $('t-run'); r.hidden = false;
     // A development build (a -dev version) isn't a release: say so, and link the newest verification of dev
-    if (v.dev || /-dev$/.test('0.16.0')) {
+    if (v.dev || /-dev$/.test('0.16.1')) {
       const tag = '<span class="devtag">Development build</span>', when = v.at ? ' · ' + ago(v.at) + ' ago' : '';
       const sha = v.sha ? ' · Commit <a href="https://github.com/D4LL457297/pipelinepass/commit/' + esc(v.sha) + '"><code>' + esc(v.sha.slice(0, 7)) + '</code></a>' : '';
-      const head = tag + '<b>v' + esc(v.version || '0.16.0') + ', not a release</b> · ';
+      const head = tag + '<b>v' + esc(v.version || '0.16.1') + ', not a release</b> · ';
       r.className = 'tfoot vrun dev ' + (v.ok && v.conclusion === 'success' ? 'ok' : v.ok ? 'fail' : 'wait');
       r.innerHTML = head + (v.ok && v.conclusion === 'success' ? 'The latest verification of the dev branch passed' + sha + when + ' · <a href="' + esc(v.url) + '">View test results</a>'
         : v.ok ? 'The latest verification of the dev branch failed' + sha + when + ' · <a href="' + esc(v.url) + '">See what failed</a>'
@@ -1891,7 +1891,7 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
         : 'The latest verification of the dev branch is unavailable right now · <a href="' + RUNS + '?query=branch%3Adev">See the dev runs on GitHub</a>');
       return;
     }
-    const rel = 'release v' + esc(v.version || '0.16.0');
+    const rel = 'release v' + esc(v.version || '0.16.1');
     const sha = v.sha ? ' · Commit <a href="https://github.com/D4LL457297/pipelinepass/commit/' + esc(v.sha) + '"><code>' + esc(v.sha.slice(0, 7)) + '</code></a>' : '';
     if (v.ok && v.conclusion === 'success') {
       r.className = 'tfoot vrun ok';

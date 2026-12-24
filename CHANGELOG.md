@@ -4,6 +4,12 @@ Versions follow `MAJOR.MINOR.PATCH`. While PipelinePass is in beta the major ver
 new features bump the middle number, fixes bump the last one. Every release is a git tag and a
 GitHub Release; the live site shows its version in the footer.
 
+## 0.16.1 (2026-12-24)
+
+- **KNOWN_ISSUES corrected.** It still said MongoDB for CI tests isn't available (it is, for Node.js and Python,
+  since 0.16.0), and quoted 6 of 20 first-run successes from an older test. The latest independent benchmark
+  (Benchmark 4) had 4 of 20, and none of the 12 apps that need a database, keys or settings.
+
 ## 0.16.0 (2026-12-24)
 
 From the first run of Benchmark 4 (20 projects PipelinePass hadn't seen: 4 deployed on the first try). Each
