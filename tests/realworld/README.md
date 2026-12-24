@@ -153,6 +153,12 @@ database, a secret, a settings file, a start argument or a port of their own), n
 zfile need nothing. So the first-run count will be low by construction; the prediction measure is what this batch
 tests most: whether the readiness check says so, and why, before the run.
 
+First run (release 0.16.1, run 51551149476): detection 15 of 20, images built 8, containers answering 0, **0 of 20
+deployed** (0 of the 2 that need nothing). The readiness check predicted 17 of the 20 failures, with no false alarms
+possible since nothing succeeded. It named the cause that actually stopped the run in 4 cases, warned about it in 5
+more, and missed it in 8. Its three missed failures were all "review" verdicts. Causes, case by case, and what this
+says about the engine: `results/benchmark-5-analysis.md`.
+
 ## Adding cases
 
 Add the repository with the answer you expect *before* running it, and prefer repositories the detection rules
