@@ -4,7 +4,7 @@ Versions follow `MAJOR.MINOR.PATCH`. While PipelinePass is in beta the major ver
 new features bump the middle number, fixes bump the last one. Every release is a git tag and a
 GitHub Release; the live site shows its version in the footer.
 
-## Unreleased
+## 0.16.3 (2026-12-25)
 
 Fewer false alarms: in our 46-project list, 5 of the 20 apps that worked on their first run had been told that something
 required was missing. Each cause is a rule now, with a test for the case that must still be a requirement.
