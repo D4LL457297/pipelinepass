@@ -4,7 +4,7 @@ Versions follow `MAJOR.MINOR.PATCH`. While PipelinePass is in beta the major ver
 new features bump the middle number, fixes bump the last one. Every release is a git tag and a
 GitHub Release; the live site shows its version in the footer.
 
-## Unreleased (0.16.4)
+## Unreleased
 
 Node.js projects:
 
@@ -20,7 +20,7 @@ Node.js projects:
 
 Projects that install with npm and need none of this get exactly the same files as before.
 
-## Unreleased (0.16.3)
+## 0.16.3 (2026-12-25)
 
 Fewer false alarms: in our 46-project list, 5 of the 20 apps that worked on their first run had been told that something
 required was missing. Each cause is a rule now, with a test for the case that must still be a requirement.
@@ -47,8 +47,16 @@ Python projects:
 - **Development packages are told apart from the app's own**, for the framework, the databases and the packages the start file
   imports.
 - **A setting the start file or Django's settings can't do without** is required whatever its name.
+
+Next.js:
+
+- **Apps with a `next.config.ts` start.** `next start` needs TypeScript to read that file, and the image had dropped it with
+  the other development packages, so the app stopped at startup. This is `create-next-app`'s usual layout.
+
+From an outside review:
+
 - **Only the entry point that is started can give a Django setting its value.** A `SECRET_KEY` set in an `asgi.py` that isn't
-  started, or in another project's `wsgi.py`, no longer makes the setting optional. Found in an outside review.
+  started, or in another project's `wsgi.py`, no longer makes the setting optional.
 - **A project with several `wsgi.py` files gets the right one, or a question.** The first one the disk listed used to be taken,
   so the answer could differ between computers. The Procfile, `WSGI_APPLICATION` and the settings `manage.py` names decide now;
   without them, or when they disagree, the report lists the choices. No setting's value is read from any of them until you choose.
@@ -61,11 +69,6 @@ Python projects:
 - **Includes that stop pip are blockers**: a file that isn't there, files that include each other, and files outside
   `requirements/`, which the image build doesn't keep for its last step.
 - The tests for these choose a real folder in the browser, as a visitor does.
-
-Next.js:
-
-- **Apps with a `next.config.ts` start.** `next start` needs TypeScript to read that file, and the image had dropped it with
-  the other development packages, so the app stopped at startup. This is `create-next-app`'s usual layout.
 
 ## 0.16.2 (2026-12-24)
 
