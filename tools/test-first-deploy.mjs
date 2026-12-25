@@ -520,5 +520,38 @@ const has = (r, label) => r.checks.find(x => x.label === label || (label instanc
   const inc = K.reqIncludes('requirements/web/a.txt', '-r ../base.txt # c\n-rb.txt\n--constraint=c.txt\n-r ../../../x.txt\n-r /etc/x.txt\n-r https://u:p@h.example/r.txt\n# -r no.txt\nrequests\n--requirement\n').map(x => x.to || (x.url ? x.raw : 'outside'));
   check(inc.join() === 'requirements/base.txt,requirements/web/b.txt,requirements/web/c.txt,outside,outside,https://h.example/r.txt', 'includes are found from the including file\'s folder, stay in the project, and hide logins'); }
 
+// ---- Django with several wsgi.py files: the same answer for every order the folders are listed in
+{ const perms = a => a.length < 2 ? [a] : a.flatMap((x, i) => perms([...a.slice(0, i), ...a.slice(i + 1)]).map(r => [x, ...r]));
+  const w = s => 'import os\nos.environ.setdefault("DJANGO_SETTINGS_MODULE", "' + s + '")\nfrom django.core.wsgi import get_wsgi_application\napplication = get_wsgi_application()\n';
+  const man = s => 'import os, django\nos.environ.setdefault("DJANGO_SETTINGS_MODULE", ' + (/^[\w.]+\.\w+$/.test(s) ? '"' + s + '"' : s) + ')\n', app = m => 'WSGI_APPLICATION = "' + m + '.application"\n';
+  const two = { 'demo/wsgi.py': w('demo.settings'), 'demo/settings.py': '', 'other/wsgi.py': w('other.settings'), 'other/settings.py': '' };
+  const T = [
+    ['manage.py names the settings', { ...two, 'manage.py': man('demo.settings') }, 'demo.wsgi'],
+    ['the same, the other project', { ...two, 'manage.py': man('other.settings') }, 'other.wsgi'],
+    ['no configuration', { ...two, 'manage.py': 'import django\n' }, ['demo.wsgi', 'other.wsgi']],
+    ['three, no configuration', { ...two, 'alpha/wsgi.py': w('alpha.settings') }, ['alpha.wsgi', 'demo.wsgi', 'other.wsgi']],
+    ['WSGI_APPLICATION in the settings', { ...two, 'manage.py': man('config.settings'), 'config/settings.py': app('other.wsgi') }, 'other.wsgi'],
+    ['WSGI_APPLICATION in base settings', { ...two, 'manage.py': man('config.settings.local'), 'config/settings/__init__.py': '', 'config/settings/local.py': 'from .base import *\n', 'config/settings/base.py': app('demo.wsgi') }, 'demo.wsgi'],
+    ['WSGI_APPLICATION deeper in the project', { ...two, 'manage.py': man('backend.conf.settings'), 'backend/conf/settings.py': app('backend.conf.wsgi'), 'backend/conf/wsgi.py': w('backend.conf.settings') }, 'backend.conf.wsgi'],
+    ['commented-out WSGI_APPLICATION', { ...two, 'manage.py': man('demo.settings'), 'demo/settings.py': '# ' + app('other.wsgi') }, 'demo.wsgi'],
+    ['commented-out settings in manage.py', { ...two, 'manage.py': '# ' + man('other.settings').split('\n')[1] + '\n' + man('demo.settings') }, 'demo.wsgi'],
+    ['settings chosen by a variable, one project', { ...two, 'manage.py': 'mod = "demo.production" if x else "demo.settings"\n' + man('mod') }, 'demo.wsgi'],
+    ['settings chosen by a variable, two projects', { ...two, 'manage.py': 'mod = "demo.settings" if x else "other.settings"\n' + man('mod') }, ['demo.wsgi', 'other.wsgi']],
+    ['the Procfile', { ...two, 'manage.py': 'import django\n', 'Procfile': 'release: python manage.py migrate\nweb: gunicorn other.wsgi --log-file -\n' }, 'other.wsgi'],
+    ['the Procfile and WSGI_APPLICATION disagree', { ...two, 'manage.py': man('demo.settings'), 'demo/settings.py': app('demo.wsgi'), 'Procfile': 'web: gunicorn other.wsgi:application\n' }, ['demo.wsgi', 'other.wsgi']],
+    ['WSGI_APPLICATION names a file that starts other settings', { ...two, 'manage.py': man('demo.settings'), 'demo/settings.py': app('other.wsgi') }, ['demo.wsgi', 'other.wsgi']],
+    ['its wsgi.py is missing, another project has one', { 'manage.py': man('demo.settings'), 'demo/settings.py': app('demo.wsgi'), 'other/wsgi.py': w('other.settings') }, []],
+    ['one project', { 'manage.py': 'import django\n', 'mysite/wsgi.py': w('mysite.settings') }, 'mysite.wsgi'],
+    ['one project, settings elsewhere', { 'manage.py': man('config.settings'), 'config/settings.py': '', 'mysite/wsgi.py': w('config.settings') }, 'mysite.wsgi'],
+    ['tests and examples have one too', { 'manage.py': 'import django\n', 'mysite/wsgi.py': w('mysite.settings'), 'tests/wsgi.py': w('tests.settings'), 'examples/wsgi.py': w('examples.settings') }, 'mysite.wsgi'],
+    ['under src/', { 'src/manage.py': man('demo.settings'), 'src/demo/wsgi.py': w('demo.settings'), 'src/other/wsgi.py': w('other.settings') }, '--pythonpath src demo.wsgi'],
+    ['under src/, no configuration', { 'src/manage.py': 'import django\n', 'src/demo/wsgi.py': w('demo.settings'), 'src/other/wsgi.py': w('other.settings') }, ['--pythonpath src demo.wsgi', '--pythonpath src other.wsgi']],
+    ['settings that import each other', { ...two, 'manage.py': man('demo.settings'), 'demo/settings.py': 'from .b import *\n', 'demo/b.py': 'from .settings import *\n' }, 'demo.wsgi']];
+  for (const [what, f, want] of T) {
+    const top = [...new Set(Object.keys(f).filter(p => p.includes('/')).map(p => p.split('/')[0]))], src = [...new Set(Object.keys(f).filter(p => /^src\/.+\//.test(p)).map(p => p.split('/')[1]))], got = new Set();
+    for (const t of perms(top)) for (const s of perms(src)) { const e = await K.djangoEntry(t, s, async p => p in f ? f[p] : null); got.add(JSON.stringify(e.start || e.choices)); }
+    check(got.size === 1 && got.has(JSON.stringify(want)), 'Django, ' + what + ': ' + [...got].join(' or '));
+  } }
+
 console.log(failed ? failed + ' failed' : 'all passed');
 process.exit(failed ? 1 : 0);
