@@ -2912,6 +2912,61 @@ fi
     while (todo.length) { const n = todo.pop(); if (seen.has(n)) continue; seen.add(n); for (const e of pk.get(n) || []) { todo.push(...e.deps); if (!(e.kind === 'registry' && (/^https:\/\/pypi\.org\/simple\/?$/.test(e.at) || mainUrl && e.at.replace(/\/$/, '') === mainUrl.replace(/\/$/, ''))) && e.kind && !out.some(x => x.name === n)) out.push(e); } }
     return out;
   }
+  // Which wsgi.py starts a Django project. Every candidate is collected first; the project's own configuration decides
+  // (the Procfile, then WSGI_APPLICATION in the settings manage.py names, then the package of those settings).
+  // Without that, or when it disagrees with itself, the developer chooses: the order folders are listed in never does.
+  //   top, src: folder names at the top and in src/; read(path) -> text or null, may be async
+  //   -> { start: 'demo.wsgi' or '--pythonpath src demo.wsgi', or '', choices: [the same, several] }
+  async function djangoEntry(top, src, read) {
+    const cands = new Map(), sorted = l => [...new Set(l)].sort();  // module -> { base, text }
+    const cmd = m => (cands.get(m).base ? '--pythonpath src ' : '') + m, one = m => ({ start: cmd(m), choices: [] }), ask = l => ({ start: '', choices: sorted(l).map(cmd) });
+    const file = async (m, base) => { const p = base + m.replace(/\./g, '/'); for (const f of [p + '.py', p + '/__init__.py']) { const t = await read(f); if (t != null) return { path: f, text: t }; } return null; };
+    // a module the configuration names, also one deeper than the folders looked at (backend.config.wsgi)
+    const known = async m => { if (cands.has(m)) return true; for (const base of ['', 'src/']) { const f = await file(m, base); if (f) { cands.set(m, { base, text: f.text }); return true; } } return false; };
+    for (const d of sorted(top)) { const t = await read(d + '/wsgi.py'); if (t != null) cands.set(d + '.wsgi', { base: '', text: t }); }
+    for (const d of sorted(src)) { const t = await read('src/' + d + '/wsgi.py'); if (t != null && !cands.has(d + '.wsgi')) cands.set(d + '.wsgi', { base: 'src/', text: t }); }
+
+    // the settings a file names: directly, or through a variable that is one of a few names
+    const settingsIn = t => {
+      const code = String(t || '').replace(/^\s*#.*$/gm, ''), out = [];
+      for (const m of code.matchAll(/DJANGO_SETTINGS_MODULE["']\s*(?:,|\]\s*=(?!=))\s*(?:["']([\w.]+)["']|([A-Za-z_]\w*))/g)) {
+        if (m[1]) out.push(m[1]);
+        else for (const a of code.matchAll(new RegExp('^\\s*' + m[2] + '\\s*=([^\\n]*)', 'gm'))) for (const q of a[1].matchAll(/["']([A-Za-z_]\w*(?:\.\w+)+)["']/g)) out.push(q[1]);
+      }
+      return [...new Set(out)];
+    };
+    const manage = settingsIn(await read('manage.py')), mods = manage.length ? manage : settingsIn(await read('src/manage.py'));
+    // WSGI_APPLICATION in a settings file, or in the project files it takes everything from (from .base import *)
+    const wsgiApp = async (m, seen) => {
+      if (seen.has(m) || seen.size > 8) return ''; seen.add(m);
+      const f = await file(m, '') || await file(m, 'src/'); if (!f) return '';
+      const own = [...f.text.matchAll(/^WSGI_APPLICATION\s*(?::[^=\n]*)?=\s*["']([\w.]+)\.\w+["']/gm)].pop(); if (own) return own[1];
+      const pkg = /__init__\.py$/.test(f.path) ? m.split('.') : m.split('.').slice(0, -1);
+      for (const i of [...f.text.matchAll(/^from\s+(\.*)([\w.]*)\s+import\s+\*/gm)].reverse()) {
+        const at = i[1] ? pkg.slice(0, pkg.length - i[1].length + 1).concat(i[2] ? i[2].split('.') : []).join('.') : i[2], r = at && await wsgiApp(at, seen);
+        if (r) return r;
+      }
+      return '';
+    };
+    const named = new Set(); let gone = false;
+    const proc = (String(await read('Procfile') || '').match(/^web:.*?\b(?:gunicorn|uvicorn|daphne|hypercorn)\b[^\n]*?\s([A-Za-z_][\w.]*)\.([aw]sgi\w*)(?::\w+)?(?=\s|$)/m) || []);
+    if (proc[1]) { const m = proc[1] + '.' + (proc[2][0] === 'a' ? 'wsgi' : proc[2]); if (await known(m)) named.add(m); }
+    for (const s of mods) { const m = await wsgiApp(s, new Set()); if (m) { if (await known(m)) named.add(m); else gone = true; } }
+    const all = [...cands.keys()], top1 = m => m.split('.')[0], uses = m => settingsIn(cands.get(m).text);
+    if (named.size > 1) return ask(named);
+    if (named.size) {
+      // named, but its own file starts other settings while another one starts these: it disagrees with itself
+      const m = [...named][0], own = uses(m), other = all.filter(x => x !== m && uses(x).some(u => mods.includes(u)));
+      return mods.length && own.length && !own.some(u => mods.some(s => top1(s) === top1(u))) && other.length ? ask([m, ...other]) : one(m);
+    }
+    if (gone) return { start: '', choices: all.length > 1 ? ask(all).choices : [] };  // the file it names isn't there: another project's isn't a replacement
+    const home = sorted(mods.map(s => top1(s) + '.wsgi')).filter(m => cands.has(m));
+    if (home.length === 1) return one(home[0]);
+    if (all.length < 2) return all.length ? one(all[0]) : { start: '', choices: [] };
+    // samples and tests, and files that don't start Django, aren't what gets deployed
+    const real = all.filter(m => !/^(tests?|testing|docs?|examples?|samples?|demos|benchmarks?|node_modules)\./.test(m) && /django|\bapplication\b/i.test(cands.get(m).text));
+    return real.length === 1 ? one(real[0]) : ask(real.length ? real : all);
+  }
   // The files a requirements file includes (-r) or takes limits from (-c), from the including file's folder. to: the
   // path in the project, or '' when it is outside it; url: an address
   function reqIncludes(from, text) {
@@ -2925,6 +2980,12 @@ fi
       out.push({ raw, to: ok ? seg.join('/') : '', url: false, constraint });
     }
     return out;
+  }
+  // The module a Python start command names, and the folder it is imported from
+  function pyStart(start) {
+    const dir = (start.match(/(?:--app-dir|--pythonpath|--chdir)[\s=]+(\S+)/) || [])[1];
+    return { mod: (start.split(/\s+/).slice(1).find((t, i, a) => !/^(--app-dir|--pythonpath|--chdir|--bind|-b)$/.test(a[i - 1] || '') && /^[A-Za-z_][\w.]*(:[\w()]+)?$/.test(t) && /[.:]/.test(t)) || '').split(':')[0],
+      dir: dir ? dir.replace(/^\.\//, '').replace(/\/?$/, '/').replace(/^\.\/$/, '') : '' };
   }
   // An address without the user and password it may hold: they are never shown
   const bareUrl = u => String(u).replace(/\/\/[^/@]*@/, '//').replace(/[?#].*$/, '');
@@ -2944,16 +3005,20 @@ fi
     // ---- the project itself
     // A start command the page corrected (pm2 start -> node <file>), while it is still the one chosen
     const startFixed = !!(det.startCorrected && det.startCorrected.cmd === c.start);
+    // A Python start command the developer set, whose module is in the project, answers the question
+    const setMod = c.lang === 'python' && String(cfg.start || '').trim() ? pyStart(c.start) : null;
+    const chosen = !!setMod && [setMod.dir, 'src/'].some(b => [setMod.mod.replace(/\./g, '/') + '.py', setMod.mod.replace(/\./g, '/') + '/__init__.py', setMod.mod.replace(/\.py$/, '') + '.py'].some(p => has(b + p)));
+    const asking = (det.startChoices || []).length > 1 && !chosen, assumed = det.startFound === false && !startFixed && !chosen;
     if (det.mono) add('Project', 'One app per folder', 'unsupported', 'This folder holds several apps (' + det.mono + '). Drop the folder of the app to deploy.', 'structure');
     else if (!lang) add('Project', 'Language', 'unsupported', 'No Node.js, Python, Go or Java project found at the top of this folder.', 'structure');
     else {
       add('Project', L.label.replace(/ \(.*\)/, '') + ' detected', 'ready', '', 'structure');
       const fw = FWS[c.lang][c.fw];
       if (fw) add('Project', fw.label === 'Other' ? 'No framework (built as plain ' + L.label.replace(/ [\d.]+.*$/, '') + ')' : fw.label + ' detected', 'ready', c.gomain && c.gomain !== '.' ? 'Builds ' + c.gomain : '', 'structure');
-      if ((det.startChoices || []).length > 1) add('Project', 'Startup command: ' + det.startChoices.length + ' possible entry points', 'config',
+      if (asking) add('Project', 'Startup command: ' + det.startChoices.length + ' possible entry points', 'config',
         'Found ' + det.startChoices.map(x => '`' + x + '`').join(', ') + '. PipelinePass won\'t guess: set the one to run under Customize (start command), e.g. `' + (c.fw === 'fastapi' ? 'uvicorn ' + det.startChoices[0] + ' --host 0.0.0.0 --port ' + c.port : 'gunicorn --bind 0.0.0.0:' + c.port + ' ' + det.startChoices[0]) + '`.', 'startup', { blocks: true });
-      else if (c.lang === 'node' || c.lang === 'python') add('Project', 'Startup command', det.startFound === false && !startFixed ? 'config' : 'ready',
-        startFixed ? '`' + c.start + '`, corrected: ' + det.startCorrected.why : det.startFound === false ? 'Not found in your project: PipelinePass assumes `' + c.start + '`. Check it, or set it under Customize.' : '`' + c.start + '`', 'startup', { blocks: det.startFound === false && !startFixed });
+      else if (c.lang === 'node' || c.lang === 'python') add('Project', 'Startup command', assumed ? 'config' : 'ready',
+        startFixed ? '`' + c.start + '`, corrected: ' + det.startCorrected.why : assumed ? 'Not found in your project: PipelinePass assumes `' + c.start + '`. Check it, or set it under Customize.' : '`' + c.start + '`', 'startup', { blocks: assumed });
     }
 
     // ---- what PipelinePass can't build (yet), before anything is installed
@@ -3065,7 +3130,8 @@ fi
       if (odd.length) warn('dependencies', 'Packages from another registry', 'Your requirements also install from ' + some3([...new Set(odd.map(host))]) + '. The build can use it only if it is public: check that it doesn\'t ask for a login.');
 
       // ---- the start command: which module it names, and where that file is
-      pyMod = (c.start.split(/\s+/).slice(1).find((t, i, a) => !/^(--app-dir|--pythonpath|--chdir|--bind|-b)$/.test(a[i - 1] || '') && /^[A-Za-z_][\w.]*(:[\w()]+)?$/.test(t) && /[.:]/.test(t)) || '').split(':')[0];
+      // While the developer still has to choose, no file is the one that starts
+      pyMod = asking ? '' : pyStart(c.start).mod;
       const dirOpt = (c.start.match(/(?:--app-dir|--pythonpath|--chdir)[\s=]+(\S+)/) || [])[1], root = dirOpt ? dirOpt.replace(/^\.\//, '').replace(/\/?$/, '/').replace(/^\.\/$/, '') : '';
       const at = r => pyMod && [r + pyMod.replace(/\./g, '/') + '.py', r + pyMod.replace(/\./g, '/') + '/__init__.py'].find(p => paths.includes(p)) || '';
       pyEntry = at(root); pySrc = !pyEntry && !dirOpt && !/PYTHONPATH/.test(c.start) && at('src/') ? 'src/' : '';
@@ -3555,7 +3621,7 @@ fi
       ['Application entry point', !lang ? S('block', '-') : checks.some(x => / in the background$/.test(x.label)) ? S('block', 'Runs in the background: the container would stop', checks.find(x => / in the background$/.test(x.label)).detail)
         : worst(starts) === 'block' ? S('block', 'Would stop at startup', starts.filter(x => x.status === 'unsupported').map(x => x.label).join(', '))
         : starts.some(x => x.label === 'src layout' && x.blocks) ? S('warn', 'Can\'t be imported from where it starts', c.start)
-        : startFixed ? S('ok', 'Detected · automatically corrected', c.start + '. ' + det.startCorrected.why) : checks.some(x => /^Start script runs /.test(x.label)) ? S('warn', checks.find(x => /^Start script runs /.test(x.label)).label.replace('runs', 'uses a development tool,'), 'Only production dependencies are in the image: start the built app instead (node dist/server.js, say)') : entries.length > 1 ? S('warn', entries.length + ' programs: choose one', entries.join(', ')) : (det.startChoices || []).length > 1 ? S('warn', det.startChoices.length + ' possible entry points: choose one', det.startChoices.join(', ') + '. Set it under Customize (start command), e.g. gunicorn --bind 0.0.0.0:' + c.port + ' ' + det.startChoices[0]) : det.startFound === false ? S('warn', 'Assumed, not found', c.start) : S('ok', 'Detected', c.lang === 'go' ? (c.gomain || '.') : c.lang === 'java' ? 'the Spring Boot / Maven jar' : c.start)],
+        : startFixed ? S('ok', 'Detected · automatically corrected', c.start + '. ' + det.startCorrected.why) : checks.some(x => /^Start script runs /.test(x.label)) ? S('warn', checks.find(x => /^Start script runs /.test(x.label)).label.replace('runs', 'uses a development tool,'), 'Only production dependencies are in the image: start the built app instead (node dist/server.js, say)') : entries.length > 1 ? S('warn', entries.length + ' programs: choose one', entries.join(', ')) : asking ? S('warn', det.startChoices.length + ' possible entry points: choose one', det.startChoices.join(', ') + '. Set it under Customize (start command), e.g. gunicorn --bind 0.0.0.0:' + c.port + ' ' + det.startChoices[0]) : assumed ? S('warn', 'Assumed, not found', c.start) : S('ok', 'Detected', c.lang === 'go' ? (c.gomain || '.') : c.lang === 'java' ? 'the Spring Boot / Maven jar' : c.start)],
       ['Database', !dbs.length && optDb.length && goConnects ? S('warn', optDb.map(x => x.label.replace(/ when configured$/, '')).join(' and ') + ' likely required', 'The code opens a database connection (' + goConnects + '), and its address comes from settings PipelinePass can\'t see') : dbs.length && dbs.every(x => x.later) ? S('warn', dbs.map(x => x.label).join(' and ') + ' needed by some pages', 'The app starts without it; pages that use it fail') : dbs.length ? S('warn', dbs.map(x => x.label).join(' and ') + ' required', dbs.map(x => x.why[0]).join('; ')) : sqlite ? S('warn', 'SQLite file', 'Lost on every deploy unless it lives on a volume') : optDb.length ? S('ok', 'Optional', optDb.map(x => x.label).join(', ')) : S('ok', 'None needed')],
       ['Other services', others.length ? S('warn', others.map(x => x.label).join(', ') + ' required', others.map(x => x.why[0]).join('; ')) : S('ok', 'None found')],
       ['Environment variables', missing ? S('warn', missing + ' missing', essential.map(e => e.name).join(', ')) : review.length ? S('note', review.length + ' to review', review.slice(0, 6).map(e => e.name).join(', ')) : S('ok', 'None required')],
@@ -3702,7 +3768,7 @@ fi
     return /\.(py|m?[jt]sx?|cjs|go|java|kt)$/.test(base) && !/\.(min|d)\.[jt]s$/.test(base);
   }
 
-  const api = { pyProject, pyName, reqIncludes, scanProject, readRank, RD_STAGES, daemonStart, PYVERS, TEST_SVCS, readiness, readinessWants, RD_PRUNE, RD_LIMITS, generate, install, normalize, combos, verification, query, choose, strategyOf, DEFAULTS, ADDONS, LANGS, FWS, CIS, DEPLOYS, REGS, VERSIONS: V, TRIVY_FLAGS };
+  const api = { pyProject, pyName, reqIncludes, djangoEntry, scanProject, readRank, RD_STAGES, daemonStart, PYVERS, TEST_SVCS, readiness, readinessWants, RD_PRUNE, RD_LIMITS, generate, install, normalize, combos, verification, query, choose, strategyOf, DEFAULTS, ADDONS, LANGS, FWS, CIS, DEPLOYS, REGS, VERSIONS: V, TRIVY_FLAGS };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.PipelinePass = api;
 })(this);

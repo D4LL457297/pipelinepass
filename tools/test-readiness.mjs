@@ -74,6 +74,7 @@ const P = {
 
 const browser = await chromium.launch();
 const opened = [];
+let listed = null;  // the order folders are listed in; null: the disk's own
 async function drop(page, dir) {
   // A directory handle like the browser's File System Access API gives, backed by the folder; every file read is logged.
   return page.evaluate(async name => {
@@ -99,7 +100,7 @@ async function newPage(dir) {
   const page = await browser.newPage({ viewport: { width: 1280, height: 900 } });
   const errors = []; page.on('pageerror', e => errors.push(e.message));
   const inside = x => { const f = path.resolve(dir, x); return f.startsWith(dir) ? f : null; };
-  await page.exposeFunction('rdList', x => { try { return fs.readdirSync(inside(x), { withFileTypes: true }).map(e => [e.name, e.isDirectory()]); } catch (e) { return null; } });
+  await page.exposeFunction('rdList', x => { try { const l = fs.readdirSync(inside(x), { withFileTypes: true }).map(e => [e.name, e.isDirectory()]); return listed ? listed(l) : l; } catch (e) { return null; } });
   await page.exposeFunction('rdRead', x => { const f = inside(x); try { if (!fs.statSync(f).isFile()) return null; opened.push(path.relative(dir, f)); return fs.readFileSync(f, 'utf8'); } catch (e) { return null; } });
   await page.goto(url);
   return { page, errors };
@@ -175,7 +176,7 @@ try {
 
     // Django: only the entry point that is started can give a setting its value
     const st = n => 'import os\nos.environ.setdefault("DJANGO_SETTINGS_MODULE", "demo.settings")\nfrom django.core.' + n + ' import get_' + n + '_application\n', EN = 'os.environ.setdefault("SECRET_KEY", "x")\n', run = n => 'application = get_' + n + '_application()\n';
-    const dj = o => ({ 'requirements.txt': 'django\ngunicorn\nuvicorn\n', 'manage.py': 'import django\n', 'demo/__init__.py': '', 'demo/settings.py': 'import os\nSECRET_KEY = os.environ["SECRET_KEY"]\n', 'demo/wsgi.py': st('wsgi') + run('wsgi'), 'demo/asgi.py': st('asgi') + run('asgi'), ...o });
+    const dj = o => ({ 'requirements.txt': 'django\ngunicorn\nuvicorn\n', 'manage.py': 'import os, django\nos.environ.setdefault("DJANGO_SETTINGS_MODULE", "demo.settings")\n', 'demo/__init__.py': '', 'demo/settings.py': 'import os\nSECRET_KEY = os.environ["SECRET_KEY"]\n', 'demo/wsgi.py': st('wsgi') + run('wsgi'), 'demo/asgi.py': st('asgi') + run('asgi'), ...o });
     const need = r => /demo\.wsgi$/.test(r.start) && /SECRET_KEY/.test(r.first || ''), free = r => /demo\.wsgi$/.test(r.start) && !r.first;
     await pages('dj-none', dj({}), need, 'SECRET_KEY with no value anywhere');
     await pages('dj-before', dj({ 'demo/wsgi.py': st('wsgi') + EN + run('wsgi') }), free, 'set in the started wsgi.py, before Django loads');
@@ -185,6 +186,26 @@ try {
     await pages('dj-other', dj({ 'other/asgi.py': st('asgi') + EN + run('asgi') }), need, 'set only in another project\'s asgi.py');
     await pages('dj-other-wsgi', dj({ 'other/wsgi.py': st('wsgi') + EN + run('wsgi') }), need, 'set only in another project\'s wsgi.py');
     await pages('dj-settings', dj({ 'demo/settings.py': 'import os\n' + EN + 'SECRET_KEY = os.environ["SECRET_KEY"]\n' }), free, 'set in the settings before it is read');
+    // several wsgi.py files and nothing that says which: the developer chooses, and only then is one of them evaluated
+    { const other = { 'manage.py': 'import django\n', 'other/wsgi.py': st('wsgi') + EN + run('wsgi') }, d = make('pick-dj-ask', dj(other)), { page, errors } = await newPage(d), r = await choose(page, d);
+      check(!/(demo|other)\.wsgi/.test(r.start) && r.first === 'Startup command: 2 possible entry points' && r.verdict !== 'ready' && r.checks.some(x => /`demo\.wsgi`, `other\.wsgi`/.test(x[2])), 'folder upload, two wsgi.py files, no configuration: asks (' + r.first + ')');
+      const set = async v => { await page.evaluate(v => { const i = document.getElementById('f-start'); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); }, v); await page.waitForTimeout(500); return page.evaluate(() => { const r = window.ppReadiness(); return r.verdict + ' ' + (r.first ? r.first.label : '-'); }); };
+      const a = await set('gunicorn --bind 0.0.0.0:8000 demo.wsgi'), b = await set('gunicorn --bind 0.0.0.0:8000 other.wsgi'), c = await set('gunicorn --bind 0.0.0.0:8000 nothere.wsgi'), e = await set('');
+      check(/SECRET_KEY/.test(a) && b === 'ready -' && /possible entry points/.test(c) && /possible entry points/.test(e) && !errors.length, 'choosing settles it: demo needs its secret, other has one, a module that isn\'t there or no choice still asks (' + [a, b, c, e].join(' / ') + ')'); await page.close(); }
+    // the same folder, whatever order the disk lists it in
+    { const up = (a, b) => a[0] < b[0] ? -1 : 1, ORD = [l => l.sort(up), l => l.sort(up).reverse(), l => l.sort((a, b) => up([a[0].split('').reverse().join('')], [b[0].split('').reverse().join('')])), l => { l.sort(up); return l.slice(l.length >> 1).concat(l.slice(0, l.length >> 1)); }];
+      const go = 'package main\nfunc main() {}\n', fa2 = 'from fastapi import FastAPI\napp = FastAPI()\n', fl = 'from flask import Flask\napp = Flask(__name__)\n';
+      for (const [n, files, want] of [
+        ['django', dj({ 'other/wsgi.py': st('wsgi') + EN + run('wsgi') }), /demo\.wsgi .*SECRET_KEY/],
+        ['django-ask', dj({ 'manage.py': 'import django\n', 'other/wsgi.py': st('wsgi') + EN + run('wsgi') }), /^gunicorn \S+ \S+ order_django_ask\.wsgi config Startup command: 2 possible entry points/],
+        ['django-many', dj({ ...Object.fromEntries(Array.from({ length: 60 }, (_, i) => ['app' + i + '/models.py', ''])), 'other/wsgi.py': st('wsgi') + EN + run('wsgi') }), /demo\.wsgi .*SECRET_KEY/],
+        ['flask', { 'requirements.txt': 'flask\ngunicorn\n', 'a/__init__.py': fl, 'b/__init__.py': fl }, /2 possible entry points/],
+        ['fastapi', { 'requirements.txt': 'fastapi\nuvicorn\n', 'a/main.py': fa2, 'b/main.py': fa2 }, /2 possible entry points/],
+        ['go', { 'go.mod': 'module x\ngo 1.22\n', 'alpha/main.go': go, 'beta/main.go': go }, /\.\/alpha .*2 programs in this module/]]) {
+        const d = make('order-' + n, files), { page, errors } = await newPage(d); await page.click('.mswitch button[data-mode="easy"]'); const got = new Set();
+        for (const o of ORD) { listed = o; await drop(page, d); got.add(await page.evaluate(() => { const s = ppState(), r = window.ppReadiness(); return (s.start || (s.gomain && s.gomain !== '.' ? s.gomain : '') || '-') + ' ' + r.verdict + ' ' + r.checks.filter(x => x.status !== 'ready' && x.status !== 'info').map(x => x.label + (/SECRET_KEY/.test(x.detail) ? ' SECRET_KEY' : '')).join(', '); })); }
+        listed = null;
+        check(got.size === 1 && want.test([...got][0]) && !errors.length, 'the same answer in ' + ORD.length + ' folder orders, ' + n + ': ' + [...got].join(' | ').slice(0, 160)); await page.close(); } }
     // the same files, started through ASGI: the answers swap
     { const d = make('pick-dj-asgi-run', dj({ 'demo/asgi.py': st('asgi') + EN + run('asgi') })), { page } = await newPage(d); await choose(page, d);
       const lbl = async v => { await page.evaluate(v => { const i = document.getElementById('f-start'); i.value = v; i.dispatchEvent(new Event('input', { bubbles: true })); }, v); await page.waitForTimeout(500); return page.evaluate(() => (window.ppReadiness().first || {}).label || ''); };

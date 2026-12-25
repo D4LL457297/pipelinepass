@@ -1905,13 +1905,15 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
   });
 
   // Folder detection, in the browser: top-level names, package.json, requirements.txt, pyproject.toml, pom.xml,
-  // cmd/ (Go), <folder>/wsgi.py (Django) and .git/config. What it sets is recorded in prov, shown as Detected.
+  // cmd/ (Go), the Django entry point and .git/config. What it sets is recorded in prov, shown as Detected.
   async function detect(dir) {
     const names = new Set(), dirs = [], found = [];
     let pyFrom = '';  // where Python's version came from
-    let flaskChoices = [];  // Flask or FastAPI entry points to choose from, when there are several
+    let flaskChoices = [];  // Flask, FastAPI or Django entry points to choose from, when there are several
     rd.scan = null; rd.det = null; $('rdy').hidden = true;
-    for await (const [n, h] of dir.entries()) { names.add(n); if ((h.kind === 'directory' || h.isDirectory) && n[0] !== '.') dirs.push(n); }
+    // sorted: disks list folders in different orders, and what is detected must not depend on that
+    { const all = []; for await (const [n, h] of dir.entries()) all.push([n, h.kind === 'directory' || h.isDirectory]);
+      for (const [n, d] of all.sort((a, b) => a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0)) { names.add(n); if (d && n[0] !== '.') dirs.push(n); } }
     const readP = dir.readPath || (p => readAt(dir, p));
     const read = async (n) => { try { return await (await (await dir.getFileHandle(n)).getFile()).text(); } catch (x) { return ''; } };
     // the folders in a folder, in order
@@ -1989,9 +1991,11 @@ document.querySelectorAll('[data-icon]').forEach(e => { e.innerHTML = icon(e.dat
       const newer = v => v && K.PYVERS.includes(v) && +v.split('.')[1] > 12;
       S.pyver = newer(pin) && !(rqp && +rqp.split('.')[1] > +pin.split('.')[1]) ? pin : newer(rqp) ? rqp : '';
       pyFrom = S.pyver === pin ? (names.has('.python-version') ? '.python-version' : 'runtime.txt') : S.pyver ? 'requires-python' : '';
-      if (S.fw === 'django') for (const d of dirs.slice(0, 40)) if (await readP(d + '/wsgi.py') != null) { S.start = 'gunicorn --bind 0.0.0.0:' + port + ' ' + d + '.wsgi'; break; }
-      // Django under src/: gunicorn is told where the project is
-      if (S.fw === 'django' && !S.start && dirs.includes('src')) for (const d of (await subs('src')).slice(0, 80)) if (await readP('src/' + d + '/wsgi.py') != null) { S.start = 'gunicorn --pythonpath src --bind 0.0.0.0:' + port + ' ' + d + '.wsgi'; break; }
+      // Django: the project's own configuration decides between several wsgi.py files, or you do
+      if (S.fw === 'django') {
+        const e = await K.djangoEntry(dirs.slice(0, 200), dirs.includes('src') ? (await subs('src')).slice(0, 200) : [], readP);
+        if (e.start) S.start = 'gunicorn ' + e.start.replace(/[\w.]+$/, '--bind 0.0.0.0:' + port + ' $&'); else flaskChoices = e.choices;
+      }
       // The app object: the Procfile's gunicorn/uvicorn line or .flaskenv's FLASK_APP when they name one (never .env:
       // it can hold real secrets, and the page doesn't open it),
       // else main.py / app.py / app/main.py

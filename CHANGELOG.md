@@ -41,6 +41,11 @@ From an outside review:
 
 - **Only the entry point that is started can give a Django setting its value.** A `SECRET_KEY` set in an `asgi.py` that isn't
   started, or in another project's `wsgi.py`, no longer makes the setting optional.
+- **A project with several `wsgi.py` files gets the right one, or a question.** The first one the disk listed used to be taken,
+  so the answer could differ between computers. The Procfile, `WSGI_APPLICATION` and the settings `manage.py` names decide now;
+  without them, or when they disagree, the report lists the choices. No setting's value is read from any of them until you choose.
+- **Choosing an entry point settles the question**, also for Flask and FastAPI: the report kept asking after you had set one.
+- **Folders are read in the same order on every computer**, for every language.
 - **`requirements/base.txt`, `production.txt`, `dev.txt` and the files they include are read when you choose a folder.** The rules
   knew them, but the folder scan never passed them on, so a Git package listed there was reported as ready. Includes are followed
   from the including file's folder, inside the project, each once and within the scan's limits; development files stay apart.
